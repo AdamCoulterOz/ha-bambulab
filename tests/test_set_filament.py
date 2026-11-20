@@ -21,6 +21,7 @@ from custom_components.bambu_lab.const import (
     SERVICE_CALL_ID,
 )
 from custom_components.bambu_lab.coordinator import BambuDataUpdateCoordinator
+from custom_components.bambu_lab.pybambu.project_jobs import PROJECT_AUTHORITIES, ProjectAuthority
 
 ENTITY_ID = "sensor.x1c_externalspool_external_spool"
 
@@ -42,11 +43,14 @@ def _publish_set_filament(data: dict) -> list:
     coordinator._hass = MagicMock()
     coordinator.client = MagicMock()
     coordinator.client.get_device().print_fun.mqtt_signature_required = False
+    coordinator.client.publish_service_with_receipt.return_value = SimpleNamespace(status="locally_written")
+    coordinator._project_authorities = set()
     coordinator.get_ha_printer_device = lambda: printer_device
 
     async def fire():
         future = asyncio.get_running_loop().create_future()
-        coordinator._hass.data = {DOMAIN: {SERVICE_CALL_FUTURES: {"call": future}}}
+        coordinator._hass.data = {DOMAIN: {SERVICE_CALL_FUTURES: {"call": future}},
+                                  PROJECT_AUTHORITIES: {"call": ProjectAuthority()}}
         event = Event(
             SERVICE_CALL_EVENT,
             {"service": "set_filament", "entity_id": ENTITY_ID, SERVICE_CALL_ID: "call", **data},
@@ -57,7 +61,7 @@ def _publish_set_filament(data: dict) -> list:
          patch.object(coordinator_module.device_registry, "async_get", return_value=device_reg):
         asyncio.run(fire())
 
-    return [call.args[0] for call in coordinator.client.publish.call_args_list]
+    return [call.args[0] for call in coordinator.client.publish_service_with_receipt.call_args_list]
 
 
 @pytest.mark.parametrize(

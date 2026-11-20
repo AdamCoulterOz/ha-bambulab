@@ -1,3 +1,4 @@
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -10,6 +11,23 @@ class BambuLabEntity(CoordinatorEntity[BambuDataUpdateCoordinator]):
     """Defines a base Bambu entity."""
 
     _attr_has_entity_name = True
+
+    @property
+    def control_available(self) -> bool:
+        """Whether print-command controls may currently be used."""
+        if not super().available:
+            return False
+        if self.coordinator.client.command_authorization_required:
+            return self.coordinator.client.signed_controls_ready
+        return True
+
+    async def async_control(self, function, *args):
+        """Run signing and durable sequence writes off the event loop."""
+        if not self.control_available:
+            raise HomeAssistantError("Command authorization is not ready")
+        result = await self.coordinator.hass.async_add_executor_job(function, *args)
+        if result is False:
+            raise HomeAssistantError("Printer command could not be published")
 
     @property
     def device_info(self) -> DeviceInfo:

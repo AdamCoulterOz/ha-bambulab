@@ -41,6 +41,7 @@ from .const import (
 )
 
 from .utils import get_Url
+from .account_refresh import credentials_from_response
 
 IMPERSONATE_BROWSER='chrome'
 
@@ -94,6 +95,7 @@ class BambuCloud:
         self._username = username
         self._auth_token = auth_token
         self._tfaKey = None
+        self._last_login_credentials = None
 
     def _get_headers(self):
         return {
@@ -135,19 +137,17 @@ class BambuCloud:
             raise CsrfError()
         elif response.status_code == 429 and 'cloudflare' in response.text:
             LOGGER.error("TEMPORARY 429 BLOCK BY CLOUDFLARE")
-            raise CloudflareError(response.status_code, response.text)
+            raise CloudflareError(response.status_code)
         elif response.status_code == 400 and not return400:
             LOGGER.error(f"Connection failed with error code: {response.status_code}")
-            LOGGER.debug(f"Response: '{response.text}'")
-            raise PermissionError(response.status_code, response.text)
+            raise PermissionError(response.status_code)
         elif response.status_code > 400:
             LOGGER.error(f"Connection failed with error code: {response.status_code}")
-            LOGGER.debug(f"Response: '{response.text}'")
-            raise PermissionError(response.status_code, response.text)
+            raise PermissionError(response.status_code)
         
         LOGGER.debug(f"Response: {response.status_code}")
 
-    def _get(self, urlenum: BambuUrl, suffix: str = ""):
+    def _get(self, urlenum: BambuUrl, suffix: str = "", timeout: float = 10):
         try:
             url = get_Url(urlenum, self._region) + suffix
             headers=self._get_headers_with_auth_token()
@@ -155,20 +155,20 @@ class BambuCloud:
                 if not curl_available:
                     LOGGER.debug(f"Curl library is unavailable.")
                     raise CurlUnavailableError()
-                response = curl_requests.get(url, headers=headers, timeout=10, impersonate=IMPERSONATE_BROWSER)
+                response = curl_requests.get(url, headers=headers, timeout=timeout, impersonate=IMPERSONATE_BROWSER)
             elif CONNECTION_MECHANISM == ConnectionMechanismEnum.CLOUDSCRAPER:
                 if len(headers) == 0:
                     headers = self._get_headers()
                 scraper = cloudscraper.create_scraper()
-                response = scraper.get(url, headers=headers, timeout=10)
+                response = scraper.get(url, headers=headers, timeout=timeout)
             elif CONNECTION_MECHANISM == ConnectionMechanismEnum.REQUESTS:
                 if len(headers) == 0:
                     headers = self._get_headers()
-                response = requests.get(url, headers=headers, timeout=10)
+                response = requests.get(url, headers=headers, timeout=timeout)
             else:
                 raise NotImplementedError()
         except Exception as e:
-            LOGGER.error(f"Connection to Bambu Cloud failed: {e}")
+            LOGGER.error("Connection to Bambu Cloud failed (%s)", type(e).__name__)
             raise e
 
         self._test_response(response)
@@ -215,13 +215,14 @@ class BambuCloud:
         accessToken = auth_json.get('accessToken', '')
         if accessToken != '':
             # We were provided the accessToken directly.
+            self._last_login_credentials = credentials_from_response(auth_json)
             return accessToken
         
         loginType = auth_json.get("loginType", None)
         if loginType is None:
             LOGGER.error(f"loginType not present")
-            LOGGER.error(f"Response not understood: '{response.text}'")
-            return ValueError(0) # FIXME
+            LOGGER.error("Authentication response not understood")
+            raise ValueError("Unsupported login response")
         elif loginType == 'verifyCode':
             LOGGER.debug(f"Received verifyCode response")
             raise CodeRequiredError()
@@ -231,9 +232,9 @@ class BambuCloud:
             self._tfaKey = auth_json.get("tfaKey")
             raise TfaCodeRequiredError()
         else:
-            LOGGER.debug(f"Did not understand json. loginType = '{loginType}'")
-            LOGGER.error(f"Response not understood: '{response.text}'")
-            return ValueError(1) # FIXME
+            LOGGER.debug("Unsupported login challenge")
+            LOGGER.error("Authentication response not understood")
+            raise ValueError("Unsupported login response")
         
     def _get_new_code(self):
         if '@' in self._email:
@@ -276,7 +277,7 @@ class BambuCloud:
         if status_code == 200:
             LOGGER.debug("Authentication successful.")
         elif status_code == 400:
-            LOGGER.debug(f"Received response: {response.json()}")           
+            LOGGER.debug("Verification code rejected")
             if response.json()['code'] == 1:
                 # Code has expired. Request a new one.
                 self._get_new_code()
@@ -285,10 +286,12 @@ class BambuCloud:
                 # Code was incorrect. Let the user try again.
                 raise CodeIncorrectError()
             else:
-                LOGGER.error(f"Response not understood: '{response.json()}'")
-                raise ValueError(response.json()['code'])
+                LOGGER.error("Verification response not understood")
+                raise ValueError("Verification code rejected")
 
-        return response.json()['accessToken']
+        data = response.json()
+        self._last_login_credentials = credentials_from_response(data)
+        return data['accessToken']
     
     def _get_authentication_token_with_2fa_code(self, code: str) -> dict:
         LOGGER.debug("Attempting to connect with provided 2FA code.")
@@ -327,7 +330,6 @@ class BambuCloud:
 
         cookies = response.cookies.get_dict()
         token_from_tfa = cookies.get("token")
-        #LOGGER.debug(f"token_from_tfa: {token_from_tfa}")
 
         return token_from_tfa
     
@@ -358,7 +360,7 @@ class BambuCloud:
                 LOGGER.debug("Unable to decode authToken to json to retrieve username.")
 
         if username is None:
-            LOGGER.debug(f"Unable to decode authToken to retrieve username. AuthToken = {self._auth_token[:10]}xxxxx")
+            LOGGER.debug("Unable to retrieve username from authentication token")
 
         return username
     
@@ -410,6 +412,7 @@ class BambuCloud:
         return False if result is None else True
 
     def login(self, region: str, email: str, password: str) -> str:
+        self._last_login_credentials = None
         self._region = region
         self._email = email
         self._password = password
@@ -419,14 +422,31 @@ class BambuCloud:
         self._username = self._get_username_from_authentication_token()
         
     def login_with_verification_code(self, code: str):
+        self._last_login_credentials = None
         result = self._get_authentication_token_with_verification_code(code)
         self._auth_token = result
         self._username = self._get_username_from_authentication_token()
 
     def login_with_2fa_code(self, code: str):
+        self._last_login_credentials = None
         result = self._get_authentication_token_with_2fa_code(code)
         self._auth_token = result
         self._username = self._get_username_from_authentication_token()
+
+    def peek_login_credentials(self):
+        """Retain captured login material until its durable commit succeeds."""
+        return self._last_login_credentials
+
+    def clear_login_credentials(self, credentials):
+        """Clear only the material committed by this flow."""
+        if self._last_login_credentials is credentials:
+            self._last_login_credentials = None
+
+    def take_login_credentials(self):
+        """Transfer freshly captured private login material to the owning flow."""
+        value = self._last_login_credentials
+        self._last_login_credentials = None
+        return value
 
     def request_new_code(self):
         self._get_new_code()
@@ -505,6 +525,10 @@ class BambuCloud:
     #     },
     #     "settings": {}
     # }
+
+    def get_filament_inventory_page(self, offset: int, limit: int, timeout: float = 10) -> dict:
+        """Read a page of the account filament inventory."""
+        return self._get(BambuUrl.FILAMENT_INVENTORY, f"?offset={offset}&limit={limit}", timeout=timeout).json()
 
     def get_slicer_settings(self) -> dict:
         LOGGER.debug("Getting slicer settings from Bambu Cloud")

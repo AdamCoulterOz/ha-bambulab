@@ -1,3 +1,119 @@
+cloud_print_history:
+  name: Cloud print history
+  description: Read one bounded account history page and return entries for the selected printer. Each page is cached for 60 seconds.
+  fields:
+    entry_id:
+      name: Bambu integration entry ID
+      description: Config entry for the printer whose cloud history is requested.
+      required: true
+      selector:
+        text:
+    offset:
+      name: Offset
+      description: Starting account-history row, before filtering to this printer.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          mode: box
+    limit:
+      name: Limit
+      description: Maximum account-history rows per page.
+      default: 50
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box
+
+cloud_history_thumbnail:
+  name: Cloud history thumbnail
+  description: Save one selected printer history task's thumbnail to an allowed new local file.
+  fields:
+    entry_id:
+      name: Bambu integration entry ID
+      required: true
+      selector:
+        text:
+    task_id:
+      name: Task ID
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+    file_path:
+      name: Destination file path
+      required: true
+      selector:
+        text:
+
+cloud_reprint_completed_job:
+  name: Print a completed cloud job reference
+  description: Print a verified completed-job reference on the same printer. This does not inspect original G-code bytes.
+  fields:
+    entry_id:
+      name: Bambu integration entry ID
+      required: true
+      selector:
+        text:
+    task_id:
+      name: Completed task ID
+      required: true
+      selector:
+        text:
+    handy_os_version:
+      name: Handy OS version
+      required: true
+      selector:
+        text:
+    confirm_original_job_reference:
+      name: Confirm original job reference
+      description: Confirm the same printer and original job, and that its bed and materials are ready.
+      required: true
+      selector:
+        boolean:
+    current_mapping:
+      name: Current filament mapping
+      description: Optional explicit rows containing filamentId, ams, amsId and slotId. Physical nozzle selection remains bound to the original job.
+      required: false
+      selector:
+        object:
+
+filament_manager:
+  name: Filament Manager
+  description: Read the account filament configuration or explicitly create, update, delete, bind, unbind, sync or resolve a filament record. Returns the cloud response.
+  fields:
+    entry_id:
+      name: Bambu integration entry ID
+      description: The config entry belonging to the Bambu account to update.
+      required: true
+      selector:
+        text:
+    operation:
+      name: Operation
+      required: true
+      selector:
+        select:
+          options:
+            - config
+            - pending
+            - create
+            - update
+            - delete
+            - bind
+            - unbind
+            - sync_mappings
+            - sync_ams
+            - resolve_pending
+    payload:
+      name: Operation parameters
+      description: Object containing the explicit cloud record or slot mapping. See docs/misc/filament-manager-actions.md for each operation's fields.
+      required: false
+      selector:
+        object:
+
 send_command:
   name: Send Command
   description: Send an arbitrary gcode command to the 3D printer
@@ -15,6 +131,98 @@ send_command:
       example: "M104 S200"
       selector:
         text:
+
+upload_project_file:
+  name: Upload a sliced project
+  description: Upload and verify a sliced 3MF in printer storage, or explicitly select cloud to create and dispatch a cloud task.
+  fields:
+    route:
+      name: Project route
+      description: Local uploads to printer storage; cloud creates account project state and dispatches one print task.
+      required: true
+      default: local
+      selector:
+        select:
+          options:
+            - local
+            - cloud
+    handy_os_version:
+      name: Android profile OS version
+      description: Required for the cloud route; identifies the configured Handy-compatible HTTP profile.
+      required: false
+      selector:
+        text:
+    device_id:
+      name: Bambu Printer
+      required: true
+      selector:
+        device:
+          integration: bambu_lab
+    file_path:
+      name: Local 3MF path
+      description: Absolute path to a sliced 3MF allowed by Home Assistant.
+      required: true
+      selector:
+        text:
+    plate:
+      name: Plate number
+      required: true
+      default: 1
+      selector:
+        number:
+          mode: box
+          min: 1
+          max: 100
+    print:
+      name: Start print after upload
+      description: Requires configured signed controls and a fresh idle printer.
+      required: true
+      default: false
+      selector:
+        boolean:
+    use_ams:
+      name: Use AMS
+      required: true
+      default: false
+      selector:
+        boolean:
+    ams_mapping:
+      name: AMS slot mapping
+      description: Comma-separated absolute tray indices in project filament order; use -1 for unused positions. Required when starting an AMS print.
+      required: false
+      example: "3"
+      selector:
+        text:
+    timelapse:
+      name: Record timelapse
+      required: true
+      default: false
+      selector:
+        boolean:
+    bed_leveling:
+      name: Perform bed leveling
+      required: true
+      default: true
+      selector:
+        boolean:
+    flow_cali:
+      name: Perform flow calibration
+      required: true
+      default: true
+      selector:
+        boolean:
+    vibration_cali:
+      name: Perform vibration calibration
+      required: true
+      default: true
+      selector:
+        boolean:
+    layer_inspect:
+      name: Perform first layer inspection
+      required: true
+      default: true
+      selector:
+        boolean:
 
 print_project_file:
   name: Print 3MF project file
@@ -330,6 +538,220 @@ start_filament_drying:
         number:
           min: 1
           max: 24
+
+remote_camera_snapshot:
+  name: Remote camera snapshot
+  description: Saves one JPEG through direct in-process TUTK networking to an allowed local path without replacing a file. Requires account and application credentials.
+  fields:
+    entry_id:
+      name: Bambu integration entry ID
+      required: true
+      selector:
+        text:
+    handy_os_version:
+      name: Runtime profile version
+      required: true
+      example: headless-runtime-1
+      selector:
+        text:
+    file_path:
+      name: Destination JPEG path
+      required: true
+      selector:
+        text:
+
+remote_list_files:
+  name: Browse remote printer files
+  description: Returns bounded model, video or timelapse metadata through direct in-process TUTK networking.
+  fields:
+    entry_id:
+      name: Bambu integration entry ID
+      required: true
+      selector:
+        text:
+    handy_os_version:
+      name: Runtime profile version
+      required: true
+      example: headless-runtime-1
+      selector:
+        text:
+    kind:
+      name: File type
+      required: true
+      selector:
+        select:
+          options:
+            - model
+            - video
+            - timelapse
+    storage:
+      name: Storage selector
+      required: false
+      selector:
+        select:
+          options:
+            - internal
+            - external
+            - emmc
+            - udisk
+            - sdcard
+            - usb
+
+remote_download_file:
+  name: Download remote printer file
+  description: Saves one checksum-verified remote file to an allowed local destination without replacing a file. This does not authorize printing.
+  fields:
+    entry_id:
+      name: Bambu integration entry ID
+      required: true
+      selector:
+        text:
+    handy_os_version:
+      name: Runtime profile version
+      required: true
+      example: headless-runtime-1
+      selector:
+        text:
+    path:
+      name: Absolute printer file path
+      required: true
+      selector:
+        text:
+    file_path:
+      name: Local destination path
+      required: true
+      selector:
+        text:
+
+remote_upload_file:
+  name: Upload remote printer file
+  description: Upload an allowed file to internal history without printing; explicit history rotation consent is required.
+  fields:
+    entry_id:
+      name: Entry Id
+      required: true
+      selector:
+        text:
+    handy_os_version:
+      name: Handy Os Version
+      required: true
+      selector:
+        text:
+    file_path:
+      name: File Path
+      required: true
+      selector:
+        text:
+    storage:
+      name: Storage
+      required: true
+      selector:
+        text:
+    allow_history_rotation:
+      name: Allow History Rotation
+      required: true
+      selector:
+        boolean:
+
+remote_delete_file:
+  name: Delete remote printer file
+  description: Delete one freshly listed exact file after confirmation; the precheck is not atomic.
+  fields:
+    entry_id:
+      name: Entry Id
+      required: true
+      selector:
+        text:
+    handy_os_version:
+      name: Handy Os Version
+      required: true
+      selector:
+        text:
+    path:
+      name: Path
+      required: true
+      selector:
+        text:
+    kind:
+      name: Kind
+      required: true
+      selector:
+        text:
+    storage:
+      name: Storage
+      required: false
+      selector:
+        text:
+    confirm:
+      name: Confirm
+      required: true
+      selector:
+        boolean:
+    expected_size:
+      name: Expected Size
+      required: false
+      selector:
+        number:
+
+remote_archive_members:
+  name: List remote archive members
+  description: List a bounded page of members from a verified printer archive.
+  fields:
+    entry_id:
+      name: Entry Id
+      required: true
+      selector:
+        text:
+    handy_os_version:
+      name: Handy Os Version
+      required: true
+      selector:
+        text:
+    path:
+      name: Path
+      required: true
+      selector:
+        text:
+    offset:
+      name: Offset
+      required: false
+      selector:
+        number:
+    limit:
+      name: Limit
+      required: false
+      selector:
+        number:
+
+remote_archive_extract:
+  name: Extract remote archive member
+  description: Save one exact verified archive member to an allowed new local file.
+  fields:
+    entry_id:
+      name: Entry Id
+      required: true
+      selector:
+        text:
+    handy_os_version:
+      name: Handy Os Version
+      required: true
+      selector:
+        text:
+    path:
+      name: Path
+      required: true
+      selector:
+        text:
+    member:
+      name: Member
+      required: true
+      selector:
+        text:
+    file_path:
+      name: File Path
+      required: true
+      selector:
+        text:
 
 stop_filament_drying:
   name: Stop Filament Drying

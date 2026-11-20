@@ -25,6 +25,7 @@ from .definitions import (
 )
 from .coordinator import BambuDataUpdateCoordinator
 from .makerworld import MakerWorldDataUpdateCoordinator, MakerWorldEntity
+from .filament_entities import InventoryManager
 from .models import BambuLabEntity, AMSEntity, VirtualTrayEntity, HotendRackEntity
 from .pybambu.const import Features, Printers
 
@@ -66,6 +67,12 @@ async def async_setup_entry(
     """Set up BambuLab sensor based on a config entry."""
 
     coordinator: BambuDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+
+    inventory = getattr(coordinator, "inventory", None)
+    if inventory is not None:
+        manager = InventoryManager(inventory, entry.entry_id, coordinator, async_add_entities)
+        coordinator.inventory_manager = manager
+        manager.start()
 
     # The MakerWorld stats belong to the cloud account rather than to the printer,
     # so they are added before the printer data check below and stay available

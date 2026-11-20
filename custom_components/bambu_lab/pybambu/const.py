@@ -372,6 +372,7 @@ class BambuUrl(IntEnum):
     MY_PROFILE = 13,
     POINT_BILL = 14,
     BOOST_RIGHT = 15,
+    FILAMENT_INVENTORY = 16,
 
 BAMBU_URL = {
     BambuUrl.LOGIN: 'https://api.bambulab.com/v1/user-service/user/login',
@@ -392,6 +393,7 @@ BAMBU_URL = {
     # MakerWorld points ledger. The totals in the response header are what we want,
     # so ask for the smallest possible page of transactions.
     BambuUrl.POINT_BILL: 'https://api.bambulab.com/v1/point-service/point-bill/my?offset=0&limit=1&filter=all',
+    BambuUrl.FILAMENT_INVENTORY: 'https://api.bambulab.com/v1/design-user-service/my/filament/v2',
     BambuUrl.BOOST_RIGHT: 'https://api.bambulab.com/v1/point-service/boost/boostingright',
 }
 

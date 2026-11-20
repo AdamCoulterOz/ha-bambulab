@@ -7,6 +7,7 @@ import math
 import os
 import io
 import html
+import hashlib
 import re
 import threading
 import shutil
@@ -298,7 +299,8 @@ class Device:
             return True
         elif feature == Features.PROMPT_SOUND:
             if model in (a1_printers | a2_printers | h2_printers | h3_printers | p2_printers | x2_printers):
-                return not self.print_fun.mqtt_signature_required
+                return (not self._client.command_authorization_required
+                        or self._client.signed_controls_configured)
             return False
         elif feature == Features.AMS_SWITCH_COMMAND:
             if model in p1_printers:
@@ -651,9 +653,10 @@ class Temperature:
         #     self.nozzle_temp = temperature
 
         LOGGER.debug(command)
-        self._client.publish(command)
-
+        if not self._client.publish(command):
+            return False
         self._client.callback("event_printer_data_update")
+        return True
 
 
 @dataclass
@@ -741,10 +744,15 @@ class Fans:
 
     def set_fan_speed(self, fan: FansEnum, percentage: int) -> bool:
         """Set fan speed"""
+        if type(percentage) not in (int, float) or not 0 <= percentage <= 100:
+            raise ValueError("fan percentage must be between 0 and 100")
         percentage = round(percentage / 10) * 10
+        if self._client.command_authorization_required:
+            # Typed signing boundary; do not report optimistic hardware state.
+            if fan == FansEnum.SECONDARY_AUXILIARY and self._client.signed_controls_configured:
+                return self._client.publish(fan_percentage_to_gcode(fan, percentage))
+            return self._client.publish_fan(fan, percentage)
         command = fan_percentage_to_gcode(fan, percentage)
-
-        # Do not report a local override when the broker rejected the publish.
         if not self._client.publish(command):
             return False
 
@@ -3359,15 +3367,15 @@ class Info:
     
     def set_prompt_sound(self, enable: bool):
         if enable:
-            self._client.publish(PROMPT_SOUND_ENABLE)
+            return self._client.publish(PROMPT_SOUND_ENABLE)
         else:
-            self._client.publish(PROMPT_SOUND_DISABLE)
+            return self._client.publish(PROMPT_SOUND_DISABLE)
             
     def set_airduct_mode(self, option: str):
         mode_id = next((k for k, v in AIRDUCT_MODES.items() if v == option), 0)
         command = AIRDUCT_SET_MODE_TEMPLATE.copy()
         command["print"] = {**command["print"], "modeId": mode_id}
-        self._client.publish(command)
+        return self._client.publish(command)
             
 
     def buzzer_silence(self):
@@ -3610,6 +3618,58 @@ class HotendRack:
         return changed
 
 
+@dataclass(frozen=True)
+class DryingTelemetryTray:
+    """Safe, immutable material metadata from a single printer report."""
+    id: int
+    type: str
+    sub_brand: str
+    filament_id: str | None = None
+    rfid_read_complete: bool | None = None
+    reported_bambu: bool | None = None
+    identity_hash: str | None = None
+    reported_drying_temperature: int | None = None
+    reported_drying_time: int | None = None
+
+    def attributes(self):
+        return {"id": self.id, "type": self.type, "sub_brand": self.sub_brand,
+                "filament_id": self.filament_id,
+                "rfid_read_complete": self.rfid_read_complete,
+                "reported_bambu": self.reported_bambu,
+                "identity_hash": self.identity_hash,
+                "reported_drying_temperature": self.reported_drying_temperature,
+                "reported_drying_time": self.reported_drying_time}
+
+
+@dataclass(frozen=True)
+class DryingTelemetrySnapshot:
+    """Values from one complete non-retained AMS report, not merged state."""
+    received_at: datetime
+    humidity: int
+    temperature: float
+    remaining_drying_minutes: int
+    printer_state: str
+    ams_status: int
+    active_tray: int
+    trays: tuple[DryingTelemetryTray, ...]
+    material_detection_complete: bool = False
+    drying_refusal_reasons: tuple[int, ...] | None = None
+
+    def attributes(self):
+        return {
+            "humidity": self.humidity,
+            "temperature": self.temperature,
+            "remaining_drying_minutes": self.remaining_drying_minutes,
+            "printer_state": self.printer_state,
+            "ams_status": self.ams_status,
+            "active_tray": self.active_tray,
+            "material_detection_complete": self.material_detection_complete,
+            "drying_refusal_reasons": (list(self.drying_refusal_reasons)
+                                       if self.drying_refusal_reasons is not None else None),
+            "trays": [tray.attributes() for tray in self.trays],
+        }
+
+
 @dataclass
 class AMSInstance:
     """Return all AMS instance related info"""
@@ -3636,6 +3696,8 @@ class AMSInstance:
         self.model = model
         self.index = index
         self.zones = {}
+        self.drying_telemetry = None
+        self._drying_telemetry_monotonic = None
         if model == "AMS 3H":
             self.tray = [AMSTray(client) for _ in range(9)]
         elif index >= 128:
@@ -3693,6 +3755,152 @@ class AMSList:
         self._nozzle_ams_index = { 0: 0, 1: 0, 15: 0}
         self._nozzle_target_ams_index = { 0: 255, 1: 255, 15: 255}
         self.data = {}
+
+    def invalidate_drying_telemetry(self):
+        changed = False
+        for instance in self.data.values():
+            if instance.drying_telemetry is not None:
+                changed = True
+            instance.drying_telemetry = None
+            instance._drying_telemetry_monotonic = None
+        return changed
+
+    def record_drying_telemetry(self, data, received_at, received_monotonic, requested_at=None):
+        """Record only independently complete, unmerged same-packet observations."""
+        if not isinstance(data, dict) or data.get("command") != "push_status":
+            return False
+
+        def integer(value, low, high):
+            if isinstance(value, bool) or not isinstance(value, (str, int)):
+                return None
+            try:
+                parsed = int(value)
+            except (ValueError, OverflowError):
+                return None
+            return parsed if low <= parsed <= high else None
+
+        def number(value, low, high):
+            if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+                return None
+            try:
+                parsed = float(value)
+                return parsed if math.isfinite(parsed) and low <= parsed <= high else None
+            except (ValueError, OverflowError):
+                return None
+
+        state = data.get("gcode_state")
+        if not isinstance(state, str) or state.lower() not in GCODE_STATE_OPTIONS or state.lower() == "unknown":
+            return False
+        status = integer(data.get("ams_status"), 0, 4294967295)
+        ams = data.get("ams")
+        if status is None or not isinstance(ams, dict):
+            return False
+        active = integer(ams.get("tray_now"), 0, 65535)
+        units = ams.get("ams")
+        if active is None or not isinstance(units, list):
+            return False
+        # Duplicate unit IDs make the report ambiguous; accept neither copy.
+        counts = {}
+        for unit in units:
+            if isinstance(unit, dict):
+                unit_id = integer(unit.get("id"), 0, 255)
+                if unit_id is not None:
+                    counts[unit_id] = counts.get(unit_id, 0) + 1
+        changed = False
+        for unit in units:
+            if not isinstance(unit, dict):
+                continue
+            unit_id = integer(unit.get("id"), 0, 255)
+            instance = self.data.get(unit_id)
+            if (instance is None or counts.get(unit_id) != 1 or
+                    instance.model not in ("AMS 2 Pro", "AMS HT")):
+                continue
+            humidity = integer(unit.get("humidity_raw"), 1, 100)
+            temperature = number(unit.get("temp"), 0, 100)
+            remaining = integer(unit.get("dry_time"), 0, 1440)
+            trays = unit.get("tray")
+            count = 1 if instance.model == "AMS HT" else 4
+            if humidity is None or temperature is None or remaining is None or not isinstance(trays, list):
+                continue
+            # Existing four-slot mask mapping is established for AMS 2 Pro.
+            # HT/3H masks are not interpreted as a four-slot bus.
+            mapped = instance.model == "AMS 2 Pro" and unit_id < 128
+            def mask(key):
+                value = ams.get(key)
+                if not mapped or type(value) not in (str, int):
+                    return None
+                value = str(value).strip()
+                if not re.fullmatch(r"(?:0[xX])?[0-9a-fA-F]{1,128}", value):
+                    return None
+                return int(value, 16)
+
+            occupied_mask = mask("tray_exist_bits")
+            done_mask = mask("tray_read_done_bits")
+            bambu_mask = mask("tray_is_bbl_bits")
+            reading_mask = mask("tray_reading_bits")
+            detection_complete = (all(value is not None for value in (occupied_mask, done_mask, bambu_mask))
+                                  and ("tray_reading_bits" not in ams or reading_mask is not None))
+            materials = {}
+            for tray in trays:
+                if not isinstance(tray, dict):
+                    break
+                slot = integer(tray.get("id"), 0, count - 1)
+                if slot is None or slot in materials:
+                    break
+                bit = 1 << (unit_id * 4 + slot) if mapped else None
+                occupied = bool(occupied_mask & bit) if occupied_mask is not None else None
+                id_only = set(tray) == {"id"}
+                explicit_empty = (set(tray) == {"id", "state"} and
+                                  integer(tray.get("state"), 0, 255) == 0 and occupied is False)
+                if id_only or explicit_empty:
+                    if occupied is True:
+                        break
+                    if (occupied_mask is None or (done_mask is not None and done_mask & bit) or
+                            (bambu_mask is not None and bambu_mask & bit)):
+                        detection_complete = False
+                    materials[slot] = DryingTelemetryTray(slot, "", "")
+                    continue
+                material, brand = tray.get("tray_type"), tray.get("tray_sub_brands")
+                tray_state = integer(tray.get("state"), 0, 255) if "state" in tray else None
+                if (occupied is False or tray_state == 0 or
+                        not isinstance(material, str) or not material.strip() or
+                        not isinstance(brand, str) or len(material) > 128 or len(brand) > 128):
+                    break
+                filament = tray.get("tray_info_idx") if mapped else None
+                filament = filament.strip() if isinstance(filament, str) and len(filament) <= 128 else ""
+                done = bool(done_mask & bit) if occupied is True and done_mask is not None else None
+                bambu = bool(bambu_mask & bit) if occupied is True and bambu_mask is not None else None
+                uid, uuid = ((tray.get("tag_uid"), tray.get("tray_uuid")) if mapped else (None, None))
+                identity = None
+                if (isinstance(uid, str) and re.fullmatch(r"[0-9a-fA-F]{16}", uid) and int(uid, 16) and
+                        isinstance(uuid, str) and re.fullmatch(r"[0-9a-fA-F]{32}", uuid) and int(uuid, 16)):
+                    identity = hashlib.sha256((uid.lower() + ":" + uuid.lower()).encode("ascii")).hexdigest()
+                if (done is not True or bambu is None or not filament or identity is None or
+                        tray_state is None or not ams_tray_spool_loaded(tray_state) or
+                        (reading_mask is not None and reading_mask & bit)):
+                    detection_complete = False
+                materials[slot] = DryingTelemetryTray(
+                    slot, material, brand, filament or None, done, bambu, identity,
+                    integer(tray.get("drying_temp"), 0, 100),
+                    integer(tray.get("drying_time"), 0, 1440))
+            else:
+                if set(materials) != set(range(count)):
+                    continue
+                previous = instance._drying_telemetry_monotonic
+                force = (requested_at is not None and received_monotonic >= requested_at and
+                         (previous is None or previous < requested_at))
+                if previous is not None and received_monotonic - previous < 15 and not force:
+                    continue
+                raw_reasons = unit.get("dry_sf_reason")
+                reasons = (tuple(raw_reasons) if isinstance(raw_reasons, list) and len(raw_reasons) <= 64
+                           and all(type(reason) is int and 0 <= reason <= 2147483647
+                                   for reason in raw_reasons) else None)
+                instance.drying_telemetry = DryingTelemetrySnapshot(
+                    received_at, humidity, temperature, remaining, state.lower(), status, active,
+                    tuple(materials[slot] for slot in range(count)), detection_complete, reasons)
+                instance._drying_telemetry_monotonic = received_monotonic
+                changed = True
+        return changed
 
     @property
     def target_ams_index(self):
@@ -4301,6 +4509,8 @@ class ExternalSpool(AMSTray):
         self.dry_temp = 0
         self.dry_time = 0
         self.bed_temp = 0
+        self.filament_diameter = None
+        self.remaining_weight_g = None
 
     def _resolve_loaded_state(self, metadata_only: bool) -> None:
         """External spool: keep filament data; empty only when nothing is mounted."""
@@ -4421,12 +4631,16 @@ class Speed:
     def SetSpeed(self, option: str):
         for id, speed in SPEED_PROFILE.items():
             if option == speed:
-                self._id = id
-                self.name = speed
                 command = copy.deepcopy(SPEED_PROFILE_TEMPLATE)
                 command['print']['param'] = f"{id}"
-                self._client.publish(command)
-                self._client.callback("event_speed_update")
+                if not self._client.publish(command):
+                    return False
+                if not self._client.command_authorization_required:
+                    self._id = id
+                    self.name = speed
+                    self._client.callback("event_speed_update")
+                return True
+        return False
 
 
 @dataclass

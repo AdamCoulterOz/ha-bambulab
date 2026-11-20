@@ -270,7 +270,10 @@ with your e-mail and that password.
 ## Bambu Lab firmware and authorization
 
 Starting with X1C 01.08.05.00, P1 01.08.02.00 and A1 01.05.00.00, Bambu Lab
-firmware restricts third-party control.
+firmware restricts third-party control. The table describes the default behavior.
+An [experimental signed controls workflow](docs/misc/native-cloud-signing.md)
+supports A1, X1C and X2D with separate monitoring and write transport choices, credentials and consent;
+an A1 fan test on both routes was confirmed by telemetry; other operations and models remain unverified. The internal 3MF upload action is an offline candidate, not deployed or hardware-qualified in Home Assistant.
 
 | | Cloud connected | LAN Mode + Developer LAN Mode |
 |---|---|---|
@@ -342,6 +345,7 @@ More in [Device Triggers](https://docs.page/greghesp/ha-bambulab/device-triggers
 |---|---|
 | `bambu_lab.send_command` | Send any G-code |
 | `bambu_lab.print_project_file` | Print a sliced 3MF from the SD card |
+| `bambu_lab.upload_project_file` | Offline candidate: inspect and upload a sliced 3MF to internal storage, with an optional guarded signed print |
 | `bambu_lab.skip_objects` | Skip objects on the plate mid-print |
 | `bambu_lab.move_axis` | Move X, Y or Z, or home |
 | `bambu_lab.extrude_retract` | Extrude or retract filament |

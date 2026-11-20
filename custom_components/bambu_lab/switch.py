@@ -64,7 +64,7 @@ async def async_setup_entry(
     if coordinator.get_model().supports_feature(Features.CAMERA_IMAGE):
         async_add_entities([BambuLabCameraImageSwitch(coordinator, entry)])
 
-    if not coordinator.get_model().print_fun.mqtt_signature_required:
+    if not coordinator.client.command_authorization_required or coordinator.client.signed_controls_configured:
         if coordinator.get_model().supports_feature(Features.PROMPT_SOUND):
                 async_add_entities([BambuLabPromptSoundSwitch(coordinator, entry)])
     
@@ -154,6 +154,10 @@ class BambuLabPromptSoundSwitch(BambuLabSwitch):
     entity_description = PROMPT_SOUND_SWITCH_DESCRIPTION
 
     @property
+    def available(self) -> bool:
+        return self.control_available
+
+    @property
     def icon(self) -> str:
         """Return the icon for the switch."""
         return "mdi:volume-high" if self.is_on else "mdi:volume-off"
@@ -165,9 +169,9 @@ class BambuLabPromptSoundSwitch(BambuLabSwitch):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Enable A1 / H2D sound."""
-        self.coordinator.get_model().info.set_prompt_sound(True)
+        await self.async_control(self.coordinator.get_model().info.set_prompt_sound, True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Disable A1 / H2D sound."""
-        self.coordinator.get_model().info.set_prompt_sound(False)
+        await self.async_control(self.coordinator.get_model().info.set_prompt_sound, False)
 

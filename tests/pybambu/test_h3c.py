@@ -58,8 +58,11 @@ class TestH3C(unittest.TestCase):
 
     def test_prompt_sound_requires_unsigned_commands(self):
         self.load()
+        self.client.signed_controls_configured = False
+        self.client.command_authorization_required = False
         self.device.print_fun.print_update({"fun": "0"})
         self.assertTrue(self.device.supports_feature(Features.PROMPT_SOUND))
+        self.client.command_authorization_required = True
         self.device.print_fun.print_update({"fun": "20000000"})
         self.assertFalse(self.device.supports_feature(Features.PROMPT_SOUND))
 

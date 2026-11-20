@@ -287,6 +287,23 @@ MTYPE_CTRL_SETUP = 12291
 MTYPE_CTRL_JSON = 12289
 RESULT_CONTINUE = 1
 RESULT_OK = 0
+MAX_TCP6000_FRAME = 1024 * 1024
+TCP6000_IDLE_TIMEOUT = 10.0
+# Application-signing trust is independent of printer TLS trust.
+_APP_SIGNING_CA_SHA256 = "0569df45e97c9e5b3ea1eaa0c73b0d1f65f33579f1542870ec5845a134747978"
+
+
+def _strict_storage_context(client):
+    """Copy configured storage trust without modifying the shared context."""
+    roots = [cert for cert in client.local_tls_context.get_ca_certs(binary_form=True)
+             if hashlib.sha256(cert).hexdigest() != _APP_SIGNING_CA_SHA256]
+    if not roots:
+        raise RemoteMediaError("TCP 6000 storage trust unavailable")
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_verify_locations(cadata="".join(ssl.DER_cert_to_PEM_cert(root) for root in roots))
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.maximum_version = ssl.TLSVersion.TLSv1_2
+    return context
 
 
 def _build_frame_header(payload_len: int, magic: int, seq: int) -> bytes:
@@ -444,10 +461,11 @@ class Tcp6000MediaSource(RemoteMediaSource):
         host = self._client._device.info.ip_address
         raw = socket.create_connection((host, 6000), timeout=self._connect_timeout)
         try:
-            self._ssl = self._client.local_tls_context.wrap_socket(
-                raw,
-                server_hostname=self._client._serial or host,
-            )
+            insecure = self._client._disable_ssl_verify
+            if not insecure and not self._client._serial:
+                raise RemoteMediaError("TCP 6000 printer identity unavailable")
+            context = self._client.local_tls_context if insecure else _strict_storage_context(self._client)
+            self._ssl = context.wrap_socket(raw, server_hostname=self._client._serial or host)
             self._ssl.settimeout(self._command_timeout)
             self._handshake()
         except Exception:
@@ -470,49 +488,45 @@ class Tcp6000MediaSource(RemoteMediaSource):
         if payload:
             self._ssl.sendall(payload)
 
-    def _read_exact(self, length: int, timeout: float | None = None) -> bytes:
+    def _read_exact(self, length: int, deadline: float) -> bytes:
         if self._ssl is None:
             raise RemoteMediaError("TCP 6000 session is not connected")
-
-        original_timeout = self._ssl.gettimeout()
-        if timeout is not None:
-            self._ssl.settimeout(timeout)
-        try:
-            data = bytearray()
-            while len(data) < length:
-                chunk = self._ssl.recv(length - len(data))
-                if not chunk:
-                    raise RemoteMediaError("TCP 6000 connection closed by printer")
-                data.extend(chunk)
-            return bytes(data)
-        finally:
-            if timeout is not None:
-                self._ssl.settimeout(original_timeout)
+        data = bytearray()
+        while len(data) < length:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RemoteMediaError("TCP 6000 receive timed out")
+            self._ssl.settimeout(min(TCP6000_IDLE_TIMEOUT, remaining))
+            chunk = self._ssl.recv(length - len(data))
+            if not chunk:
+                raise RemoteMediaError("TCP 6000 connection closed")
+            data.extend(chunk)
+        return bytes(data)
 
     def _read_frame(self, timeout: float | None = None) -> tuple[int, int, bytes]:
-        header = self._read_exact(16, timeout)
-        payload_len = struct.unpack_from("<I", header, 0)[0]
-        magic = struct.unpack_from("<I", header, 4)[0]
-        sequence = struct.unpack_from("<I", header, 8)[0]
-        payload = self._read_exact(payload_len, timeout) if payload_len else b""
+        deadline = time.monotonic() + (timeout if timeout is not None else self._command_timeout)
+        header = self._read_exact(16, deadline)
+        payload_len, raw_magic, sequence = struct.unpack_from("<III", header)
+        # Firmware may vary byte 7 and the last DWORD; neither is an ACK status.
+        magic = raw_magic & 0x00ffffff
+        if payload_len > MAX_TCP6000_FRAME or magic not in (0x0001013f, 0x0002013f):
+            raise RemoteMediaError("TCP 6000 invalid frame")
+        payload = self._read_exact(payload_len, deadline) if payload_len else b""
         return magic, sequence, payload
 
     def _handshake(self) -> None:
         self._send_frame(MAGIC_LOGIN, _build_login_payload("bblp", self._client._access_code))
-        try:
-            self._read_frame(timeout=2.0)
-        except Exception as e:
-            raise RemoteMediaError(f"TCP 6000 login failed: {e}") from e
-
+        magic, _seq, payload = self._read_frame(timeout=2.0)
+        if magic != 0x0001013f or payload != b"\0\0\0\0":
+            raise RemoteMediaError("TCP 6000 login rejected")
         self._send_frame(MAGIC_CTRL, _build_ctrl_setup_json(self._pid))
-        try:
-            _magic, _seq, payload = self._read_frame(timeout=3.0)
-            reply, _binary = _split_json_and_binary(payload)
-        except Exception as e:
-            raise RemoteMediaError(f"TCP 6000 setup failed: {e}") from e
-
-        if not reply or int(reply.get("result", -1)) != RESULT_OK:
-            raise RemoteMediaError(f"TCP 6000 setup failed with reply {reply}")
+        magic, _seq, payload = self._read_frame(timeout=3.0)
+        reply, binary = _split_json_and_binary(payload)
+        if (magic != 0x0002013f or not reply or binary or
+                type(reply.get("mtype")) is not int or reply["mtype"] != MTYPE_CTRL_SETUP or
+                type(reply.get("sequence")) is not int or reply["sequence"] != 0 or
+                type(reply.get("result")) is not int or reply["result"] != RESULT_OK):
+            raise RemoteMediaError("TCP 6000 setup rejected")
 
     def _send_ctrl_request(self, cmdtype: int, req: dict[str, Any]) -> int:
         self._connect()
@@ -531,15 +545,21 @@ class Tcp6000MediaSource(RemoteMediaSource):
     ) -> tuple[dict[str, Any], bytes]:
         deadline = time.monotonic() + (timeout if timeout is not None else self._command_timeout)
         while time.monotonic() < deadline:
-            remaining = max(0.1, deadline - time.monotonic())
-            _magic, _seq, payload = self._read_frame(timeout=remaining)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            magic, _seq, payload = self._read_frame(timeout=remaining)
+            if magic != 0x0002013f:
+                raise RemoteMediaError("TCP 6000 invalid reply channel")
             reply, binary = _split_json_and_binary(payload)
             if not reply:
                 continue
-            if int(reply.get("sequence", -1)) != sequence:
+            if any(type(reply.get(key)) is not int for key in ("sequence", "cmdtype", "mtype", "result")):
+                raise RemoteMediaError("TCP 6000 invalid reply metadata")
+            if reply["sequence"] != sequence:
                 LOGGER.debug(f"Skipping stale TCP 6000 frame for sequence {reply.get('sequence')}")
                 continue
-            if int(reply.get("cmdtype", cmdtype)) != cmdtype:
+            if reply["mtype"] != MTYPE_CTRL_JSON or reply["cmdtype"] != cmdtype:
                 LOGGER.debug(f"Skipping stale TCP 6000 frame for cmdtype {reply.get('cmdtype')}")
                 continue
             return reply, binary
@@ -691,9 +711,13 @@ class Tcp6000MediaSource(RemoteMediaSource):
         expected_md5 = ""
         last_percentage = -1
 
+        deadline = time.monotonic() + 120.0
         with open(target, "wb") as file:
             while True:
-                reply, chunk = self._read_matching_reply(4, sequence, timeout=120.0)
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise RemoteMediaError("TCP 6000 download timed out")
+                reply, chunk = self._read_matching_reply(4, sequence, timeout=remaining)
                 response = reply.get("reply") or {}
                 if chunk and not response.get("mem_dl_param_size"):
                     file.write(chunk)

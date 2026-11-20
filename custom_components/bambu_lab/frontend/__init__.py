@@ -1,5 +1,6 @@
 """Frontend for Bambu Lab Cards"""
 
+import asyncio
 import logging
 import os
 import pathlib
@@ -15,9 +16,20 @@ from ..pybambu.utils import (
     compare_version,
 )
 
-from ..const import BAMBU_LAB_CARDS, URL_BASE, LOGGER
+from ..const import BAMBU_LAB_CARDS, URL_BASE, LOGGER, DOMAIN, SERVICE_CALL_FUTURES
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _entry_lifecycle_lock(hass: HomeAssistant) -> asyncio.Lock:
+    """Serialize entry transitions and deferred shared resource registration."""
+    return hass.data.setdefault(f"{DOMAIN}_entry_lifecycle_lock", asyncio.Lock())
+
+
+def _has_entry_coordinators(hass: HomeAssistant) -> bool:
+    """Ignore the service-call bookkeeping stored beside entry coordinators."""
+    return any(key != SERVICE_CALL_FUTURES for key in hass.data.get(DOMAIN, {}))
+
 
 class BambuLabCardRegistration:
     def __init__(self, hass: HomeAssistant):
@@ -57,14 +69,17 @@ class BambuLabCardRegistration:
 
 
     async def async_wait_for_lovelace_resources(self) -> None:
+        if self.lovelace_resources.loaded:
+            await self.async_register_bambu_cards()
+            return
+
         async def check_lovelace_resources_loaded(now):
-            if self.lovelace_resources.loaded:
-                await self.async_register_bambu_cards()
-            else:
-                _LOGGER.debug("Unable to install Bambu Cards because Lovelace resources not yet loaded. Trying again in 5 seconds")
-                async_call_later(self.hass, 5, check_lovelace_resources_loaded)
-        
-        await check_lovelace_resources_loaded(0)
+            async with _entry_lifecycle_lock(self.hass):
+                if _has_entry_coordinators(self.hass):
+                    await self.async_wait_for_lovelace_resources()
+
+        _LOGGER.debug("Unable to install Bambu Cards because Lovelace resources not yet loaded. Trying again in 5 seconds")
+        async_call_later(self.hass, 5, check_lovelace_resources_loaded)
 
     async def async_register_bambu_cards(self):
         _LOGGER.debug("Installing Lovelace resource for Bambu Cards")

@@ -839,6 +839,8 @@ VIRTUAL_TRAY_SENSORS: tuple[BambuLabSensorEntityDescription, ...] = (
             "name": self.coordinator.get_model().external_spool[self.index].name,
             "nozzle_temp_min": self.coordinator.get_model().external_spool[self.index].nozzle_temp_min,
             "nozzle_temp_max": self.coordinator.get_model().external_spool[self.index].nozzle_temp_max,
+            "remaining_weight_g": self.coordinator.get_model().external_spool[self.index].remaining_weight_g,
+            "remaining_weight_source": "printer_report" if self.coordinator.get_model().external_spool[self.index].remaining_weight_g is not None else None,
             "remain": self.coordinator.get_model().external_spool[self.index].remain,
             "remain_enabled": self.coordinator.get_model().external_spool[self.index].remain_enabled,
             "tag_uid": self.coordinator.get_model().external_spool[self.index].tag_uid,
@@ -865,6 +867,20 @@ def _ams_uses_track_switch(model, index: int) -> bool:
 
 
 AMS_SENSORS: tuple[BambuLabAMSSensorEntityDescription, ...] = (
+    BambuLabAMSSensorEntityDescription(
+        key="ams_drying_telemetry",
+        translation_key="ams_drying_telemetry",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:clipboard-clock-outline",
+        exists_fn=lambda coordinator, index: coordinator.get_model().supports_feature(Features.AMS_DRYING) and
+            coordinator.get_model().ams.data[index].model in ("AMS 2 Pro", "AMS HT"),
+        available_fn=lambda self: self.coordinator.get_model().ams.data[self.index].drying_telemetry is not None,
+        value_fn=lambda self: (self.coordinator.get_model().ams.data[self.index].drying_telemetry.received_at
+                               if self.coordinator.get_model().ams.data[self.index].drying_telemetry else None),
+        extra_attributes=lambda self: (self.coordinator.get_model().ams.data[self.index].drying_telemetry.attributes()
+                                       if self.coordinator.get_model().ams.data[self.index].drying_telemetry else {}),
+    ),
     BambuLabAMSSensorEntityDescription(
         key="humidity_index",
         translation_key="humidity_index",
