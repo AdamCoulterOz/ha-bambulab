@@ -74,6 +74,7 @@ class PrintQueueSensor(_QueueEntity, SensorEntity):
             return {}
         current = snapshot["current"] or {}
         return {
+            "printer_state": snapshot["printer_state"],
             "jobs": snapshot["jobs"],
             "copies_remaining": snapshot["copies_remaining"],
             "current_job": current.get("name"),

@@ -29,6 +29,13 @@ def test_snapshot_is_kept_by_upper_case_serial_and_trimmed_to_known_fields():
     assert "extra" not in parsed and "model" not in parsed
 
 
+def test_a_print_started_elsewhere_is_reported_with_the_printer_state():
+    parsed = parse_snapshot(snapshot(status="printer_busy", printer_state="RUNNING", jobs=0, current=None))
+    assert parsed["status"] == "printer_busy" and parsed["printer_state"] == "running"
+    assert parse_snapshot(snapshot())["printer_state"] is None
+    assert parse_snapshot(snapshot(printer_state="<b>x</b>"))["printer_state"] is None
+
+
 @pytest.mark.parametrize("data", [None, {}, {"serial": 5, "status": "empty"}, snapshot(status="made_up")])
 def test_malformed_snapshots_are_dropped(data):
     assert parse_snapshot(data) is None

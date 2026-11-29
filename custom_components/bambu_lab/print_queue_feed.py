@@ -15,7 +15,7 @@ from typing import Any, Callable
 QUEUE_EVENT = "bambu_lab_print_queue"
 QUEUE_COMMAND_EVENT = "bambu_lab_print_queue_command"
 
-STATUSES = ("empty", "paused", "waiting_for_printer", "waiting_for_you", "starting", "printing", "needs_attention")
+STATUSES = ("empty", "printer_busy", "paused", "waiting_for_printer", "waiting_for_you", "starting", "printing", "needs_attention")
 COMMANDS = ("confirm_ready", "use_loaded", "pause", "resume", "skip", "retry", "mark_started", "mark_printed", "maintenance_done")
 
 _TEXT_LIMIT = 500
@@ -32,6 +32,11 @@ def _texts(value: Any) -> list[str]:
     return [item[:_TEXT_LIMIT] for item in value[:_LIST_LIMIT] if isinstance(item, str)]
 
 
+def _state(value: Any) -> str | None:
+    """The printer's own reported state (RUNNING, IDLE, ...), lower case, or None."""
+    return value.lower() if isinstance(value, str) and 0 < len(value) <= 32 and value.replace("_", "").isalpha() else None
+
+
 def _count(value: Any) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 100000 else 0
 
@@ -44,6 +49,7 @@ def parse_snapshot(data: Any) -> dict[str, Any] | None:
     return {
         "serial": data["serial"].upper(),
         "status": data["status"],
+        "printer_state": _state(data.get("printer_state")),
         "paused": data.get("paused") is True,
         "jobs": _count(data.get("jobs")),
         "copies_remaining": _count(data.get("copies_remaining")),
