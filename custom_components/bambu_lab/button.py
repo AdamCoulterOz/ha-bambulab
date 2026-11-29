@@ -14,6 +14,7 @@ from homeassistant.components.button import (
 )
 
 from .coordinator import BambuDataUpdateCoordinator
+from .print_queue import queue_buttons
 
 PAUSE_BUTTON_DESCRIPTION = ButtonEntityDescription(
     key="pause",
@@ -76,6 +77,8 @@ async def async_setup_entry(
 
     # Unsure if hybrid model blocks this control.
     async_add_entities([BambuLabRefreshButton(coordinator, entry)])
+    # Queue buttons only send the person's answer to the printer service; it runs its own printer checks.
+    async_add_entities(queue_buttons(coordinator, entry))
     if not coordinator.client.command_authorization_required or coordinator.client.signed_controls_configured:
         buttons = [
             BambuLabPauseButton(coordinator, entry),

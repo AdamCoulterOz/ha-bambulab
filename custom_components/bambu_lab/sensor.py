@@ -26,6 +26,7 @@ from .definitions import (
 from .coordinator import BambuDataUpdateCoordinator
 from .makerworld import MakerWorldDataUpdateCoordinator, MakerWorldEntity
 from .filament_entities import InventoryManager
+from .print_queue import PrintQueueSensor
 from .models import BambuLabEntity, AMSEntity, VirtualTrayEntity, HotendRackEntity
 from .pybambu.const import Features, Printers
 
@@ -85,6 +86,9 @@ async def async_setup_entry(
         return
 
     _migrate_h3c_storage_entities(er.async_get(hass), entry.entry_id, coordinator.get_model().info)
+
+    # The printer service's print queue for this printer; unavailable until it publishes.
+    async_add_entities([PrintQueueSensor(coordinator, entry)])
 
     for sensor in VIRTUAL_TRAY_SENSORS:
         if sensor.exists_fn(coordinator):
