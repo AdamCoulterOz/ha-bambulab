@@ -80,6 +80,11 @@ def test_the_todo_platform_is_loaded_and_the_all_printers_entities_exist_once(ha
     asyncio.run(todo_platform.async_setup_entry(hass, first, added.extend))
     asyncio.run(todo_platform.async_setup_entry(hass, second, added.extend))
     assert len(added) == 1 and isinstance(added[0], PrintQueueTasks)
+    # The owning entry sets its platforms up again once the printer reports its hardware. The list
+    # must be added again then, or the integration's dead entity sweep removes it.
+    asyncio.run(todo_platform.async_setup_entry(hass, first, added.extend))
+    asyncio.run(todo_platform.async_setup_entry(hass, second, added.extend))
+    assert len(added) == 2 and isinstance(added[1], PrintQueueTasks)
     # Sensors are claimed separately from the to-do list.
     assert async_claim_overview(hass, second, "sensor") is True
     assert async_claim_overview(hass, first, "sensor") is False

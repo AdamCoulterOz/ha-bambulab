@@ -25,10 +25,12 @@ def async_claim_overview(hass: HomeAssistant, entry, platform: str) -> bool:
 
     Every printer entry sets up the same platforms, and the all-printers entities must exist once.
     The first entry to ask adds them; when it unloads, the claim is released for the next (re)load.
+    The owner asking again gets them again: a printer entry sets its platforms up a second time
+    when the printer reports its hardware, and an entity not added again then is removed as dead.
     """
     owners = hass.data.setdefault(_OWNER_KEY, {})
     if platform in owners:
-        return False
+        return owners[platform] == entry.entry_id
     owners[platform] = entry.entry_id
 
     def release() -> None:
