@@ -1,7 +1,8 @@
 """Print queue entities: the queue itself lives in the printer service.
 
 A sensor shows where each printer's queue is and what it is asking the person
-to do; buttons send the person's answer back as a command event. Until the
+to do; buttons send the person's answer back as a command event that names the
+queue snapshot it answers. Until the
 printer service has published a snapshot the entities are unavailable.
 """
 from __future__ import annotations
@@ -9,10 +10,11 @@ from __future__ import annotations
 from homeassistant.components.button import ButtonEntity
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN
 from .models import BambuLabEntity
-from .print_queue_feed import QUEUE_COMMAND_EVENT, QUEUE_EVENT, STATUSES, QueueFeed, command_payload
+from .print_queue_feed import QUEUE_COMMAND_EVENT, QUEUE_EVENT, STATUSES, QueueFeed, command_for
 
 _FEED_KEY = f"{DOMAIN}_print_queue_feed"
 
@@ -85,6 +87,8 @@ class PrintQueueSensor(_QueueEntity, SensorEntity):
             "steps": snapshot["steps"],
             "next": snapshot["next"],
             "maintenance_due": snapshot["maintenance_due"],
+            # Names this view of the queue; an automation firing a command event sends it back.
+            "revision": snapshot["revision"],
         }
 
 
@@ -101,7 +105,8 @@ class PrintQueueButton(_QueueEntity, ButtonEntity):
     @property
     def available(self) -> bool:
         snapshot = self.snapshot
-        if snapshot is None:
+        # Without a revision there is nothing to bind a press to, so no command can be sent.
+        if snapshot is None or snapshot["revision"] is None:
             return False
         if self._action == "maintenance_done":
             return bool(snapshot["maintenance_due"])
@@ -112,7 +117,13 @@ class PrintQueueButton(_QueueEntity, ButtonEntity):
         return self._when is None or snapshot["status"] in self._when
 
     async def async_press(self) -> None:
-        self.hass.bus.async_fire(QUEUE_COMMAND_EVENT, command_payload(self._serial, self._action))
+        # Bound to the snapshot held at this moment. If the queue has moved on since, the printer service
+        # refuses the command and says why; a press with nothing to bind to is refused here.
+        try:
+            payload = command_for(self.snapshot, self._serial, self._action)
+        except ValueError as error:
+            raise HomeAssistantError(str(error)) from error
+        self.hass.bus.async_fire(QUEUE_COMMAND_EVENT, payload)
 
 
 def queue_buttons(coordinator, config_entry) -> list[PrintQueueButton]:

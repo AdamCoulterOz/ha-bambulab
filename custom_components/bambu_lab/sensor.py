@@ -27,6 +27,7 @@ from .coordinator import BambuDataUpdateCoordinator
 from .makerworld import MakerWorldDataUpdateCoordinator, MakerWorldEntity
 from .filament_entities import InventoryManager
 from .print_queue import PrintQueueSensor
+from .print_queue_overview import PrintQueueOverviewSensor, async_claim_overview
 from .models import BambuLabEntity, AMSEntity, VirtualTrayEntity, HotendRackEntity
 from .pybambu.const import Features, Printers
 
@@ -68,6 +69,10 @@ async def async_setup_entry(
     """Set up BambuLab sensor based on a config entry."""
 
     coordinator: BambuDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+
+    # Every printer's queue together; added once, by whichever printer entry loads first.
+    if async_claim_overview(hass, entry, "sensor"):
+        async_add_entities([PrintQueueOverviewSensor()])
 
     inventory = getattr(coordinator, "inventory", None)
     if inventory is not None:

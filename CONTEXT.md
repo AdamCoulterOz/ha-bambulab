@@ -18,7 +18,7 @@ AMS 2 Pro and HT drying diagnostics expose a coherent report and receipt freshne
 
 ## Print queue
 
-The printer service's per-printer print queue appears on each printer device as a status sensor and command buttons. The queue, its setup notifications and every print decision stay in that service; this integration holds only the latest published snapshot and fires command events. See [INTERFACE.md](INTERFACE.md#print-queue-entities).
+The printer service's per-printer print queue appears on each printer device as a status sensor and command buttons. The queue, its setup notifications and every print decision stay in that service; this integration holds only the latest published snapshot and fires command events. A to-do list and a sensor show every printer's queue together. See [INTERFACE.md](INTERFACE.md#print-queue-entities).
 
 ## Evidence and constraints
 

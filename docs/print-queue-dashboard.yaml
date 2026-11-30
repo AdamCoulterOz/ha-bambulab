@@ -1,0 +1,95 @@
+# A dashboard view for the print queues of every printer.
+#
+# Paste it into a dashboard with the raw configuration editor. The first two
+# cards need no changes: they read the all-printers to-do list and sensor.
+# In the per-printer cards, replace `office_x2d_printer` with the start of
+# your own printer's entity ids, and copy the card once per printer.
+views:
+  - title: 3D printing
+    path: queue
+    icon: mdi:printer-3d
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: What needs doing
+            icon: mdi:clipboard-check-outline
+          # Every step each printer is waiting on, spelled out. Ticking one only
+          # keeps your place; the queue still waits for its Ready button.
+          - type: todo-list
+            entity: todo.3d_printing_tasks
+            hide_create: true
+            hide_completed: false
+          - type: markdown
+            visibility:
+              - condition: numeric_state
+                entity: todo.3d_printing_tasks
+                below: 1
+            content: Nothing to do right now.
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Queue, all printers
+            icon: mdi:tray-full
+          - type: markdown
+            content: >-
+              {% set queue = 'sensor.3d_print_queue' %}
+              {% set jobs = state_attr(queue, 'jobs') or [] %}
+              {% set words = {'queued': 'waiting', 'awaiting_setup': 'needs you', 'starting': 'starting',
+                              'printing': 'printing', 'needs_attention': 'stopped, needs you'} %}
+              {% if states(queue) in ['unknown', 'unavailable'] %}
+              The printer service has not sent the queue yet.
+              {% elif not jobs %}
+              Nothing is queued.
+              {% else %}
+              **{{ states(queue) }}** {{ 'copy' if states(queue) == '1' else 'copies' }} still to print.
+
+
+              | Printer | # | Job | Copies | |
+
+              |:--|--:|:--|--:|:--|
+
+              {% for job in jobs %}
+              | {{ job.printer }} | {{ job.position }} | {{ job.name }}{% if job.project %} · _{{ job.project }}_{% endif %} |
+              {{ job.copies_remaining }} | {{ words.get(job.state, '') }} |
+
+              {% endfor %}
+              {% endif %}
+          - type: markdown
+            content: >-
+              {% for printer in state_attr('sensor.3d_print_queue', 'printers') or [] %}
+              **{{ printer.printer }}**: {{ printer.status | replace('_', ' ') }}{% if printer.current_job %},
+              {{ printer.current_job }}{% endif %}{% if printer.printer_state %} (printer is {{ printer.printer_state }}){% endif %}
+
+
+              {% endfor %}
+
+      # One of these per printer.
+      - type: grid
+        cards:
+          - type: heading
+            heading: X2D
+            icon: mdi:printer-3d-nozzle
+          - type: tile
+            entity: sensor.office_x2d_printer_print_queue
+            name: Queue
+          - type: entities
+            state_color: true
+            entities:
+              - entity: button.office_x2d_printer_print_queue_ready
+                name: Ready, start the print
+              - entity: button.office_x2d_printer_print_queue_use_loaded_filament
+                name: Use the loaded filament
+              - entity: button.office_x2d_printer_print_queue_pause
+                name: Pause queue
+              - entity: button.office_x2d_printer_print_queue_resume
+                name: Resume queue
+              - entity: button.office_x2d_printer_print_queue_skip_job
+                name: Skip this job
+              - entity: button.office_x2d_printer_print_queue_retry_job
+                name: Retry this job
+              - entity: button.office_x2d_printer_print_queue_maintenance_done
+                name: Maintenance done
