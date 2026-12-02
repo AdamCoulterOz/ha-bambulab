@@ -1,0 +1,202 @@
+# A dashboard view for the print queues of every printer.
+#
+# Paste it into a dashboard with the raw configuration editor. The first two
+# sections need no changes: they read the all-printers to-do list and sensor.
+# In the per-printer section, replace `office_x2d_printer` with the start of
+# your own printer's entity ids, and copy the section once per printer.
+# A queue button only shows while it can be used.
+views:
+  - title: 3D printing
+    path: queue
+    icon: mdi:printer-3d
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: What needs doing
+            icon: mdi:clipboard-check-outline
+          # Every step each printer is waiting on, spelled out. Ticking one only
+          # keeps your place; the queue still waits for its Ready button.
+          - type: todo-list
+            entity: todo.3d_printing_tasks
+            hide_create: true
+            hide_completed: false
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Queue, all printers
+            icon: mdi:tray-full
+          - type: markdown
+            content: |-
+              {% set queue = 'sensor.3d_print_queue' %}
+              {% set jobs = state_attr(queue, 'jobs') or [] %}
+              {% set job_words = {'queued': 'waiting', 'awaiting_setup': 'needs you', 'starting': 'starting',
+                                  'printing': 'printing', 'needs_attention': 'stopped, needs you'} %}
+              {% set queue_words = {'empty': 'nothing queued', 'printer_busy': 'nothing queued',
+                                    'paused': 'queue paused', 'waiting_for_printer': 'waiting for the printer to be free',
+                                    'waiting_for_you': 'waiting for you', 'starting': 'starting a print',
+                                    'printing': 'printing from the queue', 'needs_attention': 'stopped, needs you'} %}
+              {% set printer_words = {'idle': 'idle', 'finish': 'idle, its last print finished',
+                                      'failed': 'idle, its last print failed', 'running': 'printing',
+                                      'prepare': 'getting ready to print', 'slicing': 'getting ready to print',
+                                      'pause': 'paused', 'offline': 'offline'} %}
+              {% if states(queue) in ['unknown', 'unavailable'] %}
+              The printer service has not sent the queue yet.
+              {% elif not jobs %}
+              Nothing is queued.
+              {% else %}
+              **{{ states(queue) }}** {{ 'copy' if states(queue) == '1' else 'copies' }} still to print.
+
+              | Printer | # | Job | Copies | |
+              |:--|--:|:--|--:|:--|
+              {% for job in jobs -%}
+              | {{ job.printer }} | {{ job.position }} | {{ job.name }}{% if job.project %} · _{{ job.project }}_{% endif %} | {{ job.copies_remaining }} | {{ job_words.get(job.state, '') }} |
+              {% endfor %}
+              {% endif %}
+
+              {% for printer in state_attr(queue, 'printers') or [] -%}
+              - **{{ printer.printer }}**: {{ queue_words.get(printer.status, printer.status | replace('_', ' ')) }}
+              {%- if printer.current_job %} ({{ printer.current_job }}){% endif %}
+              {%- if printer.printer_state %}. The printer is {{ printer_words.get(printer.printer_state, printer.printer_state) }}.{% endif %}
+              {% endfor %}
+
+      # One of these per printer.
+      - type: grid
+        cards:
+          - type: heading
+            heading: X2D
+            icon: mdi:printer-3d-nozzle
+          - type: markdown
+            content: |-
+              {% set queue = 'sensor.office_x2d_printer_print_queue' %}
+              {% set queue_words = {'empty': 'Nothing queued.', 'printer_busy': 'Nothing queued. The printer is busy with a print started elsewhere.',
+                                    'paused': 'The queue is paused.', 'waiting_for_printer': 'Waiting for the printer to be free.',
+                                    'waiting_for_you': 'Waiting for you.', 'starting': 'Starting a print.',
+                                    'printing': 'Printing.', 'needs_attention': 'Stopped. It needs you.'} %}
+              {% if states(queue) in ['unknown', 'unavailable'] %}
+              The printer service has not sent this queue yet.
+              {% else %}
+              **{{ queue_words.get(states(queue), states(queue)) }}**
+              {%- if state_attr(queue, 'current_job') %} {{ state_attr(queue, 'current_job') }}
+              {%- if (state_attr(queue, 'current_quantity') or 0) > 1 %}, copy {{ state_attr(queue, 'current_copy') }} of {{ state_attr(queue, 'current_quantity') }}{% endif %}.
+              {%- endif %}
+              {%- if (state_attr(queue, 'copies_remaining') or 0) > 0 %} {{ state_attr(queue, 'copies_remaining') }} still to print.{% endif %}
+
+              {% if state_attr(queue, 'detail') %}{{ state_attr(queue, 'detail') }}{% endif %}
+
+              {% for step in state_attr(queue, 'steps') or [] -%}
+              - {{ step }}
+              {% endfor %}
+
+              {% if state_attr(queue, 'next') %}Next: {{ state_attr(queue, 'next') | join(', ') }}{% endif %}
+
+              {% if state_attr(queue, 'maintenance_due') %}Maintenance due: {{ state_attr(queue, 'maintenance_due') | join(', ') }}{% endif %}
+              {% endif %}
+          - type: tile
+            entity: button.office_x2d_printer_print_queue_ready
+            name: Ready, start the print
+            color: green
+            hide_state: true
+            visibility:
+              - condition: state
+                entity: button.office_x2d_printer_print_queue_ready
+                state_not: unavailable
+            tap_action: &ready
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.office_x2d_printer_print_queue_ready
+              confirmation:
+                text: Is the bed clear and every step done? This starts the print.
+            icon_tap_action: *ready
+          - type: tile
+            entity: button.office_x2d_printer_print_queue_use_loaded_filament
+            name: Use the loaded filament
+            hide_state: true
+            visibility:
+              - condition: state
+                entity: button.office_x2d_printer_print_queue_use_loaded_filament
+                state_not: unavailable
+            tap_action: &use_loaded
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.office_x2d_printer_print_queue_use_loaded_filament
+              confirmation:
+                text: Is the bed clear? This starts the print with the filament that is loaded now.
+            icon_tap_action: *use_loaded
+          - type: tile
+            entity: button.office_x2d_printer_print_queue_retry_job
+            name: Retry this job
+            hide_state: true
+            visibility:
+              - condition: state
+                entity: button.office_x2d_printer_print_queue_retry_job
+                state_not: unavailable
+            tap_action: &retry
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.office_x2d_printer_print_queue_retry_job
+            icon_tap_action: *retry
+          - type: tile
+            entity: button.office_x2d_printer_print_queue_skip_job
+            name: Skip this job
+            hide_state: true
+            visibility:
+              - condition: state
+                entity: button.office_x2d_printer_print_queue_skip_job
+                state_not: unavailable
+            tap_action: &skip
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.office_x2d_printer_print_queue_skip_job
+              confirmation:
+                text: Skip this job? It leaves the queue.
+            icon_tap_action: *skip
+          - type: tile
+            entity: button.office_x2d_printer_print_queue_maintenance_done
+            name: Maintenance done
+            hide_state: true
+            visibility:
+              - condition: state
+                entity: button.office_x2d_printer_print_queue_maintenance_done
+                state_not: unavailable
+            tap_action: &maintenance
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.office_x2d_printer_print_queue_maintenance_done
+            icon_tap_action: *maintenance
+          - type: tile
+            entity: button.office_x2d_printer_print_queue_pause
+            name: Pause queue
+            hide_state: true
+            visibility:
+              - condition: state
+                entity: button.office_x2d_printer_print_queue_pause
+                state_not: unavailable
+            tap_action: &pause
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.office_x2d_printer_print_queue_pause
+            icon_tap_action: *pause
+          - type: tile
+            entity: button.office_x2d_printer_print_queue_resume
+            name: Resume queue
+            hide_state: true
+            visibility:
+              - condition: state
+                entity: button.office_x2d_printer_print_queue_resume
+                state_not: unavailable
+            tap_action: &resume
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.office_x2d_printer_print_queue_resume
+            icon_tap_action: *resume

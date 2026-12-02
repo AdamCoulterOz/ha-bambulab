@@ -16,6 +16,10 @@ Remote camera snapshots, file lists, downloads, bounded archive reads and explic
 
 AMS 2 Pro and HT drying diagnostics expose a coherent report and receipt freshness, not physical sampling time, proof of dryness or a drying recipe. Adaptive drying is not a native integration feature. Shared Lovelace resources and signing repairs follow entry lifecycle boundaries.
 
+## Print queue
+
+The printer service's per-printer print queue appears on each printer device as a status sensor and command buttons. The queue, its setup notifications and every print decision stay in that service; this integration holds only the latest published snapshot and fires command events. A to-do list and a sensor show every printer's queue together. See [INTERFACE.md](INTERFACE.md#print-queue-entities).
+
 ## Evidence and constraints
 
 Private HA qualification included normal camera, list, download, history, thumbnail and archive reads on one printer; a fresh account sign-in captured refresh material. A limited A1 fan test observed matching telemetry on both signed writer routes. These results do not establish universal firmware support, live automatic account refresh, cloud print or reprint, catalogue writes, remote mutations, cover processing, heat or motion execution. Source suites and focused regression results are recorded in [HISTORY.md](HISTORY.md). Keep credentials, ticket material and operator runtime state private; telemetry and file reads do not authorize physical action.

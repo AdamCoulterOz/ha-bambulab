@@ -12,6 +12,14 @@ from custom_components.bambu_lab.number import BambuLabNumber, NUMBERS
 from custom_components.bambu_lab.switch import BambuLabPromptSoundSwitch
 
 
+@pytest.fixture(autouse=True)
+def no_drying_timer(monkeypatch):
+    """The fake hass has no event loop timers; expiry is tested by calling the feed directly."""
+    timers = []
+    monkeypatch.setattr("custom_components.bambu_lab.drying.async_track_time_interval", lambda hass, action, interval: timers.append(action))
+    return timers
+
+
 @pytest.fixture
 def coordinator():
     obj = MagicMock()
@@ -50,8 +58,8 @@ def test_hybrid_numbers_registered_while_writer_provisions(coordinator):
     coordinator.get_model().info.is_hybrid_mode_blocking = True
     coordinator.client.signed_controls_configured = True
     coordinator.client.signed_controls_ready = False
-    entry = SimpleNamespace(entry_id='test', data={'serial': 'test'})
-    hass = SimpleNamespace(data={DOMAIN: {'test': coordinator}})
+    entry = SimpleNamespace(entry_id='test', data={'serial': 'test'}, async_on_unload=lambda callback: None)
+    hass = SimpleNamespace(data={DOMAIN: {'test': coordinator}}, bus=MagicMock())
     added = []
     asyncio.run(async_setup_entry(hass, entry, lambda entities: added.extend(entities)))
     assert added and all(not entity.available for entity in added)
@@ -68,8 +76,8 @@ def test_unsigned_hybrid_numbers_remain_blocked(coordinator):
     coordinator.get_model().info.is_hybrid_mode_blocking = True
     coordinator.client.signed_controls_configured = False
     coordinator.client.command_authorization_required = False
-    entry = SimpleNamespace(entry_id='test', data={'serial': 'test'})
-    hass = SimpleNamespace(data={DOMAIN: {'test': coordinator}})
+    entry = SimpleNamespace(entry_id='test', data={'serial': 'test'}, async_on_unload=lambda callback: None)
+    hass = SimpleNamespace(data={DOMAIN: {'test': coordinator}}, bus=MagicMock())
     added = []
     asyncio.run(async_setup_entry(hass, entry, lambda entities: added.extend(entities)))
     assert added == []
