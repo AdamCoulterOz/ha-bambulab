@@ -12,6 +12,14 @@ from custom_components.bambu_lab.number import BambuLabNumber, NUMBERS
 from custom_components.bambu_lab.switch import BambuLabPromptSoundSwitch
 
 
+@pytest.fixture(autouse=True)
+def no_drying_timer(monkeypatch):
+    """The fake hass has no event loop timers; expiry is tested by calling the feed directly."""
+    timers = []
+    monkeypatch.setattr("custom_components.bambu_lab.drying.async_track_time_interval", lambda hass, action, interval: timers.append(action))
+    return timers
+
+
 @pytest.fixture
 def coordinator():
     obj = MagicMock()

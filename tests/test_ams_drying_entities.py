@@ -15,6 +15,14 @@ from custom_components.bambu_lab.drying import (
 from custom_components.bambu_lab.drying_feed import DRYING_COMMAND_EVENT, DRYING_EVENT, configure_payload, drying_tasks, parse_snapshot
 
 
+@pytest.fixture(autouse=True)
+def no_drying_timer(monkeypatch):
+    """The fake hass has no event loop timers; expiry is tested by calling the feed directly."""
+    timers = []
+    monkeypatch.setattr("custom_components.bambu_lab.drying.async_track_time_interval", lambda hass, action, interval: timers.append(action))
+    return timers
+
+
 class FakeBus:
     def __init__(self):
         self.listeners = {}
@@ -154,3 +162,26 @@ def test_entities_sit_on_the_ams_device_when_home_assistant_knows_it(hass, entry
     assert on_ams.name == "Drying mode" and on_ams.device_info is known.get_ams_device.return_value
     known.get_ams_device.assert_called_with(0)
     assert on_printer.name == "AMS HT drying mode" and on_printer.device_info is known.get_printer_device.return_value
+
+
+def test_units_go_unavailable_when_the_service_stops_publishing(hass, entry, no_drying_timer):
+    from custom_components.bambu_lab.drying_feed import STALE_AFTER, DryingFeed
+    now = [1000.0]
+    hass.data["bambu_lab_drying_feed"] = feed = DryingFeed(clock=lambda: now[0])
+    hass.bus.async_listen(DRYING_EVENT, lambda event: feed.receive(event.data))
+    select = add(drying_selects(MagicMock(), entry, 0)[0], hass)
+    hass.bus.publish(snapshot())
+    assert select.available
+    now[0] += STALE_AFTER - 1
+    feed.expire()
+    assert select.available
+    hass.bus.publish(snapshot())
+    now[0] += STALE_AFTER + 1
+    calls = select.async_write_ha_state.call_count
+    feed.expire()
+    assert not select.available and select.async_write_ha_state.call_count == calls + 1
+
+
+def test_the_feed_checks_for_stale_data_every_minute(hass, no_drying_timer):
+    async_drying_feed(hass)
+    assert len(no_drying_timer) == 1

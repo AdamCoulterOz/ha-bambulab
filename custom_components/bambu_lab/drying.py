@@ -9,6 +9,7 @@ unavailable while it is not publishing.
 """
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any, Callable
 
 from homeassistant.components.number import NumberEntity, NumberMode
@@ -17,6 +18,7 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_track_time_interval
 
 from .const import DOMAIN
 from .drying_feed import DESICCANT_STATES, DRYING_COMMAND_EVENT, DRYING_EVENT, MODES, PHASES, SETTINGS, DryingFeed, configure_payload
@@ -39,6 +41,12 @@ def async_drying_feed(hass: HomeAssistant) -> DryingFeed:
             feed.receive(event.data)
 
         hass.bus.async_listen(DRYING_EVENT, received)
+
+        @callback
+        def expire(_now) -> None:
+            feed.expire()
+
+        async_track_time_interval(hass, expire, timedelta(minutes=1))
     return feed
 
 

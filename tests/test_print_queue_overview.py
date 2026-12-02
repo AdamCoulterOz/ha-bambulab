@@ -16,6 +16,14 @@ from custom_components.bambu_lab.print_queue_overview import PrintQueueOverviewS
 from custom_components.bambu_lab import todo as todo_platform
 
 
+@pytest.fixture(autouse=True)
+def no_drying_timer(monkeypatch):
+    """The fake hass has no event loop timers; expiry is tested by calling the feed directly."""
+    timers = []
+    monkeypatch.setattr("custom_components.bambu_lab.drying.async_track_time_interval", lambda hass, action, interval: timers.append(action))
+    return timers
+
+
 class FakeBus:
     def __init__(self):
         self.listeners = {}
@@ -159,6 +167,19 @@ def test_a_tick_is_sent_to_be_checked_and_a_failed_check_unticks_it_with_the_rea
     # An item the list does not hold is ignored.
     asyncio.run(tasks.async_update_todo_item(TodoItem(uid="nope", summary="x", status=TodoItemStatus.COMPLETED)))
     assert len(tasks.todo_items) == 2
+
+
+def test_a_tick_for_one_job_does_not_count_for_the_next(hass):
+    tasks = add(PrintQueueTasks(), hass)
+    hass.bus.publish(snapshot())
+    bed = tasks.todo_items[0]
+    asyncio.run(tasks.async_update_todo_item(TodoItem(uid=bed.uid, summary="x", status=TodoItemStatus.COMPLETED)))
+    # The queue moves to another job that also asks to clear the bed, and to load a different filament.
+    hass.bus.publish(snapshot(revision="e" * 32, current={"id": "def", "name": "Hook", "copy": 1, "quantity": 1},
+                              steps=["Clear the bed.", "Load Black PLA."]))
+    assert [item.status for item in tasks.todo_items] == [TodoItemStatus.NEEDS_ACTION, TodoItemStatus.NEEDS_ACTION]
+    asyncio.run(tasks.async_update_todo_item(TodoItem(uid=tasks.todo_items[1].uid, summary="x", status=TodoItemStatus.COMPLETED)))
+    assert hass.bus.fired[-1][1]["all_ticked"] is False
 
 
 def test_drying_tasks_join_the_list_and_a_tick_asks_the_printer_service_to_check(hass):

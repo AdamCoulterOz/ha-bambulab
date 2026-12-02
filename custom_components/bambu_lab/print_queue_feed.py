@@ -123,8 +123,8 @@ def command_for(snapshot: dict[str, Any] | None, serial: str, action: str) -> di
     return command_payload(serial, action, snapshot["revision"])
 
 
-def _task_uid(serial: str, kind: str, text: str) -> str:
-    return hashlib.sha256(f"{serial}\n{kind}\n{text}".encode()).hexdigest()[:16]
+def _task_uid(serial: str, kind: str, text: str, job: str = "") -> str:
+    return hashlib.sha256(f"{serial}\n{kind}\n{text}\n{job}".encode()).hexdigest()[:16]
 
 
 def queue_tasks(snapshots: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -133,12 +133,15 @@ def queue_tasks(snapshots: list[dict[str, Any]]) -> list[dict[str, str]]:
     A printer waiting for the person gives one task per setup step, a queue that stopped gives one
     task saying why, and maintenance that is due gives one task each (while a printer is waiting for
     the person, due maintenance is already among its setup steps). Each task's uid stays the same
-    for as long as that printer asks for exactly that thing.
+    for as long as that printer asks for exactly that thing. A setup step's uid also names the job and
+    copy it is for, so a tick made for one job never counts towards the next, even when the step reads
+    the same.
     """
     tasks: list[dict[str, str]] = []
 
     def add(snapshot: dict[str, Any], kind: str, text: str, description: str) -> None:
-        uid = _task_uid(snapshot["serial"], kind, text)
+        current = snapshot["current"] or {}
+        uid = _task_uid(snapshot["serial"], kind, text, f"{current.get('id')}/{current.get('copy')}" if kind == "setup" else "")
         if all(task["uid"] != uid for task in tasks):
             tasks.append({"uid": uid, "serial": snapshot["serial"], "printer": snapshot["printer"], "kind": kind, "text": text,
                           "summary": f"{snapshot['printer']}: {text}"[:_TEXT_LIMIT], "description": description[:_TEXT_LIMIT]})

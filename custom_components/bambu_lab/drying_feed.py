@@ -10,6 +10,7 @@ own limits and against the loaded filaments before it heats anything.
 """
 from __future__ import annotations
 
+import time
 from typing import Any, Callable
 
 DRYING_EVENT = "bambu_lab_ams_drying"
@@ -26,6 +27,10 @@ SETTINGS = {
     "keep_dry_temp_c": (45, 85),
     "keep_dry_max_hours": (1, 12),
 }
+
+# The printer service publishes at least every five minutes while it runs. A snapshot older than this is
+# from a service that has stopped, so its units are shown as unavailable rather than as current.
+STALE_AFTER = 15 * 60
 
 _TEXT_LIMIT = 500
 _UNIT_LIMIT = 8
@@ -146,13 +151,23 @@ def drying_tasks(snapshots: list[dict[str, Any]]) -> list[dict[str, str]]:
 class DryingFeed:
     """Latest drying snapshot for each printer serial, with change listeners."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._snapshots: dict[str, dict[str, Any]] = {}
+        self._received: dict[str, float] = {}
         self._listeners: dict[str, list[Callable[[], None]]] = {}
         self._all: list[Callable[[], None]] = []
+        self._clock = clock
 
     def snapshot(self, serial: str) -> dict[str, Any] | None:
         return self._snapshots.get(serial.upper())
+
+    def expire(self) -> None:
+        """Forget snapshots the service has not renewed in time, and tell listeners so entities go unavailable."""
+        now = self._clock()
+        for serial in [serial for serial, at in self._received.items() if now - at > STALE_AFTER]:
+            del self._snapshots[serial], self._received[serial]
+            for listener in [*self._listeners.get(serial, []), *self._all]:
+                listener()
 
     def snapshots(self) -> list[dict[str, Any]]:
         return list(self._snapshots.values())
@@ -166,6 +181,7 @@ class DryingFeed:
         if snapshot is None:
             return False
         self._snapshots[snapshot["serial"]] = snapshot
+        self._received[snapshot["serial"]] = self._clock()
         for listener in [*self._listeners.get(snapshot["serial"], []), *self._all]:
             listener()
         return True
