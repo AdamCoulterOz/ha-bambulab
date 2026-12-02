@@ -140,7 +140,7 @@ def queue_tasks(snapshots: list[dict[str, Any]]) -> list[dict[str, str]]:
     def add(snapshot: dict[str, Any], kind: str, text: str, description: str) -> None:
         uid = _task_uid(snapshot["serial"], kind, text)
         if all(task["uid"] != uid for task in tasks):
-            tasks.append({"uid": uid, "serial": snapshot["serial"], "printer": snapshot["printer"], "kind": kind,
+            tasks.append({"uid": uid, "serial": snapshot["serial"], "printer": snapshot["printer"], "kind": kind, "text": text,
                           "summary": f"{snapshot['printer']}: {text}"[:_TEXT_LIMIT], "description": description[:_TEXT_LIMIT]})
 
     for snapshot in sorted(snapshots, key=lambda entry: (entry["printer"].lower(), entry["serial"])):
@@ -158,6 +158,27 @@ def queue_tasks(snapshots: list[dict[str, Any]]) -> list[dict[str, str]]:
             for title in snapshot["maintenance_due"]:
                 add(snapshot, "maintenance", title, f"Maintenance due on {snapshot['printer']}. Press its Print queue maintenance done button afterwards.")
     return tasks
+
+
+TASK_CHECK_EVENT = "bambu_lab_print_queue_task_check"
+TASK_OUTCOMES = ("done", "not_done", "person", "gone")
+
+
+def verify_payload(snapshot: dict[str, Any] | None, task: dict[str, str], all_ticked: bool) -> dict[str, Any]:
+    """The person ticked a queue task: the printer service checks it against the printer.
+
+    When that tick completes every setup step for the printer, `all_ticked` asks the service to treat it
+    as the Ready button, bound to the view of the queue the ticks were made on.
+    """
+    return {"serial": task["serial"], "action": "verify_task", "kind": task["kind"], "text": task["text"], "uid": task["uid"],
+            "revision": snapshot["revision"] if snapshot else None, "all_ticked": all_ticked}
+
+
+def parse_task_check(data: Any) -> dict[str, Any] | None:
+    """What the printer service found when it checked a ticked task."""
+    if not isinstance(data, dict) or not isinstance(data.get("uid"), str) or data.get("outcome") not in TASK_OUTCOMES:
+        return None
+    return {"uid": data["uid"], "outcome": data["outcome"], "detail": _text(data.get("detail"))}
 
 
 def combined_queue(snapshots: list[dict[str, Any]]) -> dict[str, Any]:

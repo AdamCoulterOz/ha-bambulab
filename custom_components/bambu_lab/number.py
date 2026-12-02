@@ -18,6 +18,7 @@ from .const import (
 
 from .coordinator import BambuDataUpdateCoordinator
 from .models import BambuLabEntity
+from .drying import async_add_drying_entities, drying_numbers
 from .pybambu.const import Features, Printers, TempEnum
 
 
@@ -89,6 +90,8 @@ async def async_setup_entry(
         return
         
     LOGGER.debug("NUMBER::async_setup_entry")
+    # Drying settings go to the printer service, which sends them to the printer its own way.
+    async_add_drying_entities(hass, coordinator, entry, "number", drying_numbers, async_add_entities)
 
     if ((not coordinator.get_model().info.is_hybrid_mode_blocking
          or coordinator.client.signed_controls_configured)

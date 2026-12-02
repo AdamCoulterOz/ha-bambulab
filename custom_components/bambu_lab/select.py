@@ -11,6 +11,7 @@ from .const import DOMAIN, LOGGER
 from .pybambu.const import Features, SPEED_PROFILE, AIRDUCT_MODES
 from .coordinator import BambuDataUpdateCoordinator
 from .models import BambuLabEntity
+from .drying import async_add_drying_entities, drying_selects
 
 
 async def async_setup_entry(
@@ -25,6 +26,9 @@ async def async_setup_entry(
         return
 
     LOGGER.debug("SELECT::async_setup_entry")
+    # Drying commands go to the printer service, which sends them to the printer its own way.
+    async_add_drying_entities(hass, coordinator, entry, "select", drying_selects, async_add_entities)
+
     # Unsure if hybrid mode also blocks speed control.
     if not coordinator.client.command_authorization_required or coordinator.client.signed_controls_configured:
         async_add_entities( [ BambuLabSpeedSelect(coordinator) ] )
