@@ -3,18 +3,22 @@
 These are not tied to a printer. They show whatever the printer service has
 published, for every printer it knows, and belong to no device. The to-do
 list spells out what the person has to do next on each printer; the sensor
-lists every queued job. Neither sends anything: ticking a task only records
-it here, and the queue still waits for its Ready button.
+lists every queued job. AMS drying tasks (replace the desiccant, check a
+unit that stopped) join the same list. Ticking a task asks the printer service
+to check that it is really done.
 """
 from __future__ import annotations
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.components.todo import TodoItem, TodoItemStatus, TodoListEntity, TodoListEntityFeature
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, callback
 
 from .const import DOMAIN
+from .drying import async_drying_feed
+from .drying_feed import DRYING_COMMAND_EVENT, DryingFeed, drying_tasks
+from .drying_feed import verify_payload as drying_verify_payload
 from .print_queue import async_queue_feed
-from .print_queue_feed import QueueFeed, combined_queue, queue_tasks
+from .print_queue_feed import QUEUE_COMMAND_EVENT, TASK_CHECK_EVENT, QueueFeed, combined_queue, parse_task_check, queue_tasks, verify_payload
 
 _OWNER_KEY = f"{DOMAIN}_print_queue_overview_owner"
 
@@ -66,7 +70,13 @@ class _OverviewEntity:
 
 
 class PrintQueueTasks(_OverviewEntity, TodoListEntity):
-    """What the person has to do for the print queues, across every printer."""
+    """What the person has to do for the print queues and AMS drying, across every printer.
+
+    Ticking a task asks the printer service to check it is really done: a filament step is checked
+    against what is loaded, a maintenance task is marked done, and a drying task starts the check that
+    the AMS dries out again. When a check finds it is not done, the task is unticked with the reason.
+    Ticking every setup step for a printer counts as its Ready button, with all of that button's checks.
+    """
 
     _attr_name = "3D printing tasks"
     _attr_icon = "mdi:printer-3d-nozzle-alert-outline"
@@ -77,25 +87,62 @@ class PrintQueueTasks(_OverviewEntity, TodoListEntity):
         self._attr_todo_items = []
         self._tasks: list[dict[str, str]] = []
         self._ticked: set[str] = set()
+        self._notes: dict[str, str] = {}
+        self._drying: DryingFeed | None = None
+
+    async def async_added_to_hass(self) -> None:
+        self._drying = async_drying_feed(self.hass)
+        self.async_on_remove(self._drying.listen_all(self._changed))
+        self.async_on_remove(self.hass.bus.async_listen(TASK_CHECK_EVENT, self._checked))
+        await super().async_added_to_hass()
+
+    @property
+    def available(self) -> bool:
+        return super().available or (self._drying is not None and bool(self._drying.snapshots()))
 
     def _refresh(self, snapshots) -> None:
-        self._tasks = queue_tasks(snapshots)
-        # A tick lasts only while the queue still asks for that same thing.
-        self._ticked &= {task["uid"] for task in self._tasks}
+        self._tasks = queue_tasks(snapshots) + drying_tasks(self._drying.snapshots() if self._drying else [])
+        # A tick, and a note on why a check failed, last only while the same thing is still asked for.
+        uids = {task["uid"] for task in self._tasks}
+        self._ticked &= uids
+        self._notes = {uid: note for uid, note in self._notes.items() if uid in uids}
         self._attr_todo_items = [
-            TodoItem(uid=task["uid"], summary=task["summary"], description=task["description"],
+            TodoItem(uid=task["uid"], summary=task["summary"],
+                     description=f"Not done yet: {self._notes[task['uid']]}\n\n{task['description']}" if task["uid"] in self._notes else task["description"],
                      status=TodoItemStatus.COMPLETED if task["uid"] in self._ticked else TodoItemStatus.NEEDS_ACTION)
             for task in self._tasks
         ]
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
-        """Tick or untick a task. The wording is the queue's and is not changed, and nothing is sent to it."""
-        if item.uid is None or all(task["uid"] != item.uid for task in self._tasks):
+        """Tick or untick a task. The wording is the service's and is not changed; a tick is sent to be checked."""
+        task = next((task for task in self._tasks if task["uid"] == item.uid), None)
+        if task is None:
             return
-        if item.status == TodoItemStatus.COMPLETED:
-            self._ticked.add(item.uid)
+        if item.status != TodoItemStatus.COMPLETED:
+            self._ticked.discard(task["uid"])
+            self._changed()
+            return
+        if task["uid"] in self._ticked:
+            return
+        self._ticked.add(task["uid"])
+        self._notes.pop(task["uid"], None)
+        if task["kind"] == "drying":
+            self.hass.bus.async_fire(DRYING_COMMAND_EVENT, drying_verify_payload(task["serial"], task["task_id"]))
         else:
-            self._ticked.discard(item.uid)
+            setup = [entry["uid"] for entry in self._tasks if entry["serial"] == task["serial"] and entry["kind"] == "setup"]
+            all_ticked = task["kind"] == "setup" and all(uid in self._ticked for uid in setup)
+            snapshot = self._feed.snapshot(task["serial"]) if self._feed else None
+            self.hass.bus.async_fire(QUEUE_COMMAND_EVENT, verify_payload(snapshot, task, all_ticked))
+        self._changed()
+
+    @callback
+    def _checked(self, event: Event) -> None:
+        """The printer service's answer to a tick: a task it found not done is unticked, with the reason."""
+        check = parse_task_check(event.data)
+        if check is None or check["outcome"] != "not_done" or all(task["uid"] != check["uid"] for task in self._tasks):
+            return
+        self._ticked.discard(check["uid"])
+        self._notes[check["uid"]] = check["detail"] or "the printer does not show it done."
         self._changed()
 
 

@@ -26,6 +26,7 @@ from .definitions import (
 from .coordinator import BambuDataUpdateCoordinator
 from .makerworld import MakerWorldDataUpdateCoordinator, MakerWorldEntity
 from .filament_entities import InventoryManager
+from .drying import async_add_drying_entities, drying_sensors
 from .print_queue import PrintQueueSensor
 from .print_queue_overview import PrintQueueOverviewSensor, async_claim_overview
 from .models import BambuLabEntity, AMSEntity, VirtualTrayEntity, HotendRackEntity
@@ -94,6 +95,8 @@ async def async_setup_entry(
 
     # The printer service's print queue for this printer; unavailable until it publishes.
     async_add_entities([PrintQueueSensor(coordinator, entry)])
+    # Automatic AMS drying, run by the printer service; one set per AMS it reports.
+    async_add_drying_entities(hass, coordinator, entry, "sensor", drying_sensors, async_add_entities)
 
     for sensor in VIRTUAL_TRAY_SENSORS:
         if sensor.exists_fn(coordinator):
