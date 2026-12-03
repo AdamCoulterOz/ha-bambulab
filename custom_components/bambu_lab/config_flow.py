@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import voluptuous as vol
 
 from typing import Any
@@ -620,8 +621,10 @@ class BambuLabFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         bambu = BambuClient({"region": account.get("region", ""), "email": account.get("email", ""),
                              "username": account.get("username", ""), "host": "", "local_mqtt": False,
                              "auth_token": account["auth_token"], "device_type": device_type, "serial": serial})
+        # try_connection blocks while it waits for the printer (up to 10 s for one that
+        # is offline), so it runs in a worker thread with its own event loop.
         try:
-            if await bambu.try_connection() == 0:
+            if await self.hass.async_add_executor_job(asyncio.run, bambu.try_connection()) == 0:
                 host = bambu.get_device().info.ip_address or ""
         except Exception:
             LOGGER.debug(f"Could not read the address of {serial} over the cloud")

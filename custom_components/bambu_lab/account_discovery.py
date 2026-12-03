@@ -66,7 +66,7 @@ async def async_check_account(hass: HomeAssistant, entry, cloud) -> None:
         serial = other.data.get("serial")
         if not serial or other.options.get("account_store_id") != account:
             continue
-        issue_id = f"printer_not_on_account_{serial}"
+        issue_id = account_issue_id(serial)
         if serial in bound:
             ir.async_delete_issue(hass, DOMAIN, issue_id)
         else:
@@ -76,9 +76,17 @@ async def async_check_account(hass: HomeAssistant, entry, cloud) -> None:
                 translation_placeholders={"name": other.options.get("name") or serial, "serial": serial})
 
 
+def account_issue_id(serial: str) -> str:
+    return f"printer_not_on_account_{serial}"
+
+
 @callback
-def start_account_discovery(hass: HomeAssistant, entry, coordinator) -> None:
-    """Run the account check for this entry's account, once per account."""
+def start_account_discovery(hass: HomeAssistant, entry, coordinator, check_now: bool = True) -> None:
+    """Run the account check for this entry's account, once per account.
+
+    When the entry running it unloads, another loaded entry on the same account
+    takes it over, so the check keeps running while HA uses the account.
+    """
     account = getattr(entry, "options", {}).get("account_store_id")
     if not account:
         return
@@ -94,12 +102,21 @@ def start_account_discovery(hass: HomeAssistant, entry, coordinator) -> None:
 
     unsub = async_track_time_interval(hass, check, DISCOVERY_INTERVAL)
     running[account] = entry.entry_id
-    entry.async_create_background_task(hass, check(), f"{DOMAIN} account printer check")
+    if check_now:
+        entry.async_create_background_task(hass, check(), f"{DOMAIN} account printer check")
 
     @callback
     def stop() -> None:
         unsub()
-        if running.get(account) == entry.entry_id:
-            running.pop(account, None)
+        if running.get(account) != entry.entry_id:
+            return
+        running.pop(account, None)
+        for entry_id, other_coordinator in list(hass.data.get(DOMAIN, {}).items()):
+            other = hass.config_entries.async_get_entry(entry_id)
+            if entry_id == entry.entry_id or other is None:
+                continue
+            if other.options.get("account_store_id") == account:
+                start_account_discovery(hass, other, other_coordinator, check_now=False)
+                return
 
     entry.async_on_unload(stop)

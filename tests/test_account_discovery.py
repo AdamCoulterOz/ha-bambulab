@@ -23,7 +23,7 @@ def entry(serial, account='store-1', unique_id=None):
 def hass_with(entries):
     hass = MagicMock()
     async def executor(fn, *args):
-        return fn(*args)
+        return await asyncio.to_thread(fn, *args)
     hass.async_add_executor_job = AsyncMock(side_effect=executor)
     hass.config_entries.async_entries.return_value = entries
     hass.config_entries.flow.async_init = AsyncMock()
@@ -112,3 +112,25 @@ def test_discovery_flow_aborts_for_a_configured_printer_or_missing_sign_in():
         result = await flow.async_step_integration_discovery(info)
         assert result['type'] == FlowResultType.ABORT
     asyncio.run(run())
+
+
+def test_discovery_handed_to_another_entry_on_the_same_account_when_its_owner_unloads():
+    first, second, other_account = entry('X2D-SERIAL'), entry('A1-SERIAL'), entry('P1-SERIAL', account='store-2')
+    entries = {e.entry_id: e for e in (first, second, other_account)}
+    unloads = {}
+    for e in entries.values():
+        e.async_on_unload = lambda fn, e=e: unloads.setdefault(e.entry_id, []).append(fn)
+        e.async_create_background_task = MagicMock(side_effect=lambda hass, coro, name: coro.close())
+    hass = MagicMock()
+    hass.data = {account_discovery.DOMAIN: {e: MagicMock() for e in entries}}
+    hass.config_entries.async_get_entry.side_effect = entries.get
+    with patch.object(account_discovery, 'async_track_time_interval', return_value=MagicMock()) as track:
+        account_discovery.start_account_discovery(hass, first, MagicMock())
+        account_discovery.start_account_discovery(hass, second, MagicMock())
+        assert hass.data[account_discovery._KEY] == {'store-1': 'id-X2D-SERIAL'}
+        del hass.data[account_discovery.DOMAIN]['id-X2D-SERIAL']
+        for fn in unloads['id-X2D-SERIAL']:
+            fn()
+        assert hass.data[account_discovery._KEY] == {'store-1': 'id-A1-SERIAL'}
+        assert track.call_count == 2
+        second.async_create_background_task.assert_not_called()
