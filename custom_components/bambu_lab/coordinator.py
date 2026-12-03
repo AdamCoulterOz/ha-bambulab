@@ -244,6 +244,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         # event_print_finished
         # event_print_canceled
         # event_print_failed
+        # event_print_paused
         elif 'event_print_' in event:
             self.PublishDeviceTriggerEvent(event)
 
