@@ -14,6 +14,7 @@
     }
   },
   "config": {
+    "flow_title": "{name}",
     "abort": {
       "already_configured": "Device is already configured",
       "no_printers": "No unconfigured printers found in the account.",
@@ -1193,6 +1194,10 @@
     }
   },
   "issues": {
+    "printer_not_on_account": {
+      "title": "{name} is no longer on your Bambu account",
+      "description": "The printer {name} ({serial}) was not in your Bambu account's printer list. If you removed it from the account, delete its entry from the Bambu Lab integration. If it is still yours, check it is bound to the same account."
+    },
     "authentication_failed": {
       "title": "Authentication Failed",
       "description": "Attempting to connect to Bambu Lab failed for {device}. Please reconfigure the integration and provide fresh credentials."

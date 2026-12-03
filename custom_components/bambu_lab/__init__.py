@@ -41,6 +41,7 @@ from .pybambu.utils import normalize_service_target
 from .pybambu.project_jobs import PROJECT_AUTHORITIES, ProjectAuthority
 from .pybambu.account_store import AccountStore, AccountStoreError
 from .account_session import _FLOW_KEY,release_login_flow
+from .account_discovery import account_issue_id, start_account_discovery
 from .diagnostics import TO_REDACT
 from .frontend import BambuLabCardRegistration, _entry_lifecycle_lock, _has_entry_coordinators
 from .config_flow import CONFIG_VERSION
@@ -485,6 +486,8 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, progress: 
     marker=entry_options.get('account_login_reservation');ref=entry_options.get('account_store_id')
     if marker and ref:release_login_flow(hass,ref,marker)
     await coordinator.async_config_entry_first_refresh()
+    # Every other printer on this entry's Bambu account is added by itself.
+    start_account_discovery(hass, entry, coordinator)
 
     if coordinator.makerworld is not None:
         # Deliberately not async_config_entry_first_refresh(): MakerWorld is a
@@ -613,6 +616,9 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Remove entry-owned repair and an unreferenced local account record."""
     issue_registry.async_delete_issue(hass, DOMAIN, f"signing_{entry.entry_id}")
+    serial = getattr(entry, "data", {}).get("serial")
+    if serial:
+        issue_registry.async_delete_issue(hass, DOMAIN, account_issue_id(serial))
     ref=entry.options.get('account_store_id')
     if not ref:return
     async with _entry_lifecycle_lock(hass):

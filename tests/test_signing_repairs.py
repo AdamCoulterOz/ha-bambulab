@@ -70,6 +70,18 @@ def test_remove_entry_deletes_only_its_owned_signing_issue():
     asyncio.run(run())
 
 
+def test_remove_entry_deletes_its_printer_left_account_issue():
+    async def run():
+        hass = MagicMock()
+        entry = SimpleNamespace(entry_id="01H00000000000000000000001", options={}, data={"serial": "A1-SERIAL"})
+        with patch("custom_components.bambu_lab.issue_registry.async_delete_issue") as delete:
+            await async_remove_entry(hass, entry)
+            assert [c.args[2] for c in delete.call_args_list] == [
+                f"signing_{entry.entry_id}", "printer_not_on_account_A1-SERIAL"]
+
+    asyncio.run(run())
+
+
 def test_startup_reconciles_only_canonical_orphan_signing_issues_idempotently():
     async def run():
         hass = MagicMock()
