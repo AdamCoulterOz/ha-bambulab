@@ -26,9 +26,6 @@ from .definitions import (
 from .coordinator import BambuDataUpdateCoordinator
 from .makerworld import MakerWorldDataUpdateCoordinator, MakerWorldEntity
 from .filament_entities import InventoryManager
-from .drying import async_add_drying_entities, drying_sensors
-from .print_queue import PrintQueueSensor
-from .print_queue_overview import PrintQueueOverviewSensor, async_claim_overview
 from .models import BambuLabEntity, AMSEntity, VirtualTrayEntity, HotendRackEntity
 from .pybambu.const import Features, Printers
 
@@ -71,10 +68,6 @@ async def async_setup_entry(
 
     coordinator: BambuDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
 
-    # Every printer's queue together; added once, by whichever printer entry loads first.
-    if async_claim_overview(hass, entry, "sensor"):
-        async_add_entities([PrintQueueOverviewSensor()])
-
     inventory = getattr(coordinator, "inventory", None)
     if inventory is not None:
         manager = InventoryManager(inventory, entry.entry_id, coordinator, async_add_entities)
@@ -92,11 +85,6 @@ async def async_setup_entry(
         return
 
     _migrate_h3c_storage_entities(er.async_get(hass), entry.entry_id, coordinator.get_model().info)
-
-    # The printer service's print queue for this printer; unavailable until it publishes.
-    async_add_entities([PrintQueueSensor(coordinator, entry)])
-    # Automatic AMS drying, run by the printer service; one set per AMS it reports.
-    async_add_drying_entities(hass, coordinator, entry, "sensor", drying_sensors, async_add_entities)
 
     for sensor in VIRTUAL_TRAY_SENSORS:
         if sensor.exists_fn(coordinator):
