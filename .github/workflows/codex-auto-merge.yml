@@ -1,0 +1,169 @@
+# Codex auto-merge
+#
+# Merges a pull request as soon as:
+#   1. a Codex code review on it has completed (read from the machine-readable
+#      "codex-review-state" line in the Codex summary comment), and, if that
+#      review had findings and code was pushed since, Codex has reviewed the
+#      new head too, and
+#   2. every review thread on it is resolved, and
+#   3. it is open, not a draft, has no conflicts, and any other checks on the
+#      head commit have passed.
+# Then it deletes the PR's branch.
+#
+# GitHub runs this on the events that can change the answer, so no agent has
+# to watch PRs. GitHub Actions has no event for "review thread resolved", so
+# after fixing findings and resolving the threads, comment "@codex review":
+# Codex re-reviews the fix, and when its review completes this workflow runs.
+# A sweep every 6 hours catches anything else (e.g. threads resolved by hand).
+#
+# The same file works in any repo: copy it to
+# .github/workflows/codex-auto-merge.yml (canonical copy and installer live in
+# AdamCoulterOz/HomeLab under github/codex-auto-merge/).
+#
+# Note: a merge made with the workflow token does not start other workflows
+# that listen for pushes to the default branch.
+
+name: Codex auto-merge
+
+on:
+  issue_comment:
+    types: [created, edited]          # Codex edits its summary comment when a review finishes
+  pull_request_review:
+    types: [submitted]
+  pull_request:
+    types: [ready_for_review, reopened]
+  check_suite:
+    types: [completed]                # other apps' checks finishing
+  workflow_run:
+    workflows: ["*", "!Codex auto-merge"]
+    types: [completed]                # this repo's own Actions CI finishing
+  status:                             # commit statuses from other services
+  schedule:
+    - cron: "23 */6 * * *"            # safety net: sweep open PRs every 6 hours
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number to check
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  statuses: read
+
+concurrency:
+  group: codex-auto-merge-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr || github.event.check_suite.head_sha || github.event.workflow_run.head_sha || github.event.sha }}
+  cancel-in-progress: false
+
+jobs:
+  codex-auto-merge:
+    # Only Codex's own comments matter among issue comments.
+    if: >-
+      (github.event_name != 'issue_comment' ||
+       (github.event.issue.pull_request && github.event.comment.user.login == 'chatgpt-codex-connector[bot]')) &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.name != github.workflow) &&
+      (github.event_name != 'status' || github.event.state == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      CODEX_BOT: chatgpt-codex-connector[bot]
+      MERGE_METHOD: merge
+      SELF_CHECK: codex-auto-merge
+      PRS: ${{ github.event.pull_request.number || github.event.issue.number || inputs.pr || join(github.event.check_suite.pull_requests.*.number, ' ') || join(github.event.workflow_run.pull_requests.*.number, ' ') }}
+      # For check and status events: the commit whose open PRs to check if PRS is empty.
+      LOOKUP_SHA: ${{ github.event.sha || github.event.check_suite.head_sha || github.event.workflow_run.head_sha }}
+    steps:
+      - name: Merge when Codex review is done and threads are resolved
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner="${REPO%/*}"; name="${REPO#*/}"
+
+          note() { echo "$*"; echo "- $*" >> "$GITHUB_STEP_SUMMARY"; }
+
+          check_pr() {
+            local n="$1"
+            note "PR #$n:"
+
+            local pr
+            pr=$(gh api graphql -F owner="$owner" -F name="$name" -F n="$n" -f query='
+              query($owner:String!,$name:String!,$n:Int!){
+                repository(owner:$owner,name:$name){
+                  pullRequest(number:$n){
+                    state isDraft mergeable headRefOid headRefName
+                    headRepository{ nameWithOwner }
+                    reviewThreads(first:100){ totalCount pageInfo{hasNextPage} nodes{ isResolved } }
+                  }}}' --jq '.data.repository.pullRequest')
+
+            local state draft mergeable sha branch head_repo
+            state=$(jq -r .state <<<"$pr"); draft=$(jq -r .isDraft <<<"$pr")
+            mergeable=$(jq -r .mergeable <<<"$pr"); sha=$(jq -r .headRefOid <<<"$pr")
+            branch=$(jq -r .headRefName <<<"$pr"); head_repo=$(jq -r '.headRepository.nameWithOwner // ""' <<<"$pr")
+
+            [[ "$state" == "OPEN" ]] || { note "not open ($state), nothing to do."; return 0; }
+            [[ "$draft" == "false" ]] || { note "still a draft, waiting."; return 0; }
+            [[ "$mergeable" != "CONFLICTING" ]] || { note "has merge conflicts, waiting."; return 0; }
+
+            # 1. Codex review completed (any completed review on this PR counts).
+            local codex
+            # Every page of comments is read; the last Codex state line wins.
+            codex=$(gh api --paginate "repos/$REPO/issues/$n/comments?per_page=100" \
+              --jq ".[] | select(.user.login == \"$CODEX_BOT\") | .body" \
+              | grep -o 'codex-review-state:v1 {.*} -->' | tail -n 1 \
+              | sed -e 's/^codex-review-state:v1 //' -e 's/ -->$//' || true)
+            [[ -n "$codex" ]] || { note "no Codex review summary yet, waiting."; return 0; }
+            local code_status sec_status
+            code_status=$(jq -r '.code_review.status // ""' <<<"$codex")
+            sec_status=$(jq -r '.security_review.status // ""' <<<"$codex")
+            [[ "$code_status" == "completed" ]] || { note "Codex code review is '$code_status', waiting."; return 0; }
+            [[ -z "$sec_status" || "$sec_status" == "completed" ]] || { note "Codex security review is '$sec_status', waiting."; return 0; }
+            # If Codex's latest review found problems and code was pushed since, wait for
+            # Codex to review the fix ("@codex review"). If no code changed (findings
+            # answered without a change), resolving the threads is enough.
+            local reviewed_sha had_findings
+            reviewed_sha=$(jq -r '.code_review.commit_sha // ""' <<<"$codex")
+            had_findings=$(jq -r '.code_review.has_any_findings // false' <<<"$codex")
+            if [[ "$had_findings" == "true" && "$reviewed_sha" != "$sha" ]]; then
+              note "Codex had findings on ${reviewed_sha:0:7} and the PR has changed since; waiting for Codex to review ${sha:0:7} (comment \"@codex review\")."; return 0
+            fi
+
+            # 2. Every review thread resolved.
+            if [[ "$(jq -r .reviewThreads.pageInfo.hasNextPage <<<"$pr")" == "true" ]]; then
+              note "over 100 review threads, leaving this one for a person."; return 0
+            fi
+            local open_threads
+            open_threads=$(jq '[.reviewThreads.nodes[] | select(.isResolved | not)] | length' <<<"$pr")
+            [[ "$open_threads" == "0" ]] || { note "$open_threads review thread(s) still open, waiting."; return 0; }
+
+            # 3. Other checks on the head commit passed (this workflow's own job is ignored).
+            local bad_checks
+            # Every page of check runs is read, so nothing past the first 100 is missed.
+            bad_checks=$(gh api --paginate "repos/$REPO/commits/$sha/check-runs?per_page=100" \
+              --jq ".check_runs[] | select(.name != \"$SELF_CHECK\") | select(.status != \"completed\" or (.conclusion | IN(\"success\",\"neutral\",\"skipped\") | not)) | .name" \
+              | paste -sd, - | sed 's/,/, /g')
+            [[ -z "$bad_checks" ]] || { note "checks not passed yet: $bad_checks. Waiting."; return 0; }
+            local status_state status_count
+            read -r status_state status_count < <(gh api "repos/$REPO/commits/$sha/status" --jq '"\(.state) \(.total_count)"')
+            [[ "$status_count" == "0" || "$status_state" == "success" ]] || { note "commit status is '$status_state', waiting."; return 0; }
+
+            # Merge, pinned to the head commit we checked.
+            note "Codex review completed, all threads resolved, checks passed. Merging $sha."
+            gh api -X PUT "repos/$REPO/pulls/$n/merge" -f merge_method="$MERGE_METHOD" -f sha="$sha" --jq .message
+
+            # Delete the branch (if the repo didn't already do it on merge).
+            if [[ "$head_repo" == "$REPO" ]]; then
+              gh api -X DELETE "repos/$REPO/git/refs/heads/$branch" >/dev/null 2>&1 \
+                && note "deleted branch $branch." || note "branch $branch already gone."
+            fi
+          }
+
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
+            PRS=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" --jq '.[] | select(.draft | not) | .number' | paste -sd' ' -)
+          elif [[ -z "${PRS// /}" && -n "${LOOKUP_SHA:-}" ]]; then
+            PRS=$(gh api "repos/$REPO/commits/$LOOKUP_SHA/pulls" --jq '[.[] | select(.state == "open") | .number] | join(" ")')
+          fi
+          [[ -n "${PRS// /}" ]] || { note "no open pull request in this event."; exit 0; }
+          for n in $PRS; do check_pr "$n"; done
