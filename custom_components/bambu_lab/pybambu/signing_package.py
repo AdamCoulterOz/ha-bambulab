@@ -4,6 +4,7 @@
 No application secret or vendor library is included. The public APK is treated
 as untrusted data until its full length and SHA-256 match the reviewed bytes.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -14,13 +15,17 @@ from pathlib import Path
 
 import aiohttp
 
-from .signing_provision import ProvisionError, REVIEWED_APK_SHA256, extract_reviewed_apk
+from .signing_provision import REVIEWED_APK_SHA256, ProvisionError, extract_reviewed_apk
 
-REVIEWED_APK_URL = "https://public-cdn.bblmw.cn/upgrade/app/software/4.4.1/app_zh_release.apk"
+REVIEWED_APK_URL = (
+    "https://public-cdn.bblmw.cn/upgrade/app/software/4.4.1/app_zh_release.apk"
+)
 REVIEWED_APK_SIZE = 185_964_655
 
 
-async def _download_verified(session, path: Path, *, size=REVIEWED_APK_SIZE, digest=REVIEWED_APK_SHA256):
+async def _download_verified(
+    session, path: Path, *, size=REVIEWED_APK_SIZE, digest=REVIEWED_APK_SHA256
+):
     """Download one fixed URL; overrides exist only for synthetic tests."""
     created = False
     try:
@@ -29,8 +34,16 @@ async def _download_verified(session, path: Path, *, size=REVIEWED_APK_SIZE, dig
         with os.fdopen(fd, "wb") as target:
             checksum = hashlib.sha256()
             count = 0
-            async with session.get(REVIEWED_APK_URL, allow_redirects=False, headers={"Accept-Encoding": "identity"}) as response:
-                if response.status != 200 or response.headers.get("Content-Encoding", "identity").lower() != "identity":
+            async with session.get(
+                REVIEWED_APK_URL,
+                allow_redirects=False,
+                headers={"Accept-Encoding": "identity"},
+            ) as response:
+                if (
+                    response.status != 200
+                    or response.headers.get("Content-Encoding", "identity").lower()
+                    != "identity"
+                ):
                     raise ProvisionError("signing_package_download_failed")
                 async for chunk in response.content.iter_chunked(64 * 1024):
                     count += len(chunk)
@@ -58,10 +71,18 @@ async def acquire_reviewed_bootstrap(*, executor=None):
         with tempfile.TemporaryDirectory(prefix="bambu-signing-source-") as directory:
             path = Path(directory) / "handy.apk"
             timeout = aiohttp.ClientTimeout(total=600, sock_connect=30, sock_read=60)
-            async with aiohttp.ClientSession(timeout=timeout, cookie_jar=aiohttp.DummyCookieJar(), trust_env=False, auto_decompress=False) as session:
+            async with aiohttp.ClientSession(
+                timeout=timeout,
+                cookie_jar=aiohttp.DummyCookieJar(),
+                trust_env=False,
+                auto_decompress=False,
+            ) as session:
                 await _download_verified(session, path)
-            work = asyncio.ensure_future(asyncio.to_thread(extract_reviewed_apk, path) if executor is None
-                                       else executor(extract_reviewed_apk, path))
+            work = asyncio.ensure_future(
+                asyncio.to_thread(extract_reviewed_apk, path)
+                if executor is None
+                else executor(extract_reviewed_apk, path)
+            )
             try:
                 return await asyncio.shield(work)
             except asyncio.CancelledError:
@@ -75,5 +96,5 @@ async def acquire_reviewed_bootstrap(*, executor=None):
         raise
     except ProvisionError:
         raise
-    except (OSError, aiohttp.ClientError, TimeoutError):
+    except OSError, aiohttp.ClientError, TimeoutError:
         raise ProvisionError("signing_package_download_failed") from None

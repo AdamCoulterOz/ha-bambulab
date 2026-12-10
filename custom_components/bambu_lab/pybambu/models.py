@@ -1,115 +1,115 @@
 from __future__ import annotations
 
+import asyncio
 import copy
 import ftplib
+import hashlib
+import html
+import io
 import json
 import math
 import os
-import io
-import html
-import hashlib
-import re
 import random
-import threading
+import re
 import shutil
+import threading
 import time
-
-from dataclasses import dataclass, field
-from datetime import datetime, timezone, timedelta
-from dateutil import parser, tz
-from pathlib import Path
-from zipfile import ZipFile
-from typing import List, Union
 import xml.etree.ElementTree as ElementTree
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import List, Union
+from zipfile import ZipFile
+
+from dateutil import parser, tz
 from PIL import Image
-import asyncio
 
 from .air_purifier import AirPurifier
 from .bambu_cloud import CloudAuthError
-from .filament_colors import get_filament_color_name
-from .utils import (
-    search,
-    fan_percentage,
-    fan_percentage_to_gcode,
-    get_current_stage,
-    get_filament_name,
-    get_ip_address_from_int,
-    get_printer_type,
-    get_speed_name,
-    get_hw_version,
-    get_sw_version,
-    compare_version,
-    get_end_time,
-    get_HMS_error_text,
-    get_print_error_text,
-    get_HMS_severity,
-    get_HMS_module,
-    set_temperature_to_gcode,
-    get_upgrade_url,
-    upgrade_template,
-    get_wiki_url_for_hms_error,
-    ams_tray_spool_loaded,
+from .commands import (
+    AIRDUCT_SET_MODE_TEMPLATE,
+    BUZZER_SET_ALARM,
+    BUZZER_SET_BEEPING,
+    BUZZER_SET_SILENT,
+    CHAMBER_LIGHT_2_OFF,
+    CHAMBER_LIGHT_2_ON,
+    CHAMBER_LIGHT_OFF,
+    CHAMBER_LIGHT_ON,
+    GET_VERSION,
+    HEATBED_LIGHT_OFF,
+    HEATBED_LIGHT_ON,
+    PROMPT_SOUND_DISABLE,
+    PROMPT_SOUND_ENABLE,
+    SPEED_PROFILE_TEMPLATE,
+    SWITCH_LIVEVIEW_CAMERA_TEMPLATE,
 )
 from .const import (
-    LOGGER,
-    Features,
-    FansEnum,
-    HMS_STATUS_CODES,
-    Home_Flag_Values,
-    Stat_Flag_Values,
-    Printers,
-    SPEED_PROFILE,
-    GCODE_STATE_OPTIONS,
-    PRINT_TYPE_OPTIONS,
     AIRDUCT_MODES,
     AMS_CONNECTED_NOZZLES,
-    AMS_PLACEHOLDER_SERIALS,
-    LIVEVIEW_CAMERAS,
-    NOZZLE_SIDES,
-    TempEnum,
-    Print_Fun_Values,
-    Print_Flag3_Values,
-    UNKNOWN_TRAY_LABEL,
-    AMS_STATUS_MAIN,
-    AMS_STATUS_MAIN_IDLE,
-    AMS_STATUS_MAIN_FILAMENT_CHANGE,
-    AMS_STATUS_MAIN_ASSIST,
     AMS_FILAMENT_CHANGE_STEPS,
-    AMSTrayStateFlags,
+    AMS_PLACEHOLDER_SERIALS,
+    AMS_STATUS_MAIN,
+    AMS_STATUS_MAIN_ASSIST,
+    AMS_STATUS_MAIN_FILAMENT_CHANGE,
+    AMS_STATUS_MAIN_IDLE,
+    GCODE_STATE_OPTIONS,
+    HMS_STATUS_CODES,
+    LIVEVIEW_CAMERAS,
+    LOGGER,
+    NOZZLE_SIDES,
+    PRINT_TYPE_OPTIONS,
     RACK_AMS_MODULES,
     RACK_AMS_SLOT_COUNT,
     RACK_AMS_TYPES,
+    SPEED_PROFILE,
     SWAPTEK_TOOL_COUNT,
+    UNKNOWN_TRAY_LABEL,
+    AMSTrayStateFlags,
+    FansEnum,
+    Features,
+    Home_Flag_Values,
+    Print_Flag3_Values,
+    Print_Fun_Values,
+    Printers,
+    Stat_Flag_Values,
+    TempEnum,
 )
-from .commands import (
-    GET_VERSION,
-    CHAMBER_LIGHT_ON,
-    CHAMBER_LIGHT_OFF,
-    CHAMBER_LIGHT_2_ON,
-    CHAMBER_LIGHT_2_OFF,
-    PROMPT_SOUND_ENABLE,
-    PROMPT_SOUND_DISABLE,
-    AIRDUCT_SET_MODE_TEMPLATE,
-    SPEED_PROFILE_TEMPLATE,
-    SWITCH_LIVEVIEW_CAMERA_TEMPLATE,
-    BUZZER_SET_SILENT,
-    BUZZER_SET_ALARM,
-    BUZZER_SET_BEEPING,
-    HEATBED_LIGHT_ON,
-    HEATBED_LIGHT_OFF,
-)
+from .filament_colors import get_filament_color_name
 from .media_sources import (
     Ftps990MediaSource,
+    ProgressCallback,
     RemoteMediaError,
     RemoteMediaFile,
     RemoteMediaSource,
-    ProgressCallback,
     Tcp6000MediaSource,
     canonical_storage,
     dedupe_remote_files,
     sort_newest_first,
     source_priority,
     storage_cache_segment,
+)
+from .utils import (
+    ams_tray_spool_loaded,
+    compare_version,
+    fan_percentage,
+    fan_percentage_to_gcode,
+    get_current_stage,
+    get_end_time,
+    get_filament_name,
+    get_HMS_error_text,
+    get_HMS_module,
+    get_HMS_severity,
+    get_hw_version,
+    get_ip_address_from_int,
+    get_print_error_text,
+    get_printer_type,
+    get_speed_name,
+    get_sw_version,
+    get_upgrade_url,
+    get_wiki_url_for_hms_error,
+    search,
+    set_temperature_to_gcode,
+    upgrade_template,
 )
 
 # Seconds between get_version requests while the firmware version or the serial of an attached AMS
@@ -423,8 +423,10 @@ class Device:
             return True
         elif feature == Features.PROMPT_SOUND:
             if model in (a1_printers | a2_printers | h2_printers | swaptek_printers | p2_printers | x2_printers):
-                return (not self._client.command_authorization_required
-                        or self._client.signed_controls_configured)
+                return (
+                    not self._client.command_authorization_required
+                    or self._client.signed_controls_configured
+                )
             return False
         elif feature == Features.AMS_SWITCH_COMMAND:
             if model in p1_printers:
@@ -981,9 +983,18 @@ class Fans:
             if not self.h3c_chamber_fan_controllable or not 0 <= percentage <= 100:
                 return False
             percentage = round(percentage / 10) * 10
-            return bool(self._client.publish({"print": {
-                "command": "set_fan", "sequence_id": "0", "fan_index": 15, "speed": percentage,
-            }}))
+            return bool(
+                self._client.publish(
+                    {
+                        "print": {
+                            "command": "set_fan",
+                            "sequence_id": "0",
+                            "fan_index": 15,
+                            "speed": percentage,
+                        }
+                    }
+                )
+            )
         if type(percentage) not in (int, float) or not 0 <= percentage <= 100:
             raise ValueError("fan percentage must be between 0 and 100")
         percentage = round(percentage / 10) * 10
@@ -991,7 +1002,10 @@ class Fans:
             return False
         if self._client.command_authorization_required:
             # Typed signing boundary; do not report optimistic hardware state.
-            if fan == FansEnum.SECONDARY_AUXILIARY and self._client.signed_controls_configured:
+            if (
+                fan == FansEnum.SECONDARY_AUXILIARY
+                and self._client.signed_controls_configured
+            ):
                 return self._client.publish(fan_percentage_to_gcode(fan, percentage))
             return self._client.publish_fan(fan, percentage)
         command = fan_percentage_to_gcode(fan, percentage)
@@ -1800,7 +1814,7 @@ class PrintJob:
 
                     # Now we can update the model data by ftp. By this point the model has been successfully loaded to the printer.
                     # and it's network stack is idle and shouldn't timeout or fail on us randomly.
-                    LOGGER.debug(f"DOWNLOAD TO PRINTER IS COMPLETE")
+                    LOGGER.debug("DOWNLOAD TO PRINTER IS COMPLETE")
                     self._update_task_data()
 
             if self.gcode_state == "RUNNING" and (previously_idle or previous_gcode_state == "PREPARE"):
@@ -3100,7 +3114,7 @@ class PrintJob:
     def _async_download_task_data_from_printer(self):
         current_thread = threading.current_thread()
         current_thread.setName(f"{self._client._device.info.device_type}-Media-{threading.get_native_id()}")
-        LOGGER.debug(f"Remote media thread starting.")
+        LOGGER.debug("Remote media thread starting.")
 
         try:
             while True:
@@ -3486,7 +3500,7 @@ class PrintJob:
                     # then it is still being downloaded in place so we might try to grab it mid-download and get a corrupt file. Try 13 times
                     # 5 seconds apart over 60s.
                     if i != 12:
-                        LOGGER.debug(f"Sleeping 5s for X1/H2/P2 retry")
+                        LOGGER.debug("Sleeping 5s for X1/H2/P2 retry")
                         time.sleep(5)
                         LOGGER.debug(f"Try #{i+1} for X1/H2/P2")
                         # Retry active cover if TCP 6000 wasn't available on first attempt
@@ -3815,7 +3829,7 @@ class PrintJob:
                 # Taking it here sent the end time back to the start time on every refresh (#2388).
 
     def _identify_objects_in_pick_image(self, image: Image) -> set:
-        LOGGER.debug(f"Processing the pick image for objects")
+        LOGGER.debug("Processing the pick image for objects")
         # Open the pick image so we can detect objects present
         image_width, image_height = image.size
         
@@ -3900,7 +3914,7 @@ class PrintJob:
                 except Exception:
                     pass  # Directory may already exist which is fine
 
-            LOGGER.debug(f"FTP upload: Starting file upload")
+            LOGGER.debug("FTP upload: Starting file upload")
             file_size = os.path.getsize(local_path)
             filename = os.path.basename(local_path)
             total_sent = 0
@@ -3933,7 +3947,7 @@ class PrintJob:
                 LOGGER.error(f"Size mismatch after FTP upload ({remote_size} != expected {file_size})")
                 raise ValueError(f"FTP upload verification failed: remote={remote_size}, local={file_size}")
 
-            LOGGER.debug(f"FTP upload: Upload completed successfully")
+            LOGGER.debug("FTP upload: Upload completed successfully")
 
             return True
 
@@ -4289,23 +4303,22 @@ class Info:
     @property
     def has_bambu_cloud_connection(self) -> bool:
         return self._client.bambu_cloud.auth_token != ""
-    
+
     @property
     def ip_address(self) -> str:
         return self._ip_address
-    
+
     def set_prompt_sound(self, enable: bool):
         if enable:
             return self._client.publish(PROMPT_SOUND_ENABLE)
         else:
             return self._client.publish(PROMPT_SOUND_DISABLE)
-            
+
     def set_airduct_mode(self, option: str):
         mode_id = next((k for k, v in AIRDUCT_MODES.items() if v == option), 0)
         command = AIRDUCT_SET_MODE_TEMPLATE.copy()
         command["print"] = {**command["print"], "modeId": mode_id}
         return self._client.publish(command)
-            
 
     def buzzer_silence(self):
         self._client.publish(BUZZER_SET_SILENT)
@@ -4638,6 +4651,7 @@ class HotendRack:
 @dataclass(frozen=True)
 class DryingTelemetryTray:
     """Safe, immutable material metadata from a single printer report."""
+
     id: int
     type: str
     sub_brand: str
@@ -4649,18 +4663,23 @@ class DryingTelemetryTray:
     reported_drying_time: int | None = None
 
     def attributes(self):
-        return {"id": self.id, "type": self.type, "sub_brand": self.sub_brand,
-                "filament_id": self.filament_id,
-                "rfid_read_complete": self.rfid_read_complete,
-                "reported_bambu": self.reported_bambu,
-                "identity_hash": self.identity_hash,
-                "reported_drying_temperature": self.reported_drying_temperature,
-                "reported_drying_time": self.reported_drying_time}
+        return {
+            "id": self.id,
+            "type": self.type,
+            "sub_brand": self.sub_brand,
+            "filament_id": self.filament_id,
+            "rfid_read_complete": self.rfid_read_complete,
+            "reported_bambu": self.reported_bambu,
+            "identity_hash": self.identity_hash,
+            "reported_drying_temperature": self.reported_drying_temperature,
+            "reported_drying_time": self.reported_drying_time,
+        }
 
 
 @dataclass(frozen=True)
 class DryingTelemetrySnapshot:
     """Values from one complete non-retained AMS report, not merged state."""
+
     received_at: datetime
     humidity: int
     temperature: float
@@ -4681,8 +4700,11 @@ class DryingTelemetrySnapshot:
             "ams_status": self.ams_status,
             "active_tray": self.active_tray,
             "material_detection_complete": self.material_detection_complete,
-            "drying_refusal_reasons": (list(self.drying_refusal_reasons)
-                                       if self.drying_refusal_reasons is not None else None),
+            "drying_refusal_reasons": (
+                list(self.drying_refusal_reasons)
+                if self.drying_refusal_reasons is not None
+                else None
+            ),
             "trays": [tray.attributes() for tray in self.trays],
         }
 
@@ -4957,7 +4979,9 @@ class AMSList:
             instance._drying_telemetry_monotonic = None
         return changed
 
-    def record_drying_telemetry(self, data, received_at, received_monotonic, requested_at=None):
+    def record_drying_telemetry(
+        self, data, received_at, received_monotonic, requested_at=None
+    ):
         """Record only independently complete, unmerged same-packet observations."""
         if not isinstance(data, dict) or data.get("command") != "push_status":
             return False
@@ -4967,7 +4991,7 @@ class AMSList:
                 return None
             try:
                 parsed = int(value)
-            except (ValueError, OverflowError):
+            except ValueError, OverflowError:
                 return None
             return parsed if low <= parsed <= high else None
 
@@ -4976,12 +5000,18 @@ class AMSList:
                 return None
             try:
                 parsed = float(value)
-                return parsed if math.isfinite(parsed) and low <= parsed <= high else None
-            except (ValueError, OverflowError):
+                return (
+                    parsed if math.isfinite(parsed) and low <= parsed <= high else None
+                )
+            except ValueError, OverflowError:
                 return None
 
         state = data.get("gcode_state")
-        if not isinstance(state, str) or state.lower() not in GCODE_STATE_OPTIONS or state.lower() == "unknown":
+        if (
+            not isinstance(state, str)
+            or state.lower() not in GCODE_STATE_OPTIONS
+            or state.lower() == "unknown"
+        ):
             return False
         status = integer(data.get("ams_status"), 0, 4294967295)
         ams = data.get("ams")
@@ -5004,20 +5034,29 @@ class AMSList:
                 continue
             unit_id = integer(unit.get("id"), 0, 255)
             instance = self.data.get(unit_id)
-            if (instance is None or counts.get(unit_id) != 1 or
-                    instance.model not in ("AMS 2 Pro", "AMS HT")):
+            if (
+                instance is None
+                or counts.get(unit_id) != 1
+                or instance.model not in ("AMS 2 Pro", "AMS HT")
+            ):
                 continue
             humidity = integer(unit.get("humidity_raw"), 1, 100)
             temperature = number(unit.get("temp"), 0, 100)
             remaining = integer(unit.get("dry_time"), 0, 1440)
             trays = unit.get("tray")
             count = 1 if instance.model == "AMS HT" else 4
-            if humidity is None or temperature is None or remaining is None or not isinstance(trays, list):
+            if (
+                humidity is None
+                or temperature is None
+                or remaining is None
+                or not isinstance(trays, list)
+            ):
                 continue
             # Existing four-slot mask mapping is established for AMS 2 Pro.
             # HT/3H masks are not interpreted as a four-slot bus.
             mapped = instance.model == "AMS 2 Pro" and unit_id < 128
-            def mask(key):
+
+            def mask(key, mapped=mapped):
                 value = ams.get(key)
                 if not mapped or type(value) not in (str, int):
                     return None
@@ -5030,8 +5069,9 @@ class AMSList:
             done_mask = mask("tray_read_done_bits")
             bambu_mask = mask("tray_is_bbl_bits")
             reading_mask = mask("tray_reading_bits")
-            detection_complete = (all(value is not None for value in (occupied_mask, done_mask, bambu_mask))
-                                  and ("tray_reading_bits" not in ams or reading_mask is not None))
+            detection_complete = all(
+                value is not None for value in (occupied_mask, done_mask, bambu_mask)
+            ) and ("tray_reading_bits" not in ams or reading_mask is not None)
             materials = {}
             for tray in trays:
                 if not isinstance(tray, dict):
@@ -5040,56 +5080,132 @@ class AMSList:
                 if slot is None or slot in materials:
                     break
                 bit = 1 << (unit_id * 4 + slot) if mapped else None
-                occupied = bool(occupied_mask & bit) if occupied_mask is not None else None
+                occupied = (
+                    bool(occupied_mask & bit) if occupied_mask is not None else None
+                )
                 id_only = set(tray) == {"id"}
-                explicit_empty = (set(tray) == {"id", "state"} and
-                                  integer(tray.get("state"), 0, 255) == 0 and occupied is False)
+                explicit_empty = (
+                    set(tray) == {"id", "state"}
+                    and integer(tray.get("state"), 0, 255) == 0
+                    and occupied is False
+                )
                 if id_only or explicit_empty:
                     if occupied is True:
                         break
-                    if (occupied_mask is None or (done_mask is not None and done_mask & bit) or
-                            (bambu_mask is not None and bambu_mask & bit)):
+                    if (
+                        occupied_mask is None
+                        or (done_mask is not None and done_mask & bit)
+                        or (bambu_mask is not None and bambu_mask & bit)
+                    ):
                         detection_complete = False
                     materials[slot] = DryingTelemetryTray(slot, "", "")
                     continue
                 material, brand = tray.get("tray_type"), tray.get("tray_sub_brands")
-                tray_state = integer(tray.get("state"), 0, 255) if "state" in tray else None
-                if (occupied is False or tray_state == 0 or
-                        not isinstance(material, str) or not material.strip() or
-                        not isinstance(brand, str) or len(material) > 128 or len(brand) > 128):
+                tray_state = (
+                    integer(tray.get("state"), 0, 255) if "state" in tray else None
+                )
+                if (
+                    occupied is False
+                    or tray_state == 0
+                    or not isinstance(material, str)
+                    or not material.strip()
+                    or not isinstance(brand, str)
+                    or len(material) > 128
+                    or len(brand) > 128
+                ):
                     break
                 filament = tray.get("tray_info_idx") if mapped else None
-                filament = filament.strip() if isinstance(filament, str) and len(filament) <= 128 else ""
-                done = bool(done_mask & bit) if occupied is True and done_mask is not None else None
-                bambu = bool(bambu_mask & bit) if occupied is True and bambu_mask is not None else None
-                uid, uuid = ((tray.get("tag_uid"), tray.get("tray_uuid")) if mapped else (None, None))
+                filament = (
+                    filament.strip()
+                    if isinstance(filament, str) and len(filament) <= 128
+                    else ""
+                )
+                done = (
+                    bool(done_mask & bit)
+                    if occupied is True and done_mask is not None
+                    else None
+                )
+                bambu = (
+                    bool(bambu_mask & bit)
+                    if occupied is True and bambu_mask is not None
+                    else None
+                )
+                uid, uuid = (
+                    (tray.get("tag_uid"), tray.get("tray_uuid"))
+                    if mapped
+                    else (None, None)
+                )
                 identity = None
-                if (isinstance(uid, str) and re.fullmatch(r"[0-9a-fA-F]{16}", uid) and int(uid, 16) and
-                        isinstance(uuid, str) and re.fullmatch(r"[0-9a-fA-F]{32}", uuid) and int(uuid, 16)):
-                    identity = hashlib.sha256((uid.lower() + ":" + uuid.lower()).encode("ascii")).hexdigest()
-                if (done is not True or bambu is None or not filament or identity is None or
-                        tray_state is None or not ams_tray_spool_loaded(tray_state) or
-                        (reading_mask is not None and reading_mask & bit)):
+                if (
+                    isinstance(uid, str)
+                    and re.fullmatch(r"[0-9a-fA-F]{16}", uid)
+                    and int(uid, 16)
+                    and isinstance(uuid, str)
+                    and re.fullmatch(r"[0-9a-fA-F]{32}", uuid)
+                    and int(uuid, 16)
+                ):
+                    identity = hashlib.sha256(
+                        (uid.lower() + ":" + uuid.lower()).encode("ascii")
+                    ).hexdigest()
+                if (
+                    done is not True
+                    or bambu is None
+                    or not filament
+                    or identity is None
+                    or tray_state is None
+                    or not ams_tray_spool_loaded(tray_state)
+                    or (reading_mask is not None and reading_mask & bit)
+                ):
                     detection_complete = False
                 materials[slot] = DryingTelemetryTray(
-                    slot, material, brand, filament or None, done, bambu, identity,
+                    slot,
+                    material,
+                    brand,
+                    filament or None,
+                    done,
+                    bambu,
+                    identity,
                     integer(tray.get("drying_temp"), 0, 100),
-                    integer(tray.get("drying_time"), 0, 1440))
+                    integer(tray.get("drying_time"), 0, 1440),
+                )
             else:
                 if set(materials) != set(range(count)):
                     continue
                 previous = instance._drying_telemetry_monotonic
-                force = (requested_at is not None and received_monotonic >= requested_at and
-                         (previous is None or previous < requested_at))
-                if previous is not None and received_monotonic - previous < 15 and not force:
+                force = (
+                    requested_at is not None
+                    and received_monotonic >= requested_at
+                    and (previous is None or previous < requested_at)
+                )
+                if (
+                    previous is not None
+                    and received_monotonic - previous < 15
+                    and not force
+                ):
                     continue
                 raw_reasons = unit.get("dry_sf_reason")
-                reasons = (tuple(raw_reasons) if isinstance(raw_reasons, list) and len(raw_reasons) <= 64
-                           and all(type(reason) is int and 0 <= reason <= 2147483647
-                                   for reason in raw_reasons) else None)
+                reasons = (
+                    tuple(raw_reasons)
+                    if isinstance(raw_reasons, list)
+                    and len(raw_reasons) <= 64
+                    and all(
+                        type(reason) is int and 0 <= reason <= 2147483647
+                        for reason in raw_reasons
+                    )
+                    else None
+                )
                 instance.drying_telemetry = DryingTelemetrySnapshot(
-                    received_at, humidity, temperature, remaining, state.lower(), status, active,
-                    tuple(materials[slot] for slot in range(count)), detection_complete, reasons)
+                    received_at,
+                    humidity,
+                    temperature,
+                    remaining,
+                    state.lower(),
+                    status,
+                    active,
+                    tuple(materials[slot] for slot in range(count)),
+                    detection_complete,
+                    reasons,
+                )
                 instance._drying_telemetry_monotonic = received_monotonic
                 changed = True
         return changed
@@ -5927,6 +6043,7 @@ class ExternalSpool(AMSTray):
 @dataclass
 class Speed:
     """Return speed profile information"""
+
     _id: int
     name: str
     modifier: int
@@ -6151,9 +6268,9 @@ class PrintError:
                 code = code[slice(0,4,1)] + "_" + code[slice(4,8,1)]
                 code = code.upper()
                 errors = {}
-                errors[f"code"] = code
+                errors["code"] = code
                 error_text = get_print_error_text(code, self._client._device.info.device_type, self._client.user_language)
-                errors[f"error"] = error_text
+                errors["error"] = error_text
                 if error_text == 'unknown':
                     # Suppress unknown errors as they get fired when there are no errors.
                     errors = None

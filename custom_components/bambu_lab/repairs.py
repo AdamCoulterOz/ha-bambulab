@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Signing repairs reuse the same validation and rotation flow as options."""
+
 from homeassistant.components.repairs import RepairsFlow
 
 from .const import DOMAIN
@@ -11,12 +12,19 @@ class SigningRepairFlow(SigningFlowMixin, RepairsFlow):
         self._config_entry = entry
 
     async def async_step_init(self, user_input=None):
-        return await (self.async_step_signed_controls() if self._config_entry.options.get("enable_signed_controls") is True else self.async_step_signed_fans())
+        return await (
+            self.async_step_signed_controls()
+            if self._config_entry.options.get("enable_signed_controls") is True
+            else self.async_step_signed_fans()
+        )
 
 
 async def async_create_fix_flow(hass, issue_id, data):
     entry = hass.config_entries.async_get_entry((data or {}).get("entry_id", ""))
-    if (entry is None or entry.domain != DOMAIN
-            or issue_id != f"signing_{entry.entry_id}"):
+    if (
+        entry is None
+        or entry.domain != DOMAIN
+        or issue_id != f"signing_{entry.entry_id}"
+    ):
         return None
     return SigningRepairFlow(entry)

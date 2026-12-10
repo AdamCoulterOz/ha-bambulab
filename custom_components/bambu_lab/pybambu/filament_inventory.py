@@ -1,10 +1,11 @@
 """Bounded parsing of account filament inventory snapshots."""
+
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
 import re
 import time
+from dataclasses import dataclass
 
 PAGE_SIZE = 20
 MAX_RECORDS = 2000
@@ -24,7 +25,7 @@ def weight(value):
         return None
     try:
         result = float(value)
-    except (ValueError, TypeError, OverflowError):
+    except ValueError, TypeError, OverflowError:
         return None
     if not math.isfinite(result) or result < 0:
         return None
@@ -54,29 +55,43 @@ def parse_reel(record):
     reel_id = record.get("id")
     if isinstance(reel_id, bool) or not isinstance(reel_id, (int, str)):
         raise ValueError("invalid inventory id")
-    if isinstance(reel_id, str) and (not reel_id.isascii() or not reel_id.isdecimal() or len(reel_id) > 19):
+    if isinstance(reel_id, str) and (
+        not reel_id.isascii() or not reel_id.isdecimal() or len(reel_id) > 19
+    ):
         raise ValueError("invalid inventory id")
     if not 0 <= int(reel_id) <= 2**63 - 1:
         raise ValueError("invalid inventory id")
+
     def string(key):
         value = record.get(key)
         if value is not None and (not isinstance(value, str) or len(value) > 512):
             raise ValueError("invalid inventory descriptor")
         return value
+
     def timestamp(key):
         value = record.get(key)
-        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 253402300799:
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int)
+            or not 0 <= value <= 253402300799
+        ):
             return None
         return value
+
     def location_value(key):
         value = record.get(key)
         if key == "inPrinter":
             return value if isinstance(value, bool) else None
         if isinstance(value, str):
             return value if len(value) <= 512 else None
-        if isinstance(value, int) and not isinstance(value, bool) and -(2**63) <= value < 2**63:
+        if (
+            isinstance(value, int)
+            and not isinstance(value, bool)
+            and -(2**63) <= value < 2**63
+        ):
             return value
         return None
+
     location = {
         "in_printer": location_value("inPrinter"),
         "device_id": location_value("devId"),
@@ -90,17 +105,32 @@ def parse_reel(record):
     }
     color = string("color")
     colors = record.get("colors")
-    if colors is not None and (not isinstance(colors, list) or len(colors) > 32 or
-                               any(not isinstance(item, str) or len(item) > 512 for item in colors)):
+    if colors is not None and (
+        not isinstance(colors, list)
+        or len(colors) > 32
+        or any(not isinstance(item, str) or len(item) > 512 for item in colors)
+    ):
         raise ValueError("invalid inventory colors")
-    return Reel(str(reel_id), canonical_rfid(record.get("RFID")), string("filamentId"),
-                string("filamentVendor"), string("filamentType"), string("filamentName"), color,
-                colors, weight(record.get("netWeight")),
-                weight(record.get("totalNetWeight")), timestamp("updatedAt"), timestamp("createdAt"), location)
+    return Reel(
+        str(reel_id),
+        canonical_rfid(record.get("RFID")),
+        string("filamentId"),
+        string("filamentVendor"),
+        string("filamentType"),
+        string("filamentName"),
+        color,
+        colors,
+        weight(record.get("netWeight")),
+        weight(record.get("totalNetWeight")),
+        timestamp("updatedAt"),
+        timestamp("createdAt"),
+        location,
+    )
 
 
 class InventorySnapshot(dict):
     """Validated response with explicit retrieval provenance."""
+
     def __init__(self, records, retrieval_mode, reported_total):
         super().__init__(records)
         self.retrieval_mode = retrieval_mode
@@ -117,7 +147,9 @@ def fetch_snapshot(cloud):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise ValueError("inventory deadline exceeded")
-        response = cloud.get_filament_inventory_page(offset, PAGE_SIZE, timeout=min(10, remaining))
+        response = cloud.get_filament_inventory_page(
+            offset, PAGE_SIZE, timeout=min(10, remaining)
+        )
         if not isinstance(response, dict):
             raise ValueError("invalid inventory response")
         if "hits" not in response and isinstance(response.get("data"), dict):
@@ -138,12 +170,18 @@ def fetch_snapshot(cloud):
         if len(hits) > PAGE_SIZE:
             raise ValueError("invalid inventory page")
         if total is not None:
-            if isinstance(total, bool) or not isinstance(total, int) or not 0 <= total <= MAX_RECORDS:
+            if (
+                isinstance(total, bool)
+                or not isinstance(total, int)
+                or not 0 <= total <= MAX_RECORDS
+            ):
                 raise ValueError("invalid inventory total")
             if expected is not None and expected != total:
                 raise ValueError("inconsistent inventory total")
             expected = total
-        if len(reels) + len(hits) > MAX_RECORDS or (expected is not None and len(reels) + len(hits) > expected):
+        if len(reels) + len(hits) > MAX_RECORDS or (
+            expected is not None and len(reels) + len(hits) > expected
+        ):
             raise ValueError("inconsistent inventory page")
         for row in hits:
             reel = parse_reel(row)

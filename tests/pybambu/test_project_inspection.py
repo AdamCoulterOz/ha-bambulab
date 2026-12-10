@@ -1,33 +1,42 @@
 """Tests for bounded project metadata and fresh preflight validation."""
+
 from __future__ import annotations
 
 import json
 import zipfile
 
 import pytest
-
 from pybambu.project_inspection import (
-    ProjectInspectionError, checked_project_snapshot, inspect_project,
-    normalize_mapping, validate_preflight,
+    ProjectInspectionError,
+    checked_project_snapshot,
+    inspect_project,
+    normalize_mapping,
+    validate_preflight,
 )
 
 
 def write_project(path, **changes):
     project = {
-        "printer_model": "Bambu Lab X2D", "nozzle_diameter": ["0.4", "0.4"],
-        "physical_extruder_map": ["1", "0"], "filament_map": ["1"],
+        "printer_model": "Bambu Lab X2D",
+        "nozzle_diameter": ["0.4", "0.4"],
+        "physical_extruder_map": ["1", "0"],
+        "filament_map": ["1"],
         "filament_type": ["PLA"],
     }
     project.update(changes)
     plate = {"filament_ids": [0], "bed_type": "textured_plate"}
-    model = ('<config><plate><metadata key="plater_id" value="1"/>'
-             '<metadata key="filament_maps" value="1"/>'
-             '<metadata key="gcode_file" value="Metadata/plate_1.gcode"/>'
-             '</plate></config>')
-    sliced = ('<config><plate><metadata key="index" value="1"/>'
-              '<metadata key="outside" value="false"/>'
-              '<filament id="1" type="PLA" tray_info_idx="GFA01"/>'
-              '</plate></config>')
+    model = (
+        '<config><plate><metadata key="plater_id" value="1"/>'
+        '<metadata key="filament_maps" value="1"/>'
+        '<metadata key="gcode_file" value="Metadata/plate_1.gcode"/>'
+        "</plate></config>"
+    )
+    sliced = (
+        '<config><plate><metadata key="index" value="1"/>'
+        '<metadata key="outside" value="false"/>'
+        '<filament id="1" type="PLA" tray_info_idx="GFA01"/>'
+        "</plate></config>"
+    )
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("Metadata/project_settings.config", json.dumps(project))
         archive.writestr("Metadata/plate_1.json", json.dumps(plate))
@@ -38,11 +47,29 @@ def write_project(path, **changes):
 
 def good_report():
     return {
-        "gcode_state": "FINISH", "print_error": 0, "hms": [], "queue": 0,
+        "gcode_state": "FINISH",
+        "print_error": 0,
+        "hms": [],
+        "queue": 0,
         "upload": {"status": "idle"},
-        "device": {"nozzle": {"info": [{"id": 0, "diameter": 0.4}, {"id": 1, "diameter": 0.4}]}},
-        "ams": {"ams": [{"id": "0", "tray": [{"id": "3", "state": 11,
-                "tray_type": "PLA", "tray_info_idx": "GFA01"}]}]},
+        "device": {
+            "nozzle": {"info": [{"id": 0, "diameter": 0.4}, {"id": 1, "diameter": 0.4}]}
+        },
+        "ams": {
+            "ams": [
+                {
+                    "id": "0",
+                    "tray": [
+                        {
+                            "id": "3",
+                            "state": 11,
+                            "tray_type": "PLA",
+                            "tray_info_idx": "GFA01",
+                        }
+                    ],
+                }
+            ]
+        },
     }
 
 
@@ -61,13 +88,16 @@ def test_selected_plate_physical_nozzle_and_live_mapping(tmp_path):
         validate_preflight(good_report(), plan, mapping)
 
 
-@pytest.mark.parametrize("changes", [
-    {"printer_model": "Bambu Lab A1"},
-    {"physical_extruder_map": ["1", "1"]},
-    {"physical_extruder_map": []},
-    {"filament_map": ["3"]},
-    {"filament_type": ["PETG"]},
-])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"printer_model": "Bambu Lab A1"},
+        {"physical_extruder_map": ["1", "1"]},
+        {"physical_extruder_map": []},
+        {"filament_map": ["3"]},
+        {"filament_type": ["PETG"]},
+    ],
+)
 def test_ambiguous_or_conflicting_metadata_fails_closed(tmp_path, changes):
     source = tmp_path / "part.3mf"
     write_project(source, **changes)
@@ -85,8 +115,15 @@ def test_duplicate_archive_member_and_mismatched_plate_fail(tmp_path):
         inspect_project(source, 1, "X2D")
 
 
-@pytest.mark.parametrize("alias", ["metadata/plate_1.gcode", "Metadata/./plate_1.gcode",
-                                    "Metadata//plate_1.gcode", "Metadata/plate_1.gcode/"])
+@pytest.mark.parametrize(
+    "alias",
+    [
+        "metadata/plate_1.gcode",
+        "Metadata/./plate_1.gcode",
+        "Metadata//plate_1.gcode",
+        "Metadata/plate_1.gcode/",
+    ],
+)
 def test_noncanonical_and_case_colliding_paths_are_rejected(tmp_path, alias):
     source = tmp_path / "part.3mf"
     write_project(source)
@@ -96,10 +133,18 @@ def test_noncanonical_and_case_colliding_paths_are_rejected(tmp_path, alias):
         inspect_project(source, 1, "X2D")
 
 
-@pytest.mark.parametrize("field,value", [
-    ("gcode_state", "RUNNING"), ("print_error", 1), ("hms", [{"code": 1}]),
-    ("queue", 1), ("queue_sts", 1), ("fail_reason", "1"), ("upload", {"status": "uploading"}),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("gcode_state", "RUNNING"),
+        ("print_error", 1),
+        ("hms", [{"code": 1}]),
+        ("queue", 1),
+        ("queue_sts", 1),
+        ("fail_reason", "1"),
+        ("upload", {"status": "uploading"}),
+    ],
+)
 def test_busy_error_or_active_transfer_blocks_preflight(tmp_path, field, value):
     source = tmp_path / "part.3mf"
     write_project(source)

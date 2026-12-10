@@ -26,7 +26,10 @@ async def async_setup_entry(
 
     LOGGER.debug("SELECT::async_setup_entry")
     # Unsure if hybrid mode also blocks speed control.
-    if not coordinator.client.command_authorization_required or coordinator.client.signed_controls_configured:
+    if (
+        not coordinator.client.command_authorization_required
+        or coordinator.client.signed_controls_configured
+    ):
         async_add_entities( [ BambuLabSpeedSelect(coordinator) ] )
 
         if coordinator.get_model().supports_feature(Features.AIRDUCT_MODE):
@@ -55,7 +58,10 @@ class BambuLabSpeedSelect(BambuLabEntity, SelectEntity):
     @property
     def available(self) -> bool:
         """Return True if entity is available."""
-        return self.control_available and self.coordinator.get_model().print_job.gcode_state == 'RUNNING'
+        return (
+            self.control_available
+            and self.coordinator.get_model().print_job.gcode_state == "RUNNING"
+        )
 
     @property
     def current_option(self) -> str:
@@ -87,7 +93,10 @@ class BambuLabAirductModeSelect(BambuLabEntity, SelectEntity):
     @property
     def available(self) -> bool:
         """Return False if airduct is in a mode not controllable by user (e.g. laser)."""
-        return self.control_available and self.coordinator.get_model().info.airduct_mode in (0, 1)
+        return (
+            self.control_available
+            and self.coordinator.get_model().info.airduct_mode in (0, 1)
+        )
 
     @property
     def current_option(self) -> str:
@@ -97,7 +106,9 @@ class BambuLabAirductModeSelect(BambuLabEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Set airduct mode."""
-        await self.async_control(self.coordinator.get_model().info.set_airduct_mode, option)
+        await self.async_control(
+            self.coordinator.get_model().info.set_airduct_mode, option
+        )
 
 
 class BambuLabLiveviewCameraSelect(BambuLabEntity, SelectEntity):
@@ -137,4 +148,6 @@ class BambuLabLiveviewCameraSelect(BambuLabEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Switch the live view camera."""
-        await self.async_control(self.coordinator.get_model().camera.set_liveview_camera, option)
+        await self.async_control(
+            self.coordinator.get_model().camera.set_liveview_camera, option
+        )

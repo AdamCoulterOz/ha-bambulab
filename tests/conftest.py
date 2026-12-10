@@ -38,7 +38,9 @@ def _fake_printer_device_registry(monkeypatch):
     class _Devices:
         def async_get(self, device_id):
             if isinstance(device_id, str) and device_id.startswith("device-"):
-                return types.SimpleNamespace(config_entries={device_id.removeprefix("device-")})
+                return types.SimpleNamespace(
+                    config_entries={device_id.removeprefix("device-")}
+                )
             return None
 
     class _Entities:

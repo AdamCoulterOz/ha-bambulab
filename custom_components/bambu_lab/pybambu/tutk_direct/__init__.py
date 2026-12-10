@@ -8,4 +8,4 @@ Handy 4.4.1 APK SHA256 88548d4d993741e95727d1675e8d997bb92586f732f1ef72ada028192
 
 from .session import DirectTutkError, async_run_direct
 
-__all__ = ('DirectTutkError', 'async_run_direct')
+__all__ = ("DirectTutkError", "async_run_direct")

@@ -305,17 +305,24 @@ RESULT_OK = 0
 MAX_TCP6000_FRAME = 1024 * 1024
 TCP6000_IDLE_TIMEOUT = 10.0
 # Application-signing trust is independent of printer TLS trust.
-_APP_SIGNING_CA_SHA256 = "0569df45e97c9e5b3ea1eaa0c73b0d1f65f33579f1542870ec5845a134747978"
+_APP_SIGNING_CA_SHA256 = (
+    "0569df45e97c9e5b3ea1eaa0c73b0d1f65f33579f1542870ec5845a134747978"
+)
 
 
 def _strict_storage_context(client):
     """Copy configured storage trust without modifying the shared context."""
-    roots = [cert for cert in client.local_tls_context.get_ca_certs(binary_form=True)
-             if hashlib.sha256(cert).hexdigest() != _APP_SIGNING_CA_SHA256]
+    roots = [
+        cert
+        for cert in client.local_tls_context.get_ca_certs(binary_form=True)
+        if hashlib.sha256(cert).hexdigest() != _APP_SIGNING_CA_SHA256
+    ]
     if not roots:
         raise RemoteMediaError("TCP 6000 storage trust unavailable")
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    context.load_verify_locations(cadata="".join(ssl.DER_cert_to_PEM_cert(root) for root in roots))
+    context.load_verify_locations(
+        cadata="".join(ssl.DER_cert_to_PEM_cert(root) for root in roots)
+    )
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.maximum_version = ssl.TLSVersion.TLSv1_2
     return context
@@ -469,7 +476,9 @@ class Tcp6000MediaSource(RemoteMediaSource):
         if self._ssl is not None:
             return
         if not self._client.ftp_enabled:
-            raise RemoteMediaError("TCP 6000 media is disabled because no printer host is configured")
+            raise RemoteMediaError(
+                "TCP 6000 media is disabled because no printer host is configured"
+            )
         if self._client._access_code == "":
             raise RemoteMediaError("TCP 6000 media requires an access code")
 
@@ -479,8 +488,14 @@ class Tcp6000MediaSource(RemoteMediaSource):
             insecure = self._client._disable_ssl_verify
             if not insecure and not self._client._serial:
                 raise RemoteMediaError("TCP 6000 printer identity unavailable")
-            context = self._client.local_tls_context if insecure else _strict_storage_context(self._client)
-            self._ssl = context.wrap_socket(raw, server_hostname=self._client._serial or host)
+            context = (
+                self._client.local_tls_context
+                if insecure
+                else _strict_storage_context(self._client)
+            )
+            self._ssl = context.wrap_socket(
+                raw, server_hostname=self._client._serial or host
+            )
             self._ssl.settimeout(self._command_timeout)
             self._handshake()
         except Exception:
@@ -499,7 +514,9 @@ class Tcp6000MediaSource(RemoteMediaSource):
     def _send_frame(self, magic: int, payload: bytes) -> None:
         if self._ssl is None:
             raise RemoteMediaError("TCP 6000 session is not connected")
-        self._ssl.sendall(_build_frame_header(len(payload), magic, self._next_frame_seq()))
+        self._ssl.sendall(
+            _build_frame_header(len(payload), magic, self._next_frame_seq())
+        )
         if payload:
             self._ssl.sendall(payload)
 
@@ -519,28 +536,39 @@ class Tcp6000MediaSource(RemoteMediaSource):
         return bytes(data)
 
     def _read_frame(self, timeout: float | None = None) -> tuple[int, int, bytes]:
-        deadline = time.monotonic() + (timeout if timeout is not None else self._command_timeout)
+        deadline = time.monotonic() + (
+            timeout if timeout is not None else self._command_timeout
+        )
         header = self._read_exact(16, deadline)
         payload_len, raw_magic, sequence = struct.unpack_from("<III", header)
         # Firmware may vary byte 7 and the last DWORD; neither is an ACK status.
-        magic = raw_magic & 0x00ffffff
-        if payload_len > MAX_TCP6000_FRAME or magic not in (0x0001013f, 0x0002013f):
+        magic = raw_magic & 0x00FFFFFF
+        if payload_len > MAX_TCP6000_FRAME or magic not in (0x0001013F, 0x0002013F):
             raise RemoteMediaError("TCP 6000 invalid frame")
         payload = self._read_exact(payload_len, deadline) if payload_len else b""
         return magic, sequence, payload
 
     def _handshake(self) -> None:
-        self._send_frame(MAGIC_LOGIN, _build_login_payload("bblp", self._client._access_code))
+        self._send_frame(
+            MAGIC_LOGIN, _build_login_payload("bblp", self._client._access_code)
+        )
         magic, _seq, payload = self._read_frame(timeout=2.0)
-        if magic != 0x0001013f or payload != b"\0\0\0\0":
+        if magic != 0x0001013F or payload != b"\0\0\0\0":
             raise RemoteMediaError("TCP 6000 login rejected")
         self._send_frame(MAGIC_CTRL, _build_ctrl_setup_json(self._pid))
         magic, _seq, payload = self._read_frame(timeout=3.0)
         reply, binary = _split_json_and_binary(payload)
-        if (magic != 0x0002013f or not reply or binary or
-                type(reply.get("mtype")) is not int or reply["mtype"] != MTYPE_CTRL_SETUP or
-                type(reply.get("sequence")) is not int or reply["sequence"] != 0 or
-                type(reply.get("result")) is not int or reply["result"] != RESULT_OK):
+        if (
+            magic != 0x0002013F
+            or not reply
+            or binary
+            or type(reply.get("mtype")) is not int
+            or reply["mtype"] != MTYPE_CTRL_SETUP
+            or type(reply.get("sequence")) is not int
+            or reply["sequence"] != 0
+            or type(reply.get("result")) is not int
+            or reply["result"] != RESULT_OK
+        ):
             raise RemoteMediaError("TCP 6000 setup rejected")
 
     def _send_ctrl_request(self, cmdtype: int, req: dict[str, Any]) -> int:
@@ -558,18 +586,23 @@ class Tcp6000MediaSource(RemoteMediaSource):
         sequence: int,
         timeout: float | None = None,
     ) -> tuple[dict[str, Any], bytes]:
-        deadline = time.monotonic() + (timeout if timeout is not None else self._command_timeout)
+        deadline = time.monotonic() + (
+            timeout if timeout is not None else self._command_timeout
+        )
         while time.monotonic() < deadline:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 break
             magic, _seq, payload = self._read_frame(timeout=remaining)
-            if magic != 0x0002013f:
+            if magic != 0x0002013F:
                 raise RemoteMediaError("TCP 6000 invalid reply channel")
             reply, binary = _split_json_and_binary(payload)
             if not reply:
                 continue
-            if any(type(reply.get(key)) is not int for key in ("sequence", "cmdtype", "mtype", "result")):
+            if any(
+                type(reply.get(key)) is not int
+                for key in ("sequence", "cmdtype", "mtype", "result")
+            ):
                 raise RemoteMediaError("TCP 6000 invalid reply metadata")
             if reply["sequence"] != sequence:
                 LOGGER.debug(f"Skipping stale TCP 6000 frame for sequence {reply.get('sequence')}")

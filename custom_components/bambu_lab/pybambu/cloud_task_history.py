@@ -1,16 +1,17 @@
 """Account-scoped single-flight access for on-demand Bambu task history."""
+
 from __future__ import annotations
 
-from copy import deepcopy
-from collections import OrderedDict
-from dataclasses import dataclass
-from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
 import hashlib
 import json
 import math
 import threading
 import time
+from collections import OrderedDict
+from copy import deepcopy
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 
 import requests
 
@@ -24,21 +25,36 @@ _MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 _registry_lock = threading.Lock()
 _accounts = {}
 _FIELDS = {
-    "deviceId": (str,), "id": (int, str), "title": (str,), "status": (int,),
-    "startTime": (str,), "endTime": (str,), "weight": (int, float),
-    "length": (int, float), "costTime": (int, float), "designId": (int, str),
-    "modelId": (int, str), "profileId": (int, str), "plateIndex": (int,),
-    "mode": (str,), "bedType": (str,),
+    "deviceId": (str,),
+    "id": (int, str),
+    "title": (str,),
+    "status": (int,),
+    "startTime": (str,),
+    "endTime": (str,),
+    "weight": (int, float),
+    "length": (int, float),
+    "costTime": (int, float),
+    "designId": (int, str),
+    "modelId": (int, str),
+    "profileId": (int, str),
+    "plateIndex": (int,),
+    "mode": (str,),
+    "bedType": (str,),
 }
+
 
 def _retry_after(value):
     try:
-        if not isinstance(value,str) or len(value)>128:raise ValueError
-        if value.isdecimal():return max(1,min(int(value),86400))
-        when=parsedate_to_datetime(value)
-        if when.tzinfo is None:raise ValueError
-        return max(1,min(int((when-datetime.now(timezone.utc)).total_seconds()),86400))
-    except (ValueError,TypeError,OverflowError):return 60
+        if not isinstance(value, str) or len(value) > 128:
+            raise ValueError
+        if value.isdecimal():
+            return max(1, min(int(value), 86400))
+        when = parsedate_to_datetime(value)
+        if when.tzinfo is None:
+            raise ValueError
+        return max(1, min(int((when - datetime.now(UTC)).total_seconds()), 86400))
+    except ValueError, TypeError, OverflowError:
+        return 60
 
 
 def _project_row(source):
@@ -90,18 +106,27 @@ def get_task_page(cloud, offset=None, limit=None):
     Concurrent action callers share the request. Failures count against the same
     budget. Existing print-job monitoring retains its own lifecycle and cadence.
     """
-    if (offset is None) != (limit is None):raise ValueError('Offset and limit must be supplied together')
-    if offset is not None and (type(offset) is not int or not 0<=offset<=1000000 or type(limit) is not int or not 1<=limit<=100):raise ValueError('Invalid page bounds')
-    key=(hashlib.sha256(cloud._auth_token.encode()).digest(),offset,limit)
+    if (offset is None) != (limit is None):
+        raise ValueError("Offset and limit must be supplied together")
+    if offset is not None and (
+        type(offset) is not int
+        or not 0 <= offset <= 1000000
+        or type(limit) is not int
+        or not 1 <= limit <= 100
+    ):
+        raise ValueError("Invalid page bounds")
+    key = (hashlib.sha256(cloud._auth_token.encode()).digest(), offset, limit)
     state = _account_state(cloud)
     with state.lock:
-        if state.pages is None:state.pages=OrderedDict()
+        if state.pages is None:
+            state.pages = OrderedDict()
         now = time.monotonic()
-        if now<state.blocked_until:return None,None,'RateLimited',True
-        cached=state.pages.get(key)
-        if cached is not None and now-cached[0]<_INTERVAL:
+        if now < state.blocked_until:
+            return None, None, "RateLimited", True
+        cached = state.pages.get(key)
+        if cached is not None and now - cached[0] < _INTERVAL:
             state.pages.move_to_end(key)
-            return deepcopy(cached[1]),cached[2],cached[3],True
+            return deepcopy(cached[1]), cached[2], cached[3], True
         state.attempted = now
         state.page_key = key
         state.payload = None
@@ -110,13 +135,23 @@ def get_task_page(cloud, offset=None, limit=None):
         try:
             headers = cloud._get_headers()
             headers["Authorization"] = f"Bearer {cloud._auth_token}"
-            kwargs = {} if offset is None else {'params': {'offset':offset,'limit':limit}}
-            response = requests.get(get_Url(BambuUrl.TASKS, cloud._region), headers=headers,
-                                    timeout=(5, 10), stream=True, allow_redirects=False, **kwargs)
+            kwargs = (
+                {} if offset is None else {"params": {"offset": offset, "limit": limit}}
+            )
+            response = requests.get(
+                get_Url(BambuUrl.TASKS, cloud._region),
+                headers=headers,
+                timeout=(5, 10),
+                stream=True,
+                allow_redirects=False,
+                **kwargs,
+            )
             try:
-                if response.status_code==429:
-                    state.blocked_until=now+_retry_after(response.headers.get('Retry-After',''))
-                    raise RuntimeError('RateLimited')
+                if response.status_code == 429:
+                    state.blocked_until = now + _retry_after(
+                        response.headers.get("Retry-After", "")
+                    )
+                    raise RuntimeError("RateLimited")
                 if not 200 <= response.status_code < 300:
                     raise ValueError("Cloud task request rejected")
                 size = 0
@@ -129,23 +164,52 @@ def get_task_page(cloud, offset=None, limit=None):
                 page = json.loads(b"".join(chunks))
             finally:
                 response.close()
-            if not isinstance(page, dict) or not isinstance(page.get("hits"), list) or len(page["hits"]) > _MAX_HITS:
+            if (
+                not isinstance(page, dict)
+                or not isinstance(page.get("hits"), list)
+                or len(page["hits"]) > _MAX_HITS
+            ):
                 raise ValueError("Invalid cloud task page")
-            if limit is not None and len(page['hits'])>limit:raise ValueError('Invalid cloud task page')
+            if limit is not None and len(page["hits"]) > limit:
+                raise ValueError("Invalid cloud task page")
             if any(not isinstance(row, dict) for row in page["hits"]):
                 raise ValueError("Invalid cloud task row")
-            if offset is not None and any(not isinstance(row.get('deviceId'),str) or not row['deviceId'] or len(row['deviceId'])>128 for row in page['hits']):
-                raise ValueError('Invalid cloud task ownership')
+            if offset is not None and any(
+                not isinstance(row.get("deviceId"), str)
+                or not row["deviceId"]
+                or len(row["deviceId"]) > 128
+                for row in page["hits"]
+            ):
+                raise ValueError("Invalid cloud task ownership")
             total = page.get("total")
             if isinstance(total, bool) or not isinstance(total, int) or total < 0:
                 total = None
-            if total is not None and page['hits'] and total<(offset or 0)+len(page['hits']):raise ValueError('Invalid cloud task total')
-            if total is not None and not page['hits'] and (offset or 0)<total:raise ValueError('Incomplete cloud task page')
-            state.payload = {"total": total, "hits": [_project_row(row) for row in page["hits"]]}
-            state.retrieved_at = datetime.now(timezone.utc).isoformat()
+            if (
+                total is not None
+                and page["hits"]
+                and total < (offset or 0) + len(page["hits"])
+            ):
+                raise ValueError("Invalid cloud task total")
+            if total is not None and not page["hits"] and (offset or 0) < total:
+                raise ValueError("Incomplete cloud task page")
+            state.payload = {
+                "total": total,
+                "hits": [_project_row(row) for row in page["hits"]],
+            }
+            state.retrieved_at = datetime.now(UTC).isoformat()
         except Exception as exc:
-            state.error = 'RateLimited' if isinstance(exc,RuntimeError) and str(exc)=='RateLimited' else type(exc).__name__
-        state.pages[key]=(now,deepcopy(state.payload),state.retrieved_at,state.error)
+            state.error = (
+                "RateLimited"
+                if isinstance(exc, RuntimeError) and str(exc) == "RateLimited"
+                else type(exc).__name__
+            )
+        state.pages[key] = (
+            now,
+            deepcopy(state.payload),
+            state.retrieved_at,
+            state.error,
+        )
         state.pages.move_to_end(key)
-        while len(state.pages)>16:state.pages.popitem(last=False)
+        while len(state.pages) > 16:
+            state.pages.popitem(last=False)
         return deepcopy(state.payload), state.retrieved_at, state.error, False

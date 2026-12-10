@@ -89,11 +89,14 @@ async def async_setup_entry(
 
     # Unsure if hybrid model blocks this control.
     async_add_entities([BambuLabRefreshButton(coordinator, entry)])
-    if not coordinator.client.command_authorization_required or coordinator.client.signed_controls_configured:
+    if (
+        not coordinator.client.command_authorization_required
+        or coordinator.client.signed_controls_configured
+    ):
         buttons = [
             BambuLabPauseButton(coordinator, entry),
             BambuLabResumeButton(coordinator, entry),
-            BambuLabStopButton(coordinator, entry)
+            BambuLabStopButton(coordinator, entry),
         ]
 
         if coordinator.get_model().supports_feature(Features.FIRE_ALARM_BUZZER):
@@ -155,7 +158,10 @@ class BambuLabPauseButton(BambuLabButton):
     @property
     def available(self) -> bool:
         """Return if the button is available"""
-        if self.control_available and self.coordinator.data.print_job.gcode_state == "RUNNING":
+        if (
+            self.control_available
+            and self.coordinator.data.print_job.gcode_state == "RUNNING"
+        ):
             return True
         return False
 
@@ -172,7 +178,10 @@ class BambuLabResumeButton(BambuLabButton):
     @property
     def available(self) -> bool:
         """Return if the button is available"""
-        if self.control_available and self.coordinator.data.print_job.gcode_state == "PAUSE":
+        if (
+            self.control_available
+            and self.coordinator.data.print_job.gcode_state == "PAUSE"
+        ):
             return True
         return False
 
@@ -189,7 +198,10 @@ class BambuLabStopButton(BambuLabButton):
     @property
     def available(self) -> bool:
         """Return if the button is available"""
-        if self.control_available and self.coordinator.data.print_job.gcode_state in ("RUNNING", "PAUSE"):
+        if self.control_available and self.coordinator.data.print_job.gcode_state in (
+            "RUNNING",
+            "PAUSE",
+        ):
             return True
         return False
 
@@ -208,8 +220,9 @@ class BambuLabRefreshButton(BambuLabButton):
         return True
 
     async def async_press(self) -> None:
-        """ Force refresh MQTT info"""
+        """Force refresh MQTT info"""
         await self.coordinator.client.refresh()
+
 
 class BambuLabBuzzerButton(BambuLabButton):
     @property
@@ -223,8 +236,9 @@ class BambuLabBuzzerSilenceButton(BambuLabBuzzerButton):
     entity_description = BUZZER_SILENCE_BUTTON_DESCRIPTION
 
     async def async_press(self) -> None:
-        """ Pause the Print on button press"""
+        """Pause the Print on button press"""
         await self.async_control(self.coordinator.client.publish, BUZZER_SET_SILENT)
+
 
 class BambuLabBuzzerFireAlarmButton(BambuLabBuzzerButton):
     """BambuLab Buzzer Fire Alarm Button"""
@@ -232,8 +246,9 @@ class BambuLabBuzzerFireAlarmButton(BambuLabBuzzerButton):
     entity_description = BUZZER_FIRE_ALARM_BUTTON_DESCRIPTION
 
     async def async_press(self) -> None:
-        """ Pause the Print on button press"""
+        """Pause the Print on button press"""
         await self.async_control(self.coordinator.client.publish, BUZZER_SET_ALARM)
+
 
 class BambuLabBuzzerBeepingButton(BambuLabBuzzerButton):
     """BambuLab Buzzer Beeping Button"""

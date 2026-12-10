@@ -21,12 +21,29 @@ DIAGNOSTICS_REFRESH_TIMEOUT = 5
 
 def account_refresh_diagnostics(coordinator):
     """Return only non-secret state from the account rotation lifecycle."""
-    session=getattr(coordinator,'account_session',None)
-    record=getattr(session,'record',None) or {}
-    status=getattr(coordinator,'account_refresh_status',getattr(session,'status','reauth_required_for_refresh'))
-    return {'status':status,'refresh_available':bool(record.get('refresh_token')) and not record.get('refresh_pending',False),
-            'reauth_needed':status in ('reauth_required','reauth_required_for_refresh','session_unavailable','human_recovery_required'),
-            'generation':record.get('generation') if type(record.get('generation')) is int else None}
+    session = getattr(coordinator, "account_session", None)
+    record = getattr(session, "record", None) or {}
+    status = getattr(
+        coordinator,
+        "account_refresh_status",
+        getattr(session, "status", "reauth_required_for_refresh"),
+    )
+    return {
+        "status": status,
+        "refresh_available": bool(record.get("refresh_token"))
+        and not record.get("refresh_pending", False),
+        "reauth_needed": status
+        in (
+            "reauth_required",
+            "reauth_required_for_refresh",
+            "session_unavailable",
+            "human_recovery_required",
+        ),
+        "generation": record.get("generation")
+        if type(record.get("generation")) is int
+        else None,
+    }
+
 
 TO_REDACT = [
     "access_code",
@@ -43,7 +60,7 @@ TO_REDACT = [
     "cover",
     "deviceId",
     "modelId",
-    "signing_path"
+    "signing_path",
 ]
 
 

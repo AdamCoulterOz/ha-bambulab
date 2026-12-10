@@ -7,6 +7,7 @@ config flow step, so no one has to run "Add integration" for it. A printer that 
 left the account gets a repair issue instead of being removed, because removing an
 entry deletes its history.
 """
+
 from __future__ import annotations
 
 from datetime import timedelta
@@ -42,7 +43,9 @@ def discovery_info(entry, device: dict) -> dict:
         "name": device.get("name") or device["dev_id"],
         "dev_product_name": device.get("dev_product_name", ""),
         "access_code": device.get("dev_access_code", ""),
-        "account": {key: entry.options[key] for key in ACCOUNT_OPTIONS if key in entry.options},
+        "account": {
+            key: entry.options[key] for key in ACCOUNT_OPTIONS if key in entry.options
+        },
     }
 
 
@@ -55,11 +58,20 @@ async def async_check_account(hass: HomeAssistant, entry, cloud) -> None:
     bound = {device.get("dev_id") for device in devices if isinstance(device, dict)}
     known = configured_serials(hass)
     for device in devices:
-        if not isinstance(device, dict) or not device.get("dev_id") or device["dev_id"] in known:
+        if (
+            not isinstance(device, dict)
+            or not device.get("dev_id")
+            or device["dev_id"] in known
+        ):
             continue
-        LOGGER.info(f"Adding printer {device.get('name')} ({device['dev_id']}) from the Bambu account")
+        LOGGER.info(
+            f"Adding printer {device.get('name')} ({device['dev_id']}) from the Bambu account"
+        )
         await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": SOURCE_INTEGRATION_DISCOVERY}, data=discovery_info(entry, device))
+            DOMAIN,
+            context={"source": SOURCE_INTEGRATION_DISCOVERY},
+            data=discovery_info(entry, device),
+        )
 
     account = entry.options.get("account_store_id")
     for other in hass.config_entries.async_entries(DOMAIN):
@@ -71,9 +83,17 @@ async def async_check_account(hass: HomeAssistant, entry, cloud) -> None:
             ir.async_delete_issue(hass, DOMAIN, issue_id)
         else:
             ir.async_create_issue(
-                hass, DOMAIN, issue_id, is_fixable=False, severity=ir.IssueSeverity.WARNING,
+                hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
                 translation_key="printer_not_on_account",
-                translation_placeholders={"name": other.options.get("name") or serial, "serial": serial})
+                translation_placeholders={
+                    "name": other.options.get("name") or serial,
+                    "serial": serial,
+                },
+            )
 
 
 def account_issue_id(serial: str) -> str:
@@ -81,7 +101,9 @@ def account_issue_id(serial: str) -> str:
 
 
 @callback
-def start_account_discovery(hass: HomeAssistant, entry, coordinator, check_now: bool = True) -> None:
+def start_account_discovery(
+    hass: HomeAssistant, entry, coordinator, check_now: bool = True
+) -> None:
     """Run the account check for this entry's account, once per account.
 
     When the entry running it unloads, another loaded entry on the same account
@@ -103,7 +125,9 @@ def start_account_discovery(hass: HomeAssistant, entry, coordinator, check_now: 
     unsub = async_track_time_interval(hass, check, DISCOVERY_INTERVAL)
     running[account] = entry.entry_id
     if check_now:
-        entry.async_create_background_task(hass, check(), f"{DOMAIN} account printer check")
+        entry.async_create_background_task(
+            hass, check(), f"{DOMAIN} account printer check"
+        )
 
     @callback
     def stop() -> None:

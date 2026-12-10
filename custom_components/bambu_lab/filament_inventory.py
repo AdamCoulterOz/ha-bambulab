@@ -1,12 +1,13 @@
 """Read-only account filament inventory and per-account polling lifecycle."""
+
 from __future__ import annotations
 
 import asyncio
-from datetime import timedelta
 import hashlib
+from datetime import timedelta
 
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGERFORHA
@@ -28,7 +29,13 @@ def account_key(entry):
 
 class InventoryCoordinator(DataUpdateCoordinator):
     def __init__(self, hass, key, cloud):
-        super().__init__(hass, LOGGERFORHA, config_entry=None, name=f"{DOMAIN}_filament_inventory", update_interval=SCAN_INTERVAL)
+        super().__init__(
+            hass,
+            LOGGERFORHA,
+            config_entry=None,
+            name=f"{DOMAIN}_filament_inventory",
+            update_interval=SCAN_INTERVAL,
+        )
         self.account_id = key
         self.cloud = cloud
         self.members = {}
@@ -45,15 +52,23 @@ class InventoryCoordinator(DataUpdateCoordinator):
             if self._fetch_task is not None and not self._fetch_task.done():
                 raise ValueError("previous inventory request is still running")
             self._fetch_generation = generation
-            self._fetch_task = self.hass.async_add_executor_job(fetch_snapshot, self.cloud)
+            self._fetch_task = self.hass.async_add_executor_job(
+                fetch_snapshot, self.cloud
+            )
             self._fetch_task.add_done_callback(self._fetch_finished)
-            result = await asyncio.wait_for(asyncio.shield(self._fetch_task), timeout=30)
+            result = await asyncio.wait_for(
+                asyncio.shield(self._fetch_task), timeout=30
+            )
             if generation != self._generation or not self.members:
                 raise ValueError("account ownership changed during inventory request")
-        except (Exception, asyncio.TimeoutError) as exc:
+        except (TimeoutError, Exception) as exc:
             self.last_result = "failed"
-            self.update_interval = min((self.update_interval or SCAN_INTERVAL) * 2, MAX_INTERVAL)
-            raise UpdateFailed(f"Filament inventory refresh failed ({type(exc).__name__})") from exc
+            self.update_interval = min(
+                (self.update_interval or SCAN_INTERVAL) * 2, MAX_INTERVAL
+            )
+            raise UpdateFailed(
+                f"Filament inventory refresh failed ({type(exc).__name__})"
+            ) from exc
         self.last_success = dt_util.utcnow()
         self.last_result = "complete"
         self.update_interval = SCAN_INTERVAL
@@ -110,7 +125,9 @@ def release(hass, entry, inventory):
         prefix = f"filament_inventory_{inventory.account_id}_"
         for item in er.async_entries_for_config_entry(registry, entry.entry_id):
             if item.platform == DOMAIN and item.unique_id.startswith(prefix):
-                registry.async_update_entity(item.entity_id, config_entry_id=inventory.owner)
+                registry.async_update_entity(
+                    item.entity_id, config_entry_id=inventory.owner
+                )
         inventory.changed()
     elif inventory._fetch_task is None or inventory._fetch_task.done():
         hass.data.get(_KEY, {}).pop(inventory.account_id, None)

@@ -128,10 +128,9 @@ class BambuLabFan(BambuLabEntity, FanEntity):
             return False
         if self.coordinator.client.command_authorization_required:
             return (
-                (self.entity_description.key != "secondary_aux_fan"
-                 or self.coordinator.client.signed_controls_configured)
-                and self.coordinator.client.signed_fans_ready
-            )
+                self.entity_description.key != "secondary_aux_fan"
+                or self.coordinator.client.signed_controls_configured
+            ) and self.coordinator.client.signed_fans_ready
         return True
 
     @property
@@ -148,7 +147,9 @@ class BambuLabFan(BambuLabEntity, FanEntity):
     def _set_percentage(self, percentage: int) -> None:
         """Set the speed percentage of the fan."""
         if not self.available:
-            raise HomeAssistantError("Fan control is unavailable; command authorization is not ready")
+            raise HomeAssistantError(
+                "Fan control is unavailable; command authorization is not ready"
+            )
         fan = {
             "cooling_fan": FansEnum.PART_COOLING,
             "aux_fan": FansEnum.AUXILIARY,

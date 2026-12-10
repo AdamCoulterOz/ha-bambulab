@@ -3,21 +3,22 @@
 This parser deliberately accepts only unambiguous slicer metadata. It never
 extracts archive paths and does not execute, interpret, or modify G-code.
 """
+
 from __future__ import annotations
 
-from dataclasses import dataclass
-from contextlib import contextmanager
 import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import re
 import stat
 import tempfile
-import zipfile
 import xml.etree.ElementTree as ET
+import zipfile
 from collections.abc import Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
 
 MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 MAX_UNCOMPRESSED_BYTES = 128 * 1024 * 1024
@@ -59,10 +60,18 @@ def checked_project_snapshot(path: str, is_allowed_path, cancelled=lambda: False
     The original is opened relative to no-follow directory handles. The
     resulting private copy is the sole input to both inspection and transfer.
     """
-    if not isinstance(path, str) or not path or not os.path.isabs(path) or "\x00" in path:
+    if (
+        not isinstance(path, str)
+        or not path
+        or not os.path.isabs(path)
+        or "\x00" in path
+    ):
         raise ProjectInspectionError("file_path must be an absolute local path")
-    if (not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY")
-            or os.open not in os.supports_dir_fd):
+    if (
+        not hasattr(os, "O_NOFOLLOW")
+        or not hasattr(os, "O_DIRECTORY")
+        or os.open not in os.supports_dir_fd
+    ):
         raise ProjectInspectionError("secure local file access is unavailable")
     resolved = os.path.realpath(path)
     if not is_allowed_path(resolved):
@@ -79,16 +88,24 @@ def checked_project_snapshot(path: str, is_allowed_path, cancelled=lambda: False
         for component in components[1:-1]:
             directory = os.open(component, directory_flags, dir_fd=directory)
             handles.append(directory)
-        source = os.open(components[-1], flags | getattr(os, "O_NONBLOCK", 0), dir_fd=directory)
+        source = os.open(
+            components[-1], flags | getattr(os, "O_NONBLOCK", 0), dir_fd=directory
+        )
         handles.append(source)
         before = os.fstat(source)
-        if not stat.S_ISREG(before.st_mode) or not 0 < before.st_size <= MAX_ARCHIVE_BYTES:
+        if (
+            not stat.S_ISREG(before.st_mode)
+            or not 0 < before.st_size <= MAX_ARCHIVE_BYTES
+        ):
             raise ProjectInspectionError("file_path is not a bounded regular file")
         with tempfile.TemporaryDirectory(prefix="bambu-project-") as tmp:
             snapshot = Path(tmp) / "project.gcode.3mf"
             output = os.open(snapshot, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             size = 0
-            with os.fdopen(output, "wb") as destination, os.fdopen(os.dup(source), "rb") as original:
+            with (
+                os.fdopen(output, "wb") as destination,
+                os.fdopen(os.dup(source), "rb") as original,
+            ):
                 while True:
                     if cancelled():
                         raise ProjectInspectionError("request was cancelled")
@@ -100,15 +117,22 @@ def checked_project_snapshot(path: str, is_allowed_path, cancelled=lambda: False
                         raise ProjectInspectionError("project file exceeds size limit")
                     destination.write(data)
             after = os.fstat(source)
-            if (size != before.st_size or before.st_dev != after.st_dev or before.st_ino != after.st_ino
-                    or before.st_size != after.st_size or before.st_mtime_ns != after.st_mtime_ns
-                    or before.st_ctime_ns != after.st_ctime_ns):
+            if (
+                size != before.st_size
+                or before.st_dev != after.st_dev
+                or before.st_ino != after.st_ino
+                or before.st_size != after.st_size
+                or before.st_mtime_ns != after.st_mtime_ns
+                or before.st_ctime_ns != after.st_ctime_ns
+            ):
                 raise ProjectInspectionError("project changed while being copied")
             yield snapshot
     except ProjectInspectionError:
         raise
     except OSError as error:
-        raise ProjectInspectionError("project file could not be opened safely") from error
+        raise ProjectInspectionError(
+            "project file could not be opened safely"
+        ) from error
     finally:
         for handle in reversed(handles):
             os.close(handle)
@@ -119,7 +143,7 @@ def _model_key(value: object) -> str:
         raise ProjectInspectionError("printer model is missing")
     normalized = re.sub(r"[^A-Z0-9]", "", value.upper())
     if normalized.startswith("BAMBULAB"):
-        normalized = normalized[len("BAMBULAB"):]
+        normalized = normalized[len("BAMBULAB") :]
     aliases = {"X1CARBON": "X1C", "H2DPRO": "H2DPRO"}
     return aliases.get(normalized, normalized)
 
@@ -132,9 +156,13 @@ def _strict_json(data: bytes, label: str) -> dict:
                 raise ProjectInspectionError(f"{label} has duplicate keys")
             result[key] = value
         return result
+
     try:
-        result = json.loads(data.decode("utf-8"), object_pairs_hook=unique,
-                            parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+        result = json.loads(
+            data.decode("utf-8"),
+            object_pairs_hook=unique,
+            parse_constant=lambda _: (_ for _ in ()).throw(ValueError()),
+        )
     except (ValueError, UnicodeError, RecursionError) as error:
         raise ProjectInspectionError(f"invalid {label}") from error
     if not isinstance(result, dict):
@@ -163,8 +191,9 @@ def _metadata(element: ET.Element) -> dict[str, str]:
 
 
 def _plate(root: ET.Element, key: str, value: int) -> ET.Element:
-    matches = [node for node in root.findall("plate")
-               if _metadata(node).get(key) == str(value)]
+    matches = [
+        node for node in root.findall("plate") if _metadata(node).get(key) == str(value)
+    ]
     if len(matches) != 1:
         raise ProjectInspectionError("selected plate is absent or ambiguous")
     return matches[0]
@@ -196,8 +225,13 @@ def _diameters(values: object) -> tuple[float, ...]:
     return tuple(result)
 
 
-def inspect_project(snapshot_path: str | Path, plate: int, printer_model: str, *,
-                    validate_gcode: bool = False) -> ProjectPlan:
+def inspect_project(
+    snapshot_path: str | Path,
+    plate: int,
+    printer_model: str,
+    *,
+    validate_gcode: bool = False,
+) -> ProjectPlan:
     """Parse one checked 3MF snapshot, refusing incomplete or conflicting mapping.
 
     ``plate`` is one-based as in Home Assistant and the archive names. Reported
@@ -208,7 +242,10 @@ def inspect_project(snapshot_path: str | Path, plate: int, printer_model: str, *
     path = Path(snapshot_path)
     try:
         before = path.stat()
-        if not stat.S_ISREG(before.st_mode) or not 0 < before.st_size <= MAX_ARCHIVE_BYTES:
+        if (
+            not stat.S_ISREG(before.st_mode)
+            or not 0 < before.st_size <= MAX_ARCHIVE_BYTES
+        ):
             raise ProjectInspectionError("project file size is invalid")
         with path.open("rb") as snapshot:
             sha256 = hashlib.file_digest(snapshot, "sha256").hexdigest()
@@ -223,13 +260,21 @@ def inspect_project(snapshot_path: str | Path, plate: int, printer_model: str, *
                 name = info.filename
                 canonical = name[:-1] if name.endswith("/") else name
                 parts = canonical.split("/")
-                if (not name or not canonical or name in entries or canonical.casefold() in folded
-                        or "\\" in name or name.startswith("/")
-                        or any(part in ("", ".", "..") for part in parts)
-                        or re.match(r"^[A-Za-z]:", name)
-                        or stat.S_ISLNK(info.external_attr >> 16)
-                        or info.flag_bits & 1):
-                    raise ProjectInspectionError("archive has invalid or duplicate paths")
+                if (
+                    not name
+                    or not canonical
+                    or name in entries
+                    or canonical.casefold() in folded
+                    or "\\" in name
+                    or name.startswith("/")
+                    or any(part in ("", ".", "..") for part in parts)
+                    or re.match(r"^[A-Za-z]:", name)
+                    or stat.S_ISLNK(info.external_attr >> 16)
+                    or info.flag_bits & 1
+                ):
+                    raise ProjectInspectionError(
+                        "archive has invalid or duplicate paths"
+                    )
                 entries[name] = info
                 folded[canonical.casefold()] = info
                 uncompressed += info.file_size
@@ -244,7 +289,12 @@ def inspect_project(snapshot_path: str | Path, plate: int, printer_model: str, *
 
             def read(name: str, limit: int) -> bytes:
                 info = entries.get(name)
-                if info is None or info.is_dir() or info.file_size <= 0 or info.file_size > limit:
+                if (
+                    info is None
+                    or info.is_dir()
+                    or info.file_size <= 0
+                    or info.file_size > limit
+                ):
                     raise ProjectInspectionError(f"project is missing a bounded {name}")
                 with archive.open(info) as stream:
                     value = stream.read(limit + 1)
@@ -252,23 +302,46 @@ def inspect_project(snapshot_path: str | Path, plate: int, printer_model: str, *
                     raise ProjectInspectionError(f"invalid archive member {name}")
                 return value
 
-            project = _strict_json(read("Metadata/project_settings.config", MAX_METADATA_BYTES), "project settings")
-            plate_json = _strict_json(read(f"Metadata/plate_{plate}.json", MAX_METADATA_BYTES), "plate settings")
-            model_xml = _strict_xml(read("Metadata/model_settings.config", MAX_METADATA_BYTES), "model settings")
-            slice_xml = _strict_xml(read("Metadata/slice_info.config", MAX_METADATA_BYTES), "slice information")
+            project = _strict_json(
+                read("Metadata/project_settings.config", MAX_METADATA_BYTES),
+                "project settings",
+            )
+            plate_json = _strict_json(
+                read(f"Metadata/plate_{plate}.json", MAX_METADATA_BYTES),
+                "plate settings",
+            )
+            model_xml = _strict_xml(
+                read("Metadata/model_settings.config", MAX_METADATA_BYTES),
+                "model settings",
+            )
+            slice_xml = _strict_xml(
+                read("Metadata/slice_info.config", MAX_METADATA_BYTES),
+                "slice information",
+            )
             gcode = read(f"Metadata/plate_{plate}.gcode", MAX_UNCOMPRESSED_BYTES)
             if b"\x00" in gcode:
                 raise ProjectInspectionError("selected G-code is invalid")
         with path.open("rb") as snapshot:
             final_sha256 = hashlib.file_digest(snapshot, "sha256").hexdigest()
         after = path.stat()
-        if (sha256 != final_sha256 or before.st_dev != after.st_dev or before.st_ino != after.st_ino
-                or before.st_size != after.st_size or before.st_mtime_ns != after.st_mtime_ns
-                or before.st_ctime_ns != after.st_ctime_ns):
+        if (
+            sha256 != final_sha256
+            or before.st_dev != after.st_dev
+            or before.st_ino != after.st_ino
+            or before.st_size != after.st_size
+            or before.st_mtime_ns != after.st_mtime_ns
+            or before.st_ctime_ns != after.st_ctime_ns
+        ):
             raise ProjectInspectionError("project snapshot changed during inspection")
     except ProjectInspectionError:
         raise
-    except (OSError, EOFError, zipfile.BadZipFile, RuntimeError, NotImplementedError) as error:
+    except (
+        OSError,
+        EOFError,
+        zipfile.BadZipFile,
+        RuntimeError,
+        NotImplementedError,
+    ) as error:
         raise ProjectInspectionError("invalid or unreadable 3MF project") from error
 
     model = _model_key(project.get("printer_model"))
@@ -295,25 +368,43 @@ def inspect_project(snapshot_path: str | Path, plate: int, printer_model: str, *
     project_map = project.get("filament_map")
     if not isinstance(project_map, list) or len(project_map) != len(types):
         raise ProjectInspectionError("project filament map is missing")
-    logical_map = tuple(_integer(value, "filament map", 1, len(nozzle_diameters)) for value in project_map)
+    logical_map = tuple(
+        _integer(value, "filament map", 1, len(nozzle_diameters))
+        for value in project_map
+    )
     physical = project.get("physical_extruder_map")
     if len(nozzle_diameters) == 1 and physical is None:
         physical = [0]
     if not isinstance(physical, list) or len(physical) != len(nozzle_diameters):
         raise ProjectInspectionError("physical nozzle map is missing")
-    physical_map = tuple(_integer(value, "physical nozzle map", 0, len(nozzle_diameters) - 1) for value in physical)
+    physical_map = tuple(
+        _integer(value, "physical nozzle map", 0, len(nozzle_diameters) - 1)
+        for value in physical
+    )
     if len(set(physical_map)) != len(physical_map):
         raise ProjectInspectionError("physical nozzle map is ambiguous")
     plate_map = model_metadata.get("filament_maps")
     if not isinstance(plate_map, str):
         raise ProjectInspectionError("selected plate filament map is missing")
     raw_plate_map = [x for x in re.split(r"[\s,;]+", plate_map.strip()) if x]
-    if len(raw_plate_map) != len(types) or tuple(_integer(x, "plate filament map", 1, len(nozzle_diameters)) for x in raw_plate_map) != logical_map:
-        raise ProjectInspectionError("selected plate filament map disagrees with project")
+    if (
+        len(raw_plate_map) != len(types)
+        or tuple(
+            _integer(x, "plate filament map", 1, len(nozzle_diameters))
+            for x in raw_plate_map
+        )
+        != logical_map
+    ):
+        raise ProjectInspectionError(
+            "selected plate filament map disagrees with project"
+        )
     raw_ids = plate_json.get("filament_ids")
     if not isinstance(raw_ids, list) or not raw_ids:
         raise ProjectInspectionError("selected plate filament positions are missing")
-    used = tuple(_integer(value, "plate filament position", 0, len(types) - 1) for value in raw_ids)
+    used = tuple(
+        _integer(value, "plate filament position", 0, len(types) - 1)
+        for value in raw_ids
+    )
     if len(used) != len(set(used)):
         raise ProjectInspectionError("selected plate filament positions are ambiguous")
     selected_filaments = {}
@@ -330,33 +421,57 @@ def inspect_project(snapshot_path: str | Path, plate: int, printer_model: str, *
             try:
                 sliced_nozzle = float(element.get("nozzle_diameter"))
             except (TypeError, ValueError) as error:
-                raise ProjectInspectionError("slice nozzle diameter is invalid") from error
-            if (not math.isfinite(sliced_nozzle)
-                    or abs(sliced_nozzle - nozzle_diameters[physical_nozzle]) > 0.001):
-                raise ProjectInspectionError("slice nozzle diameter conflicts with project")
-        selected_filaments[index] = ProjectFilament(index=index, material=material.upper(),
-                                                     filament_id=filament_id,
-                                                     nozzle=physical_nozzle)
+                raise ProjectInspectionError(
+                    "slice nozzle diameter is invalid"
+                ) from error
+            if (
+                not math.isfinite(sliced_nozzle)
+                or abs(sliced_nozzle - nozzle_diameters[physical_nozzle]) > 0.001
+            ):
+                raise ProjectInspectionError(
+                    "slice nozzle diameter conflicts with project"
+                )
+        selected_filaments[index] = ProjectFilament(
+            index=index,
+            material=material.upper(),
+            filament_id=filament_id,
+            nozzle=physical_nozzle,
+        )
     if set(selected_filaments) != set(used):
         raise ProjectInspectionError("slice and plate filament positions disagree")
-    plan = ProjectPlan(model=model, plate=plate, sha256=sha256, size=before.st_size,
-                       nozzle_diameters=nozzle_diameters, filament_count=len(types),
-                       filament_materials=tuple(value.upper() for value in types),
-                       filaments=tuple(selected_filaments[index] for index in used),
-                       filament_nozzles=tuple(physical_map[logical - 1] for logical in logical_map),
-                       bed_type=bed_type)
+    plan = ProjectPlan(
+        model=model,
+        plate=plate,
+        sha256=sha256,
+        size=before.st_size,
+        nozzle_diameters=nozzle_diameters,
+        filament_count=len(types),
+        filament_materials=tuple(value.upper() for value in types),
+        filaments=tuple(selected_filaments[index] for index in used),
+        filament_nozzles=tuple(physical_map[logical - 1] for logical in logical_map),
+        bed_type=bed_type,
+    )
     if validate_gcode:
         from .project_gcode import ProjectGcodeError, validate_project_gcode
+
         try:
-            validate_project_gcode(gcode, model=plan.model, materials=plan.filament_materials,
-                                   filament_nozzles=plan.filament_nozzles,
-                                   nozzle_diameters=plan.nozzle_diameters)
+            validate_project_gcode(
+                gcode,
+                model=plan.model,
+                materials=plan.filament_materials,
+                filament_nozzles=plan.filament_nozzles,
+                nozzle_diameters=plan.nozzle_diameters,
+            )
         except ProjectGcodeError as error:
-            raise ProjectInspectionError("selected plate G-code is unsafe or unsupported") from error
+            raise ProjectInspectionError(
+                "selected plate G-code is unsafe or unsupported"
+            ) from error
     return plan
 
 
-def normalize_mapping(plan: ProjectPlan, use_ams: bool, mapping: object) -> tuple[int, ...]:
+def normalize_mapping(
+    plan: ProjectPlan, use_ams: bool, mapping: object
+) -> tuple[int, ...]:
     """Return explicit project-position mappings; never infer an AMS tray."""
     if type(use_ams) is not bool:
         raise ProjectInspectionError("use_ams must be true or false")
@@ -365,9 +480,14 @@ def normalize_mapping(plan: ProjectPlan, use_ams: bool, mapping: object) -> tupl
     if not use_ams:
         if mapping not in (None, "", []):
             raise ProjectInspectionError("ams_mapping is not used for external spools")
-        return tuple((-1 if index not in selected else
-                      (255 if dual and selected[index].nozzle == 0 else 254))
-                     for index in range(plan.filament_count))
+        return tuple(
+            (
+                -1
+                if index not in selected
+                else (255 if dual and selected[index].nozzle == 0 else 254)
+            )
+            for index in range(plan.filament_count)
+        )
     if isinstance(mapping, str):
         raw = mapping.split(",")
     elif isinstance(mapping, (list, tuple)):
@@ -375,7 +495,9 @@ def normalize_mapping(plan: ProjectPlan, use_ams: bool, mapping: object) -> tupl
     else:
         raise ProjectInspectionError("AMS printing requires an explicit mapping")
     if len(raw) != plan.filament_count:
-        raise ProjectInspectionError("AMS mapping must cover all project filament positions")
+        raise ProjectInspectionError(
+            "AMS mapping must cover all project filament positions"
+        )
     result = []
     for index, value in enumerate(raw):
         if isinstance(value, bool) or not re.fullmatch(r"-?[0-9]+", str(value).strip()):
@@ -401,7 +523,10 @@ def validate_idle_preflight(raw: Mapping) -> None:
         raise ProjectInspectionError("printer reports an error or unknown error state")
     if "fail_reason" in raw:
         reason = raw["fail_reason"]
-        if not ((type(reason) is int and reason == 0) or (type(reason) is str and reason == "0")):
+        if not (
+            (type(reason) is int and reason == 0)
+            or (type(reason) is str and reason == "0")
+        ):
             raise ProjectInspectionError("printer reports a previous failure")
     hms = raw.get("hms")
     if not isinstance(hms, (list, tuple)) or hms:
@@ -417,7 +542,9 @@ def validate_idle_preflight(raw: Mapping) -> None:
         raise ProjectInspectionError("printer transfer state is not idle")
 
 
-def validate_preflight(raw: Mapping, plan: ProjectPlan, mapping: tuple[int, ...] | None = None) -> None:
+def validate_preflight(
+    raw: Mapping, plan: ProjectPlan, mapping: tuple[int, ...] | None = None
+) -> None:
     """Check one fresh, complete printer report against the inspected project."""
     validate_idle_preflight(raw)
     device = raw.get("device")
@@ -452,8 +579,11 @@ def validate_preflight(raw: Mapping, plan: ProjectPlan, mapping: tuple[int, ...]
         tray = None
         if tray_id in (254, 255):
             if isinstance(external, (list, tuple)):
-                matches = [item for item in external if isinstance(item, Mapping)
-                           and str(item.get("id")) == str(tray_id)]
+                matches = [
+                    item
+                    for item in external
+                    if isinstance(item, Mapping) and str(item.get("id")) == str(tray_id)
+                ]
                 if len(matches) == 1:
                     tray = matches[0]
             elif len(plan.nozzle_diameters) == 1 and tray_id == 254:
@@ -462,19 +592,31 @@ def validate_preflight(raw: Mapping, plan: ProjectPlan, mapping: tuple[int, ...]
                     tray = legacy
         elif isinstance(units, (list, tuple)):
             unit_id, slot_id = (tray_id, 0) if tray_id >= 128 else divmod(tray_id, 4)
-            matches = [unit for unit in units if isinstance(unit, Mapping)
-                       and str(unit.get("id")) == str(unit_id)]
+            matches = [
+                unit
+                for unit in units
+                if isinstance(unit, Mapping) and str(unit.get("id")) == str(unit_id)
+            ]
             if len(matches) == 1 and isinstance(matches[0].get("tray"), (list, tuple)):
-                trays = [item for item in matches[0]["tray"] if isinstance(item, Mapping)
-                         and str(item.get("id")) == str(slot_id)]
+                trays = [
+                    item
+                    for item in matches[0]["tray"]
+                    if isinstance(item, Mapping) and str(item.get("id")) == str(slot_id)
+                ]
                 if len(trays) == 1:
                     tray = trays[0]
         if not isinstance(tray, Mapping):
             raise ProjectInspectionError("mapped filament tray was not reported")
         material = tray.get("tray_type")
         identified = tray.get("tray_info_idx")
-        if (not isinstance(material, str) or material.upper() != filament.material
-                or not isinstance(identified, str) or identified != filament.filament_id):
+        if (
+            not isinstance(material, str)
+            or material.upper() != filament.material
+            or not isinstance(identified, str)
+            or identified != filament.filament_id
+        ):
             raise ProjectInspectionError("mapped filament does not match the project")
-        if tray_id not in (254, 255) and (type(tray.get("state")) is not int or tray["state"] == 0):
+        if tray_id not in (254, 255) and (
+            type(tray.get("state")) is not int or tray["state"] == 0
+        ):
             raise ProjectInspectionError("mapped filament tray is empty or unknown")

@@ -159,13 +159,17 @@ class TestPrintJob(unittest.TestCase):
 
         self.client.callback.reset_mock()
         self.print_job.print_update({"gcode_state": "PAUSE"})
-        self.assertNotIn(call("event_print_paused"), self.client.callback.call_args_list)
+        self.assertNotIn(
+            call("event_print_paused"), self.client.callback.call_args_list
+        )
 
     def test_pause_from_prepare_does_not_fire_print_paused(self):
         """Only a pause during printing counts, matching the old alert."""
         self.print_job.gcode_state = "PREPARE"
         self.print_job.print_update({"gcode_state": "PAUSE"})
-        self.assertNotIn(call("event_print_paused"), self.client.callback.call_args_list)
+        self.assertNotIn(
+            call("event_print_paused"), self.client.callback.call_args_list
+        )
 
     def test_late_subtask_name_reloads_model_data(self):
         """Model data loaded by fallback is refreshed when the task name arrives."""

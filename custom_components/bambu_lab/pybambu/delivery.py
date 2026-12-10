@@ -1,17 +1,19 @@
 # SPDX-License-Identifier: MIT
 """Request-local publication and fresh printer evidence types."""
+
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from collections.abc import Mapping
 from typing import Any, Literal
 
 
 @dataclass(frozen=True)
 class PublishReceipt:
     """QoS 0 local socket completion is not broker or printer acceptance."""
-    status: Literal['not_sent', 'locally_written', 'unknown']
+
+    status: Literal["not_sent", "locally_written", "unknown"]
     generation: int | None = None
     reload_required: bool = False
 

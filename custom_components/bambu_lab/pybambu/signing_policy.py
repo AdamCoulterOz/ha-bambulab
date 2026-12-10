@@ -10,8 +10,7 @@ def signing_scope(config: Mapping) -> str:
     """Return the authorized scope without inferring consent from credentials."""
     model = config.get("device_type", "")
     model = model.upper() if isinstance(model, str) else ""
-    if (config.get("enable_signed_controls") is True
-            and model in SIGNED_CONTROL_MODELS):
+    if config.get("enable_signed_controls") is True and model in SIGNED_CONTROL_MODELS:
         return "controls"
     if config.get("enable_signed_fans") is True and model == "X1C":
         return "fans"

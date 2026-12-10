@@ -7,7 +7,6 @@ from collections import OrderedDict
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant import config_entries
 from homeassistant.components import ssdp
 from homeassistant.core import HomeAssistant, callback
@@ -27,6 +26,12 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
+from .account_discovery import configured_serials
+from .account_session import (
+    async_release_account_record,
+    release_login_flow,
+    reserve_login_flow,
+)
 from .const import (
     CONF_AMS_HEATERS,
     DEFAULT_FILAMENT_INVENTORY_INTERVAL,
@@ -38,15 +43,11 @@ from .const import (
     LOGGER,
     OPTION_FILAMENT_INVENTORY_INTERVAL,
 )
-from .log_redaction import install_logging_filter, register_auth_token, register_serial
-from .signing_flow import SigningFlowMixin
-from .account_session import async_release_account_record
-from .pybambu.account_refresh import AccountCredentials
-from .pybambu import BambuClient, BambuCloud
-from .pybambu.account_store import AccountStore, establish_login
-from .account_session import reserve_login_flow,release_login_flow
-from .account_discovery import configured_serials
 from .frontend import _entry_lifecycle_lock
+from .log_redaction import install_logging_filter, register_auth_token, register_serial
+from .pybambu import BambuClient, BambuCloud
+from .pybambu.account_refresh import AccountCredentials
+from .pybambu.account_store import AccountStore, establish_login
 from .pybambu.bambu_cloud import (
     CloudflareError,
     CodeExpiredError,
@@ -58,6 +59,7 @@ from .pybambu.bambu_cloud import (
     IncorrectPasswordError,
     TfaCodeRequiredError,
 )
+from .signing_flow import SigningFlowMixin
 
 CONFIG_VERSION = 2
 
@@ -67,25 +69,43 @@ AMS_HEATER_MODE = "ams_heater"
 
 BOOLEAN_SELECTOR = BooleanSelector()
 
+
 async def _persist_account_login(hass, cloud, region):
     """Persist fresh refresh material only after account identity validation."""
-    credentials=cloud.peek_login_credentials()
+    credentials = cloud.peek_login_credentials()
     # Only a sign-in made in this flow leaves fresh account material to save.
-    if not isinstance(credentials,AccountCredentials) or not credentials.refresh_token:return None,None
+    if not isinstance(credentials, AccountCredentials) or not credentials.refresh_token:
+        return None, None
     try:
         async with _entry_lifecycle_lock(hass):
-            store=AccountStore(hass.config.path('.storage'),'china' if region=='China' else 'global',cloud.username)
-            marker=uuid.uuid4().hex;reserve_login_flow(hass,store.identity,marker)
+            store = AccountStore(
+                hass.config.path(".storage"),
+                "china" if region == "China" else "global",
+                cloud.username,
+            )
+            marker = uuid.uuid4().hex
+            reserve_login_flow(hass, store.identity, marker)
             try:
-                ref=await hass.async_add_executor_job(establish_login,hass.config.path('.storage'),region,cloud.username,credentials)
-                if ref!=store.identity:raise ValueError('account identity changed')
+                ref = await hass.async_add_executor_job(
+                    establish_login,
+                    hass.config.path(".storage"),
+                    region,
+                    cloud.username,
+                    credentials,
+                )
+                if ref != store.identity:
+                    raise ValueError("account identity changed")
                 cloud.clear_login_credentials(credentials)
-                return ref,marker
+                return ref, marker
             except BaseException:
-                release_login_flow(hass,store.identity,marker)
+                release_login_flow(hass, store.identity, marker)
                 raise
     except Exception:
-        raise HomeAssistantError('Could not securely save the cloud account session') from None
+        raise HomeAssistantError(
+            "Could not securely save the cloud account session"
+        ) from None
+
+
 NUMBER_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.NUMBER))
 TEXT_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT))
 PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
@@ -458,44 +478,47 @@ class BambuLabFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
             # Handle possible failure cases
             except CloudflareError:
-                return self.async_abort(reason='cloudflare')
+                return self.async_abort(reason="cloudflare")
             except CurlUnavailableError:
-                return self.async_abort(reason='curl_unavailable')
+                return self.async_abort(reason="curl_unavailable")
             except CodeExpiredError:
-                errors['base'] = 'code_expired'
+                errors["base"] = "code_expired"
                 # Fall through to form generation to ask for verification code
             except CodeIncorrectError:
-                errors['base'] = 'code_incorrect'
+                errors["base"] = "code_incorrect"
                 # Fall through to form generation to ask for verification code
             except CodeRequiredError:
-                self.authentication_type = 'verifyCode'
-                errors['base'] = 'verifyCode'
+                self.authentication_type = "verifyCode"
+                errors["base"] = "verifyCode"
                 # Fall through to form generation to ask for verification code
             except IncorrectPasswordError:
-                errors['base'] = 'incorrect_password'
+                errors["base"] = "incorrect_password"
                 # Fall through to form generation to ask for the password again
             except TfaCodeRequiredError:
-                self.authentication_type = 'tfaCode'
-                errors['base'] = 'tfaCode'
+                self.authentication_type = "tfaCode"
+                errors["base"] = "tfaCode"
                 # Fall through to form generation to ask for verification code
-            except (CsrfError, CsrfObtainError):
+            except CsrfError, CsrfObtainError:
                 # The 2FA endpoint lives on the website host (bambulab.com), which now
                 # requires a CSRF cookie that the API host never issues, so the code is
                 # rejected before it is ever evaluated. The API host still accepts code
                 # login, so request a code and fall back to that flow.
-                LOGGER.warning("2FA endpoint blocked by CSRF. Falling back to code login.")
+                LOGGER.warning(
+                    "2FA endpoint blocked by CSRF. Falling back to code login."
+                )
                 try:
                     await self.hass.async_add_executor_job(
-                        self._bambu_cloud.request_new_code)
-                    self.authentication_type = 'verifyCode'
-                    errors['base'] = 'tfa_csrf_fallback'
+                        self._bambu_cloud.request_new_code
+                    )
+                    self.authentication_type = "verifyCode"
+                    errors["base"] = "tfa_csrf_fallback"
                 except Exception as e:
                     LOGGER.error("Fallback code request failed (%s)", type(e).__name__)
-                    errors['base'] = "cannot_connect"
+                    errors["base"] = "cannot_connect"
                 # Fall through to form generation to ask for verification code
             except Exception as e:
                 LOGGER.error("Failed to connect (%s)", type(e).__name__)
-                errors['base'] = "cannot_connect"
+                errors["base"] = "cannot_connect"
 
         # Build form
         fields: OrderedDict[vol.Marker, Any] = OrderedDict()
@@ -504,7 +527,7 @@ class BambuLabFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             fields[vol.Required("region", default=default_region)] = REGION_SELECTOR
             default_email = default_email if user_input is None else user_input.get('email', '')
             fields[vol.Required('email', default=default_email)] = TEXT_SELECTOR
-            default_password = ''  # Never send a typed password back to the browser.
+            default_password = ""  # Never send a typed password back to the browser.
             # A blank password logs in with an email/SMS code. The frontend won't submit an empty
             # required field, and leaves a cleared optional one out, which a default would refill.
             fields[vol.Optional('password', description={'suggested_value': default_password})] = PASSWORD_SELECTOR
@@ -704,9 +727,12 @@ class BambuLabFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                         ),
                         "force_ip": force_ip,
                     }
-                    account_ref,marker = await _persist_account_login(self.hass, self._bambu_cloud, self.region)
+                    account_ref, marker = await _persist_account_login(
+                        self.hass, self._bambu_cloud, self.region
+                    )
                     if account_ref is not None:
-                        options['account_store_id']=account_ref;options['account_login_reservation']=marker
+                        options["account_store_id"] = account_ref
+                        options["account_login_reservation"] = marker
 
                     title = device['dev_id']
                     return self.async_create_entry(
@@ -887,14 +913,12 @@ class BambuLabFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             last_step=True,
         )
 
-    async def async_step_ssdp(
-            self, discovery_info: ssdp.SsdpServiceInfo
-    ) -> FlowResult:
-        LOGGER.debug("async_step_ssdp");
+    async def async_step_ssdp(self, discovery_info: ssdp.SsdpServiceInfo) -> FlowResult:
+        LOGGER.debug("async_step_ssdp")
         return await self.async_step_user()
 
     async def async_step_integration_discovery(
-            self, discovery_info: dict[str, Any]
+        self, discovery_info: dict[str, Any]
     ) -> FlowResult:
         """A printer on a Bambu account Home Assistant already uses (account_discovery.py).
 
@@ -909,17 +933,33 @@ class BambuLabFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         account = discovery_info["account"]
         if not account.get("account_store_id") or not account.get("auth_token"):
             return self.async_abort(reason="no_printers")
-        device_type = self._bambu_cloud.get_device_type_from_device_product_name(discovery_info["dev_product_name"])
+        device_type = self._bambu_cloud.get_device_type_from_device_product_name(
+            discovery_info["dev_product_name"]
+        )
         # Read the printer's LAN address over the cloud, as the manual cloud flow does,
         # so camera and file features have it. Cloud mode works without it.
         host = ""
-        bambu = BambuClient({"region": account.get("region", ""), "email": account.get("email", ""),
-                             "username": account.get("username", ""), "host": "", "local_mqtt": False,
-                             "auth_token": account["auth_token"], "device_type": device_type, "serial": serial})
+        bambu = BambuClient(
+            {
+                "region": account.get("region", ""),
+                "email": account.get("email", ""),
+                "username": account.get("username", ""),
+                "host": "",
+                "local_mqtt": False,
+                "auth_token": account["auth_token"],
+                "device_type": device_type,
+                "serial": serial,
+            }
+        )
         # try_connection blocks while it waits for the printer (up to 10 s for one that
         # is offline), so it runs in a worker thread with its own event loop.
         try:
-            if await self.hass.async_add_executor_job(asyncio.run, bambu.try_connection()) == 0:
+            if (
+                await self.hass.async_add_executor_job(
+                    asyncio.run, bambu.try_connection()
+                )
+                == 0
+            ):
                 host = bambu.get_device().info.ip_address or ""
         except Exception:
             LOGGER.debug(f"Could not read the address of {serial} over the cloud")
@@ -944,7 +984,6 @@ class BambuLabFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
-
     region: str = ""
     email: str = ""
     authentication_type: str = None
@@ -963,15 +1002,15 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
 
         self._config_entry = config_entry
         self.region = self._config_entry.options.get('region', '')
-        self.email = self._config_entry.options.get('email', '')
+        self.email = self._config_entry.options.get("email", "")
 
         self._bambu_cloud = BambuCloud("", "", "", "")
         self._explicit_account_login = False
 
-
     async def async_step_init(self, user_input: None = None) -> FlowResult:
         return self.async_show_menu(
-            step_id="init", menu_options=["connection", "signed_controls", "signed_fans"]
+            step_id="init",
+            menu_options=["connection", "signed_controls", "signed_fans"],
         )
 
     async def async_step_connection(self, user_input=None) -> FlowResult:
@@ -1053,7 +1092,7 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
             )
         )
         fields: OrderedDict[vol.Marker, Any] = OrderedDict()
-        fields[vol.Required('printer_mode', default=default_option)] = selector
+        fields[vol.Required("printer_mode", default=default_option)] = selector
 
         return self.async_show_form(
             step_id="connection",
@@ -1069,9 +1108,10 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
 
         if user_input is not None:
             try:
-                if user_input.get('newCode', False):
+                if user_input.get("newCode", False):
                     await self.hass.async_add_executor_job(
-                        self._bambu_cloud.request_new_code)
+                        self._bambu_cloud.request_new_code
+                    )
                     # The requested code arrives by email/SMS and only the code login accepts it.
                     self.authentication_type = 'verifyCode'
 
@@ -1079,7 +1119,8 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
                     if user_input.get('verifyCode', '') != '':
                         await self.hass.async_add_executor_job(
                             self._bambu_cloud.login_with_verification_code,
-                            user_input['verifyCode'])
+                            user_input["verifyCode"],
+                        )
                         self._explicit_account_login = True
                         register_auth_token(self._bambu_cloud.auth_token)
                         return await self.async_step_Bambu_Lan(None)
@@ -1087,10 +1128,10 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
                         errors['base'] = "code_needed"
 
                 elif self.authentication_type == 'tfaCode':
-                    if user_input.get('tfaCode', '') != '':
+                    if user_input.get("tfaCode", "") != "":
                         await self.hass.async_add_executor_job(
-                            self._bambu_cloud.login_with_2fa_code,
-                            user_input['tfaCode'])
+                            self._bambu_cloud.login_with_2fa_code, user_input["tfaCode"]
+                        )
                         self._explicit_account_login = True
                         register_auth_token(self._bambu_cloud.auth_token)
                         return await self.async_step_Bambu_Lan(None)
@@ -1102,53 +1143,57 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
                     self.email = user_input['email']
                     await self.hass.async_add_executor_job(
                         self._bambu_cloud.login,
-                        user_input['region'],
-                        user_input['email'],
-                        user_input.get('password', ''))
+                        user_input["region"],
+                        user_input["email"],
+                        user_input.get("password", ""),
+                    )
                     self._explicit_account_login = True
                     register_auth_token(self._bambu_cloud.auth_token)
                     return await self.async_step_Bambu_Lan(None)
 
             # Handle possible failure cases
             except CloudflareError:
-                return self.async_abort(reason='cloudflare')
+                return self.async_abort(reason="cloudflare")
             except CurlUnavailableError:
-                return self.async_abort(reason='curl_unavailable')
+                return self.async_abort(reason="curl_unavailable")
             except CodeExpiredError:
-                errors['base'] = "code_expired"
+                errors["base"] = "code_expired"
                 # Fall through to form generation to ask for verification code
             except CodeIncorrectError:
-                errors['base'] = "code_incorrect"
+                errors["base"] = "code_incorrect"
                 # Fall through to form generation to ask for verification code
             except CodeRequiredError:
-                self.authentication_type = 'verifyCode'
-                errors['base'] = 'verifyCode'
+                self.authentication_type = "verifyCode"
+                errors["base"] = "verifyCode"
                 # Fall through to form generation to ask for verification code
             except IncorrectPasswordError:
-                errors['base'] = 'incorrect_password'
+                errors["base"] = "incorrect_password"
                 # Fall through to form generation to ask for the password again
             except TfaCodeRequiredError:
-                self.authentication_type = 'tfaCode'
-                errors['base'] = 'tfaCode'
+                self.authentication_type = "tfaCode"
+                errors["base"] = "tfaCode"
                 # Fall through to form generation to ask for verification code
-            except (CsrfError, CsrfObtainError):
+            except CsrfError, CsrfObtainError:
                 # The 2FA endpoint lives on the website host (bambulab.com), which now
                 # requires a CSRF cookie that the API host never issues, so the code is
                 # rejected before it is ever evaluated. The API host still accepts code
                 # login, so request a code and fall back to that flow.
-                LOGGER.warning("2FA endpoint blocked by CSRF. Falling back to code login.")
+                LOGGER.warning(
+                    "2FA endpoint blocked by CSRF. Falling back to code login."
+                )
                 try:
                     await self.hass.async_add_executor_job(
-                        self._bambu_cloud.request_new_code)
-                    self.authentication_type = 'verifyCode'
-                    errors['base'] = 'tfa_csrf_fallback'
+                        self._bambu_cloud.request_new_code
+                    )
+                    self.authentication_type = "verifyCode"
+                    errors["base"] = "tfa_csrf_fallback"
                 except Exception as e:
                     LOGGER.error("Fallback code request failed (%s)", type(e).__name__)
-                    errors['base'] = "cannot_connect"
+                    errors["base"] = "cannot_connect"
                 # Fall through to form generation to ask for verification code
             except Exception as e:
                 LOGGER.error("Failed to connect (%s)", type(e).__name__)
-                errors['base'] = "cannot_connect"
+                errors["base"] = "cannot_connect"
 
         # Build form
         fields: OrderedDict[vol.Marker, Any] = OrderedDict()
@@ -1157,7 +1202,7 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
             fields[vol.Required("region", default=default_region)] = REGION_SELECTOR
             default_email = self._config_entry.options.get('email','') if user_input is None else user_input.get('email', '')
             fields[vol.Required('email', default=default_email)] = TEXT_SELECTOR
-            default_password = ''  # Never send a typed password back to the browser.
+            default_password = ""  # Never send a typed password back to the browser.
             # A blank password logs in with an email/SMS code. The frontend won't submit an empty
             # required field, and leaves a cleared optional one out, which a default would refill.
             fields[vol.Optional('password', description={'suggested_value': default_password})] = PASSWORD_SELECTOR
@@ -1254,14 +1299,14 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
                         force_ip = (
                             user_input["host"] != bambu.get_device().info.ip_address
                         )
-                    elif result == -1: # Timeout
-                        errors['base'] = "cannot_connect_local_timeout"
-                    elif result == 5: # Access denied
-                        errors['base'] = "cannot_connect_local_access_denied"
-                    elif result == 7: # Incorrect serial number
-                        errors['base'] = "cannot_connect_local_incorrect_serial"
-                    elif result == 111: # Connection refused
-                        errors['base'] = "cannot_connect_local_incorrect_address"
+                    elif result == -1:  # Timeout
+                        errors["base"] = "cannot_connect_local_timeout"
+                    elif result == 5:  # Access denied
+                        errors["base"] = "cannot_connect_local_access_denied"
+                    elif result == 7:  # Incorrect serial number
+                        errors["base"] = "cannot_connect_local_incorrect_serial"
+                    elif result == 111:  # Connection refused
+                        errors["base"] = "cannot_connect_local_incorrect_address"
                     elif result == 113: # Connection refused
                         errors['base'] = "cannot_connect_local_address_unreachable"
                     else:
@@ -1274,7 +1319,11 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
                     LOGGER.debug(f"Options Flow: Writing entry for '{printer_name}'")
                     data = dict(self._config_entry.data)
                     options = dict(self._config_entry.options)
-                    previous_account=(options.get('username'),options.get('auth_token'),options.get('account_store_id'))
+                    previous_account = (
+                        options.get("username"),
+                        options.get("auth_token"),
+                        options.get("account_store_id"),
+                    )
                     options["region"] = self.region
                     options["email"] = self.email
                     options["username"] = self._bambu_cloud.username
@@ -1287,19 +1336,34 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
                     options["disable_ssl_verify"] = user_input["advanced"][
                         "disable_ssl_verify"
                     ]
-                    options["enable_firmware_update"] = user_input['advanced']['enable_firmware_update']
-                    options["print_cache_count"] = max(-1, int(user_input['print_cache_count']))
-                    options["print_cache_max_mb"] = max(0, int(user_input.get('print_cache_max_mb', 0)))
-                    options["timelapse_cache_count"] = max(-1, int(user_input['timelapse_cache_count']))
+                    options["enable_firmware_update"] = user_input["advanced"][
+                        "enable_firmware_update"
+                    ]
+                    options["print_cache_count"] = max(
+                        -1, int(user_input["print_cache_count"])
+                    )
+                    options["print_cache_max_mb"] = max(
+                        0, int(user_input.get("print_cache_max_mb", 0))
+                    )
+                    options["timelapse_cache_count"] = max(
+                        -1, int(user_input["timelapse_cache_count"])
+                    )
                     options["force_ip"] = force_ip
-                    account_ref,marker = await _persist_account_login(self.hass, self._bambu_cloud, self.region)
-                    options.pop('account_store_id', None)
-                    options.pop('account_login_reservation',None)
-                    if account_ref is None and previous_account[:2]==(self._bambu_cloud.username,self._bambu_cloud.auth_token):account_ref=previous_account[2]
+                    account_ref, marker = await _persist_account_login(
+                        self.hass, self._bambu_cloud, self.region
+                    )
+                    options.pop("account_store_id", None)
+                    options.pop("account_login_reservation", None)
+                    if account_ref is None and previous_account[:2] == (
+                        self._bambu_cloud.username,
+                        self._bambu_cloud.auth_token,
+                    ):
+                        account_ref = previous_account[2]
                     if account_ref is not None:
-                        options['account_store_id']=account_ref
-                        if marker is not None:options['account_login_reservation']=marker
-                    
+                        options["account_store_id"] = account_ref
+                        if marker is not None:
+                            options["account_login_reservation"] = marker
+
                     options["register_cards"] = user_input["advanced"].get(
                         "register_cards",
                         self._config_entry.options.get("register_cards", True),
@@ -1323,22 +1387,24 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
                 value=device["dev_id"], label=f"{device['name']}: {device['dev_id']}"
             )
         )
-        access_code = device.get('dev_access_code') or ''
+        access_code = device.get("dev_access_code") or ""
 
         printer_selector = SelectSelector(
             SelectSelectorConfig(options=printer_list, mode=SelectSelectorMode.LIST)
         )
 
         if user_input is not None:
-            default_host = user_input['host']
-        default_serial = self._config_entry.data['serial']
-        default_local_mqtt = self._config_entry.options.get('local_mqtt', False)
+            default_host = user_input["host"]
+        default_serial = self._config_entry.data["serial"]
+        default_local_mqtt = self._config_entry.options.get("local_mqtt", False)
         if user_input is not None:
-            default_access_code = user_input.get('access_code', '')
+            default_access_code = user_input.get("access_code", "")
         elif self._explicit_account_login and access_code:
             default_access_code = access_code
         else:
-            default_access_code = self._config_entry.options.get('access_code', access_code)
+            default_access_code = self._config_entry.options.get(
+                "access_code", access_code
+            )
         default_print_cache_count = (
             self._config_entry.options.get("print_cache_count", "100")
             if user_input is None
@@ -1441,13 +1507,17 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
                 options = dict(self._config_entry.options)
                 # A LAN-only entry keeps no account: drop the saved account session
                 # while its username still identifies the stored record.
-                if options.get('account_store_id'):
+                if options.get("account_store_id"):
                     previous = dict(options)
-                    options.pop('account_store_id', None)
-                    options.pop('account_login_reservation', None)
-                    self.hass.config_entries.async_update_entry(self._config_entry, options=options)
+                    options.pop("account_store_id", None)
+                    options.pop("account_login_reservation", None)
+                    self.hass.config_entries.async_update_entry(
+                        self._config_entry, options=options
+                    )
                     async with _entry_lifecycle_lock(self.hass):
-                        await async_release_account_record(self.hass, self._config_entry, previous)
+                        await async_release_account_record(
+                            self.hass, self._config_entry, previous
+                        )
                 options["region"] = self._config_entry.options.get('region', '')
                 options["email"] = ''
                 options["username"] = ''

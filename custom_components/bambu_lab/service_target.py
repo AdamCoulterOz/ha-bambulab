@@ -1,9 +1,11 @@
 """Turn an action's printer target into the config entry that owns it."""
+
 from __future__ import annotations
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
 from .pybambu.utils import normalize_service_target
@@ -29,12 +31,24 @@ def entry_data_from_target(hass: HomeAssistant, data) -> dict:
     if entity_id is not None:
         entity = _entity_registry(hass).async_get(entity_id)
         entity_device = entity.device_id if entity is not None else None
-        if entity_device is None or (device_id is not None and device_id != entity_device):
-            raise HomeAssistantError("The selected entity does not belong to one Bambu printer")
+        if entity_device is None or (
+            device_id is not None and device_id != entity_device
+        ):
+            raise HomeAssistantError(
+                "The selected entity does not belong to one Bambu printer"
+            )
         device_id = entity_device
-    device = _device_registry(hass).async_get(device_id) if isinstance(device_id, str) else None
+    device = (
+        _device_registry(hass).async_get(device_id)
+        if isinstance(device_id, str)
+        else None
+    )
     loaded = hass.data.get(DOMAIN, {})
-    entries = [entry_id for entry_id in getattr(device, "config_entries", ()) if entry_id in loaded]
+    entries = [
+        entry_id
+        for entry_id in getattr(device, "config_entries", ())
+        if entry_id in loaded
+    ]
     if len(entries) != 1:
         raise HomeAssistantError("The selected device is not one loaded Bambu printer")
     return {**target, "entry_id": entries[0]}

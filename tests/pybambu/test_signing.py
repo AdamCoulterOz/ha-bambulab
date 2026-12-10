@@ -2,9 +2,8 @@
 import base64
 import hashlib
 import json
-import os
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -12,15 +11,14 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.x509.oid import NameOID
-
-from pybambu.signing import CommandSigner, CommandSigningError
 from pybambu.bambu_client import BambuClient
 from pybambu.const import FansEnum
+from pybambu.signing import CommandSigner, CommandSigningError
 
 
 def _certificate(key, common_name):
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, common_name)])
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return (
         x509.CertificateBuilder()
         .subject_name(name)
@@ -34,24 +32,34 @@ def _certificate(key, common_name):
 
 
 DEVICE_CA_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-DEVICE_CA_NAME = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "fixture-device-ca")])
-DEVICE_CA = (x509.CertificateBuilder().subject_name(DEVICE_CA_NAME).issuer_name(DEVICE_CA_NAME)
-    .public_key(DEVICE_CA_KEY.public_key()).serial_number(x509.random_serial_number())
-    .not_valid_before(datetime.now(timezone.utc) - timedelta(days=1))
-    .not_valid_after(datetime.now(timezone.utc) + timedelta(days=60))
+DEVICE_CA_NAME = x509.Name(
+    [x509.NameAttribute(NameOID.COMMON_NAME, "fixture-device-ca")]
+)
+DEVICE_CA = (
+    x509.CertificateBuilder()
+    .subject_name(DEVICE_CA_NAME)
+    .issuer_name(DEVICE_CA_NAME)
+    .public_key(DEVICE_CA_KEY.public_key())
+    .serial_number(x509.random_serial_number())
+    .not_valid_before(datetime.now(UTC) - timedelta(days=1))
+    .not_valid_after(datetime.now(UTC) + timedelta(days=60))
     .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
-    .sign(DEVICE_CA_KEY, hashes.SHA256()))
+    .sign(DEVICE_CA_KEY, hashes.SHA256())
+)
 
 
 def _device_certificate(key, serial="TEST-SERIAL", *, expired=False):
-    return (x509.CertificateBuilder()
+    return (
+        x509.CertificateBuilder()
         .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, serial)]))
-        .issuer_name(DEVICE_CA_NAME).public_key(key.public_key())
+        .issuer_name(DEVICE_CA_NAME)
+        .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
-        .not_valid_before(datetime.now(timezone.utc) - timedelta(days=2))
-        .not_valid_after(datetime.now(timezone.utc) + timedelta(days=-1 if expired else 30))
+        .not_valid_before(datetime.now(UTC) - timedelta(days=2))
+        .not_valid_after(datetime.now(UTC) + timedelta(days=-1 if expired else 30))
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-        .sign(DEVICE_CA_KEY, hashes.SHA256()))
+        .sign(DEVICE_CA_KEY, hashes.SHA256())
+    )
 
 
 def _write_credentials(path, *, revoked=False, expired=False):
@@ -65,17 +73,26 @@ def _write_credentials(path, *, revoked=False, expired=False):
             serialization.NoEncryption(),
         )
     )
-    (path / "slicer_cert.pem").write_bytes(app_cert.public_bytes(serialization.Encoding.PEM))
-    now = datetime.now(timezone.utc)
-    crl = (x509.CertificateRevocationListBuilder()
-           .issuer_name(app_cert.issuer)
-           .last_update(now - timedelta(days=2))
-           .next_update(now + timedelta(days=-1 if expired else 20)))
+    (path / "slicer_cert.pem").write_bytes(
+        app_cert.public_bytes(serialization.Encoding.PEM)
+    )
+    now = datetime.now(UTC)
+    crl = (
+        x509.CertificateRevocationListBuilder()
+        .issuer_name(app_cert.issuer)
+        .last_update(now - timedelta(days=2))
+        .next_update(now + timedelta(days=-1 if expired else 20))
+    )
     if revoked:
-        crl = crl.add_revoked_certificate(x509.RevokedCertificateBuilder()
-              .serial_number(app_cert.serial_number)
-              .revocation_date(now - timedelta(days=1)).build())
-    (path / "slicer_crl.pem").write_bytes(crl.sign(app_key, hashes.SHA256()).public_bytes(serialization.Encoding.PEM))
+        crl = crl.add_revoked_certificate(
+            x509.RevokedCertificateBuilder()
+            .serial_number(app_cert.serial_number)
+            .revocation_date(now - timedelta(days=1))
+            .build()
+        )
+    (path / "slicer_crl.pem").write_bytes(
+        crl.sign(app_key, hashes.SHA256()).public_bytes(serialization.Encoding.PEM)
+    )
     for p in path.iterdir():
         p.chmod(0o600)
     return app_key
@@ -83,8 +100,12 @@ def _write_credentials(path, *, revoked=False, expired=False):
 
 def _test_signer(path):
     cert_path = path / "slicer_cert.pem"
-    return CommandSigner(path, trust_roots=cert_path.read_bytes() if cert_path.exists() else None,
-                         expected_serial="TEST-SERIAL", device_trust_roots=DEVICE_CA.public_bytes(serialization.Encoding.PEM))
+    return CommandSigner(
+        path,
+        trust_roots=cert_path.read_bytes() if cert_path.exists() else None,
+        expected_serial="TEST-SERIAL",
+        device_trust_roots=DEVICE_CA.public_bytes(serialization.Encoding.PEM),
+    )
 
 
 def test_missing_credentials_fail_closed(tmp_path):
@@ -98,11 +119,15 @@ def test_missing_credentials_fail_closed(tmp_path):
 
 
 def _review_vendor_crl(path, **changes):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     policy = {
         "policy": "reviewed-vendor-crl-v1",
-        "certificate_sha256": hashlib.sha256((path / "slicer_cert.pem").read_bytes()).hexdigest(),
-        "crl_sha256": hashlib.sha256((path / "slicer_crl.pem").read_bytes()).hexdigest(),
+        "certificate_sha256": hashlib.sha256(
+            (path / "slicer_cert.pem").read_bytes()
+        ).hexdigest(),
+        "crl_sha256": hashlib.sha256(
+            (path / "slicer_crl.pem").read_bytes()
+        ).hexdigest(),
         "source_plugin_sha256": "a" * 64,
         "reviewed_at": (now - timedelta(seconds=1)).isoformat(),
         "valid_until": (now + timedelta(days=7)).isoformat(),
@@ -122,12 +147,15 @@ def test_reviewed_vendor_crl_cannot_extend_stale_crl(tmp_path):
         _test_signer(tmp_path)
 
 
-@pytest.mark.parametrize("changes", [
-    {"valid_until": (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()},
-    {"valid_until": (datetime.now(timezone.utc) + timedelta(days=31)).isoformat()},
-    {"reviewed_at": datetime.now(timezone.utc).replace(tzinfo=None).isoformat()},
-    {"certificate_sha256": "0" * 64},
-])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"valid_until": (datetime.now(UTC) - timedelta(seconds=1)).isoformat()},
+        {"valid_until": (datetime.now(UTC) + timedelta(days=31)).isoformat()},
+        {"reviewed_at": datetime.now(UTC).replace(tzinfo=None).isoformat()},
+        {"certificate_sha256": "0" * 64},
+    ],
+)
 def test_vendor_crl_review_rejects_invalid_scope_or_lifetime(tmp_path, changes):
     _write_credentials(tmp_path, expired=True)
     _review_vendor_crl(tmp_path, **changes)
@@ -160,7 +188,9 @@ def test_provision_sign_encrypt_and_reset(tmp_path):
             "command": "app_cert_install",
             "sequence_id": provision["sequence_id"],
             "result": "SUCCESS",
-            "printer_cert": device_cert.public_bytes(serialization.Encoding.PEM).decode(),
+            "printer_cert": device_cert.public_bytes(
+                serialization.Encoding.PEM
+            ).decode(),
         }
     )
     assert signer.ready
@@ -219,7 +249,9 @@ def test_bambu_client_publish_uses_signed_envelope(tmp_path):
             "command": "app_cert_install",
             "sequence_id": provision["sequence_id"],
             "result": "SUCCESS",
-            "printer_cert": device_cert.public_bytes(serialization.Encoding.PEM).decode(),
+            "printer_cert": device_cert.public_bytes(
+                serialization.Encoding.PEM
+            ).decode(),
         }
     )
     client.get_device().print_fun._encryption_enabled = True
@@ -252,8 +284,14 @@ def test_bambu_client_publish_uses_signed_envelope(tmp_path):
 def _make_ready(signer):
     request = signer.build_provision_message()["security"]
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    reply = {"command": "app_cert_install", "sequence_id": request["sequence_id"],
-             "result": "SUCCESS", "printer_cert": _device_certificate(key).public_bytes(serialization.Encoding.PEM).decode()}
+    reply = {
+        "command": "app_cert_install",
+        "sequence_id": request["sequence_id"],
+        "result": "SUCCESS",
+        "printer_cert": _device_certificate(key)
+        .public_bytes(serialization.Encoding.PEM)
+        .decode(),
+    }
     assert signer.handle_security_report(reply)
     return key, reply
 
@@ -269,7 +307,7 @@ def test_invalid_crl_signature_blocks_credentials(tmp_path):
     _write_credentials(tmp_path)
     data = bytearray((tmp_path / "slicer_crl.pem").read_bytes())
     pos = len(data) - len(b"-----END X509 CRL-----\n") - 20
-    data[pos] = ord('A') if data[pos] != ord('A') else ord('B')
+    data[pos] = ord("A") if data[pos] != ord("A") else ord("B")
     (tmp_path / "slicer_crl.pem").write_bytes(data)
     with pytest.raises(CommandSigningError):
         _test_signer(tmp_path)
@@ -312,7 +350,7 @@ def test_sequence_survives_restart_and_range_boundary(tmp_path):
     assert [first, second] == ["29999", "30000"]
 
 
-@pytest.mark.parametrize("counter", ['{"next":2147483648}', '{"next":true}', 'broken'])
+@pytest.mark.parametrize("counter", ['{"next":2147483648}', '{"next":true}', "broken"])
 def test_corrupt_or_exhausted_sequence_fails_closed(tmp_path, counter):
     _write_credentials(tmp_path)
     (tmp_path / "sequence.json").write_text(counter)
@@ -325,7 +363,7 @@ def test_material_expiry_during_running_session_disables_controls(tmp_path):
     _write_credentials(tmp_path)
     signer = _test_signer(tmp_path)
     _make_ready(signer)
-    signer._valid_until = datetime.now(timezone.utc) - timedelta(seconds=1)
+    signer._valid_until = datetime.now(UTC) - timedelta(seconds=1)
     assert not signer.ready
     with pytest.raises(CommandSigningError):
         signer.sign_fan_command(3, 0)
@@ -336,25 +374,39 @@ def test_verification_rejection_invalidates_only_our_own_command(tmp_path):
     signer = _test_signer(tmp_path)
     _make_ready(signer)
     payload = json.loads(signer.sign_fan_command(3, 0))
-    assert not signer.handle_print_report({"sequence_id": "unrelated", "err_code": 84033545})
+    assert not signer.handle_print_report(
+        {"sequence_id": "unrelated", "err_code": 84033545}
+    )
     assert signer.ready
-    assert signer.handle_print_report({"sequence_id": payload["print"]["sequence_id"], "err_code": 84033545})
+    assert signer.handle_print_report(
+        {"sequence_id": payload["print"]["sequence_id"], "err_code": 84033545}
+    )
     assert not signer.ready
 
 
 def test_concurrent_signer_instances_reserve_unique_sequences(tmp_path):
     from concurrent.futures import ThreadPoolExecutor
+
     _write_credentials(tmp_path)
     signers = [_test_signer(tmp_path) for _ in range(4)]
     with ThreadPoolExecutor(max_workers=4) as executor:
-        values = list(executor.map(lambda i: int(signers[i % 4].build_provision_message()["security"]["sequence_id"]), range(20)))
+        values = list(
+            executor.map(
+                lambda i: int(
+                    signers[i % 4].build_provision_message()["security"]["sequence_id"]
+                ),
+                range(20),
+            )
+        )
     assert sorted(values) == list(range(20000, 20020))
 
 
 def test_signed_fan_speed_is_not_optimistically_reported():
     from unittest.mock import MagicMock
-    from pybambu.models import Fans
+
     from pybambu.const import FansEnum
+    from pybambu.models import Fans
+
     client = MagicMock()
     client.publish_fan.return_value = True
     client.get_device.return_value.print_fun.mqtt_signature_required = True
@@ -370,12 +422,28 @@ def test_signed_fan_speed_is_not_optimistically_reported():
 
 def test_standalone_bundle_validator_runs_without_homeassistant(tmp_path):
     import subprocess
+
     _write_credentials(tmp_path)
     tool = Path(__file__).parents[2] / "tools/check_signer.py"
-    result = subprocess.run([sys.executable, str(tool), str(tmp_path), "--trust-root", str(tmp_path / "slicer_cert.pem")], capture_output=True, text=True, check=True)
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(tool),
+            str(tmp_path),
+            "--trust-root",
+            str(tmp_path / "slicer_cert.pem"),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     assert json.loads(result.stdout)["valid"] is True
     assert "PRIVATE KEY" not in result.stdout + result.stderr
-    result = subprocess.run([sys.executable, str(tool), str(tmp_path / "missing")], capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, str(tool), str(tmp_path / "missing")],
+        capture_output=True,
+        text=True,
+    )
     assert result.returncode == 1
     assert json.loads(result.stdout) == {"valid": False, "reason": "bundle_missing"}
 
@@ -388,9 +456,16 @@ def test_status_is_allowlisted_and_reports_lifecycle(tmp_path):
     status = signer.status()
     assert status["reason"] == "provisioning_required"
     assert status["configured"] and not status["ready"]
-    assert set(status) == {"reason", "configured", "ready", "crl_stale", "valid_until", "review_due"}
+    assert set(status) == {
+        "reason",
+        "configured",
+        "ready",
+        "crl_stale",
+        "valid_until",
+        "review_due",
+    }
     assert str(tmp_path) not in json.dumps(status)
-    signer._valid_until = datetime.now(timezone.utc) - timedelta(seconds=1)
+    signer._valid_until = datetime.now(UTC) - timedelta(seconds=1)
     assert signer.status()["reason"] == "credentials_expired"
     assert signer.status()["review_due"]
 
@@ -398,7 +473,7 @@ def test_status_is_allowlisted_and_reports_lifecycle(tmp_path):
 def test_status_warns_before_review_deadline(tmp_path):
     _write_credentials(tmp_path)
     signer = _test_signer(tmp_path)
-    signer._valid_until = datetime.now(timezone.utc) + timedelta(days=2)
+    signer._valid_until = datetime.now(UTC) + timedelta(days=2)
     status = signer.status()
     assert status["configured"] and not status["crl_stale"] and status["review_due"]
 
@@ -407,12 +482,12 @@ def test_disable_refuses_future_provisioning_and_preserves_counter(tmp_path):
     _write_credentials(tmp_path)
     signer = _test_signer(tmp_path)
     _make_ready(signer)
-    before = (tmp_path / 'sequence.json').read_bytes()
+    before = (tmp_path / "sequence.json").read_bytes()
     signer.disable()
-    assert signer.status()['reason'] == 'disabled'
+    assert signer.status()["reason"] == "disabled"
     assert not signer.configured and not signer.ready
     with pytest.raises(CommandSigningError):
         signer.build_provision_message()
     with pytest.raises(CommandSigningError):
         signer.sign_fan_command(3, 20)
-    assert (tmp_path / 'sequence.json').read_bytes() == before
+    assert (tmp_path / "sequence.json").read_bytes() == before

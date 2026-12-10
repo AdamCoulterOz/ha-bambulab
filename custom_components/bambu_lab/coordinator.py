@@ -8,91 +8,99 @@ import os
 import re
 import threading
 import time
-import aiohttp
-from pathlib import Path
-from datetime import datetime, timedelta
 from dataclasses import dataclass
-from typing import Any, Optional, List, Dict
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
 
-from homeassistant import config_entries
+import aiohttp
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.helpers import (
-    device_registry,
-    entity_registry
-)
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import device_registry, entity_registry, issue_registry
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-from homeassistant.core import Event, HomeAssistant, callback
-from homeassistant.const import (
-    EVENT_HOMEASSISTANT_STOP,
-    Platform
-)
-from homeassistant.helpers import issue_registry
 from homeassistant.helpers.event import async_track_time_interval
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
+from .account_session import attach_account_session
 from .const import (
     BRAND,
+    CLEAR_FILE_CACHE_ALL,
+    CLEAR_FILE_CACHE_PRINTS,
+    CLEAR_FILE_CACHE_TIMELAPSE,
+    CLEAR_FILE_CACHE_TYPES,
     DOMAIN,
+    FILAMENT_DATA,
+    FILAMENT_INVENTORY_DATA,
     LOGGER,
     LOGGERFORHA,
-    Options,
     OPTION_NAME,
     PLATFORMS,
     SERVICE_CALL_EVENT,
     SERVICE_CALL_FUTURES,
     SERVICE_CALL_ID,
-    CLEAR_FILE_CACHE_ALL,
-    CLEAR_FILE_CACHE_PRINTS,
-    CLEAR_FILE_CACHE_TIMELAPSE,
-    CLEAR_FILE_CACHE_TYPES,
-    FILAMENT_DATA,
-    OPTION_FILAMENT_INVENTORY_INTERVAL,
-    DEFAULT_FILAMENT_INVENTORY_INTERVAL,
-    FILAMENT_INVENTORY_DATA,
+    Options,
 )
-
 from .file_cache import cache_root, legacy_cache_dir, migrate_legacy_cache
+from .makerworld import remove_legacy_makerworld_device
 from .pybambu import BambuClient
 from .pybambu.bambu_cloud import BambuCloud
-from .makerworld import remove_legacy_makerworld_device
-from .pybambu.utils import ams_tray_number_from_unique_id, build_print_project_file_command
-from .pybambu.models import FilamentInventory
-from .pybambu.project_jobs import PROJECT_AUTHORITIES, ProjectAuthority, ProjectDispatchTracker, run_project_job
-from .pybambu.project_inspection import validate_idle_preflight
-from .pybambu.signing_store import signing_directory
-from .pybambu.signing import CommandSigningError
-from .pybambu.signing_policy import signing_scope
-from .pybambu.signing_refresh import MAX_RESPONSE, RefreshError, read_generation, status_url
-from .pybambu.signing_provision import (ProvisionError, read_bootstrap, renewal_due, request_credentials, encode_bootstrap)
-from .pybambu.signing_store import CredentialImportError
-from .account_session import attach_account_session
+from .pybambu.commands import (
+    AMS_FILAMENT_DRYING_TEMPLATE,
+    AMS_FILAMENT_SETTING_TEMPLATE,
+    AMS_READ_RFID_GCODE,
+    AMS_READ_RFID_TEMPLATE,
+    DONE_LOAD_FILAMENT_TEMPLATE,
+    EXTRUDER_GCODE,
+    HOME_GCODE,
+    MOVE_AXIS_GCODE,
+    RETRY_LOAD_FILAMENT_TEMPLATE,
+    SEND_GCODE_TEMPLATE,
+    SKIP_OBJECTS_TEMPLATE,
+    SWITCH_AMS_TEMPLATE,
+)
 from .pybambu.const import (
-    AMS_MODELS,
     AMS_DRYING_MODELS,
+    AMS_MODELS,
     AMS_MODELS_AND_EXTERNAL_SPOOL,
     AMS_PLACEHOLDER_SERIALS,
     Features,
 )
-from .pybambu.commands import (
-    SEND_GCODE_TEMPLATE,
-    SKIP_OBJECTS_TEMPLATE,
-    MOVE_AXIS_GCODE,
-    HOME_GCODE,
-    EXTRUDER_GCODE,
-    SWITCH_AMS_TEMPLATE,
-    AMS_FILAMENT_SETTING_TEMPLATE,
-    AMS_READ_RFID_TEMPLATE,
-    AMS_READ_RFID_GCODE,
-    AMS_FILAMENT_DRYING_TEMPLATE,
-    RETRY_LOAD_FILAMENT_TEMPLATE,
-    DONE_LOAD_FILAMENT_TEMPLATE
+from .pybambu.project_inspection import validate_idle_preflight
+from .pybambu.project_jobs import (
+    PROJECT_AUTHORITIES,
+    ProjectAuthority,
+    ProjectDispatchTracker,
+    run_project_job,
 )
+from .pybambu.signing import CommandSigningError
+from .pybambu.signing_policy import signing_scope
+from .pybambu.signing_provision import (
+    ProvisionError,
+    encode_bootstrap,
+    read_bootstrap,
+    renewal_due,
+    request_credentials,
+)
+from .pybambu.signing_refresh import (
+    MAX_RESPONSE,
+    RefreshError,
+    read_generation,
+    status_url,
+)
+from .pybambu.signing_store import CredentialImportError, signing_directory
+from .pybambu.utils import (
+    ams_tray_number_from_unique_id,
+    build_print_project_file_command,
+)
+
 
 @dataclass(frozen=True)
 class _PendingServicePublish:
     """A command prepared on the event loop and awaiting executor publication."""
+
     command: dict
     completion: Any = None
     authority: Any = None
@@ -195,15 +203,17 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         self._entry = entry
         LOGGER.debug(f"ConfigEntry.Id: {entry.entry_id}")
 
-        self.latest_usage_hours = float(entry.options.get('usage_hours', 0))
+        self.latest_usage_hours = float(entry.options.get("usage_hours", 0))
         config = entry.data.copy()
         config.update(entry.options.items())
-        config['user_language'] = hass.config.language
-        config['file_cache_path'] = self.get_file_cache_directory(config['serial'])
+        config["user_language"] = hass.config.language
+        config["file_cache_path"] = self.get_file_cache_directory(config["serial"])
         # File placement alone must not enable privileged commands.
-        config['signing_path'] = (str(signing_directory(
-            hass.config.path(".storage"), config['serial']
-        )) if signing_scope(config) != 'disabled' else None)
+        config["signing_path"] = (
+            str(signing_directory(hass.config.path(".storage"), config["serial"]))
+            if signing_scope(config) != "disabled"
+            else None
+        )
         config["slicer_settings_startup_delay"] = slicer_settings_startup_delay
         self.client = BambuClient(config)
         remove_legacy_makerworld_device(hass, entry)
@@ -214,14 +224,16 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         self._project_job_lock = threading.Lock()
         self._project_dispatch_uncertain = False
         self._project_dispatch_tracker = ProjectDispatchTracker()
-        self._project_status_unsubscribe = self.client.subscribe_project_status(self._project_dispatch_tracker.observe)
+        self._project_status_unsubscribe = self.client.subscribe_project_status(
+            self._project_dispatch_tracker.observe
+        )
         self._project_authorities = set()
         self._signing_unsub = None
         self._signing_refresh_unsub = None
         self._signing_refresh_task = None
         self._signing_refresh_next = 0.0
         self.account_session = None
-        self.account_refresh_status = 'reauth_required_for_refresh'
+        self.account_refresh_status = "reauth_required_for_refresh"
         self._last_signing_issue = None
         # Whether the control entities have been set up from the printer's data.
         self._controls_set_up = False
@@ -271,7 +283,8 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             issue_registry.async_delete_issue(
                 hass=self._hass,
                 domain=DOMAIN,
-                issue_id=f"authentication_failed_{self.get_model().info.serial}")
+                issue_id=f"authentication_failed_{self.get_model().info.serial}",
+            )
 
         elif event == "event_printer_access_denied":
             self._hass.async_create_task(self._async_handle_access_denied())
@@ -287,7 +300,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             # The image thread keeps retrying while live view is off. This only matters if it
             # isn't running at all, and is a no-op for RTSP printers.
             self.client.start_camera()
-        
+
         elif event == "event_printer_mqtt_encryption_enabled":
             if not self.client.command_signer.configured:
                 self._handle_encryption_enabled()
@@ -373,14 +386,17 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             self._update_data()
             print_job = self.get_model().print_job
             self.PublishDeviceTriggerEvent(
-                event, layer=print_job.current_layer, total_layers=print_job.total_layers)
+                event,
+                layer=print_job.current_layer,
+                total_layers=print_job.total_layers,
+            )
 
         # event_print_started
         # event_print_finished
         # event_print_canceled
         # event_print_failed
         # event_print_paused
-        elif 'event_print_' in event:
+        elif "event_print_" in event:
             self.PublishDeviceTriggerEvent(event)
 
     async def listen(self):
@@ -390,20 +406,27 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
     async def start_mqtt(self) -> None:
         """Use MQTT for updates."""
         LOGGER.debug("Starting MQTT")
-        if self._entry.options.get('account_store_id'):
+        if self._entry.options.get("account_store_id"):
             try:
-                self.account_session=await attach_account_session(self._hass,self._entry,self)
-                self.account_refresh_status=self.account_session.status
+                self.account_session = await attach_account_session(
+                    self._hass, self._entry, self
+                )
+                self.account_refresh_status = self.account_session.status
             except Exception as error:
-                self.account_refresh_status='session_unavailable'
-                LOGGERFORHA.warning('Account session unavailable (%s)',type(error).__name__)
+                self.account_refresh_status = "session_unavailable"
+                LOGGERFORHA.warning(
+                    "Account session unavailable (%s)", type(error).__name__
+                )
         self._sync_signing_issue()
         self._signing_unsub = async_track_time_interval(
             self._hass, self._sync_signing_issue, timedelta(minutes=5)
         )
         config = dict(self._entry.data)
         config.update(self._entry.options)
-        if self._entry.options.get("automatic_signing_refresh") is True and signing_scope(config) != "disabled":
+        if (
+            self._entry.options.get("automatic_signing_refresh") is True
+            and signing_scope(config) != "disabled"
+        ):
             self._signing_refresh_unsub = async_track_time_interval(
                 self._hass, self._schedule_signing_refresh, timedelta(minutes=5)
             )
@@ -412,30 +435,49 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
 
     @callback
     def _schedule_signing_refresh(self, _now=None) -> None:
-        if (self._shutdown or time.monotonic() < self._signing_refresh_next
-                or (self._signing_refresh_task and not self._signing_refresh_task.done())):
+        if (
+            self._shutdown
+            or time.monotonic() < self._signing_refresh_next
+            or (self._signing_refresh_task and not self._signing_refresh_task.done())
+        ):
             return
         self._signing_refresh_next = time.monotonic() + 24 * 3600
-        self._signing_refresh_task = self._hass.async_create_task(self._async_signing_refresh())
+        self._signing_refresh_task = self._hass.async_create_task(
+            self._async_signing_refresh()
+        )
 
     async def _async_signing_refresh(self) -> None:
         """Fetch public material without account credentials and update one generation."""
         try:
-            directory = signing_directory(self._hass.config.path(".storage"), self._entry.data["serial"])
-            files, generation = await self._hass.async_add_executor_job(read_generation, directory)
-            bootstrap = await self._hass.async_add_executor_job(read_bootstrap, directory)
+            directory = signing_directory(
+                self._hass.config.path(".storage"), self._entry.data["serial"]
+            )
+            files, generation = await self._hass.async_add_executor_job(
+                read_generation, directory
+            )
+            bootstrap = await self._hass.async_add_executor_job(
+                read_bootstrap, directory
+            )
             if bootstrap is not None:
                 if not await self._hass.async_add_executor_job(renewal_due, files):
                     self.client.set_signing_refresh_status("unchanged")
                     return
                 config = dict(self._entry.data)
                 config.update(self._entry.options)
-                material = await request_credentials(*bootstrap, config.get("region", "Other"))
+                material = await request_credentials(
+                    *bootstrap, config.get("region", "Other")
+                )
                 if self._shutdown:
                     return
-                encoded = await self._hass.async_add_executor_job(encode_bootstrap, *bootstrap)
+                encoded = await self._hass.async_add_executor_job(
+                    encode_bootstrap, *bootstrap
+                )
                 outcome = await self._hass.async_add_executor_job(
-                    self.client.provision_signing_credentials, directory, material, encoded, generation
+                    self.client.provision_signing_credentials,
+                    directory,
+                    material,
+                    encoded,
+                    generation,
                 )
                 self.client.set_signing_refresh_status(outcome)
                 if outcome == "busy":
@@ -443,8 +485,9 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                 return
             url = await self._hass.async_add_executor_job(status_url, files)
             timeout = aiohttp.ClientTimeout(total=15)
-            async with aiohttp.ClientSession(timeout=timeout, cookie_jar=aiohttp.DummyCookieJar(),
-                                             trust_env=False) as session:
+            async with aiohttp.ClientSession(
+                timeout=timeout, cookie_jar=aiohttp.DummyCookieJar(), trust_env=False
+            ) as session:
                 async with session.get(url, allow_redirects=False) as response:
                     if response.status != 200:
                         raise RefreshError(f"http_{response.status}")
@@ -453,6 +496,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                         content.extend(chunk)
                         if len(content) > MAX_RESPONSE:
                             raise RefreshError("response_too_large")
+
             def unique_keys(pairs):
                 result = {}
                 for key, value in pairs:
@@ -460,6 +504,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                         raise RefreshError("duplicate_response_key")
                     result[key] = value
                 return result
+
             payload = json.loads(content, object_pairs_hook=unique_keys)
             if self._shutdown:
                 return
@@ -471,10 +516,29 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                 self._signing_refresh_next = time.monotonic() + 300
             elif outcome == "revoked":
                 self._signing_refresh_next = float("inf")
-        except (aiohttp.ClientError, TimeoutError, OSError, ValueError, KeyError, CommandSigningError) as error:
-            reason = str(error) if isinstance(error, (RefreshError, ProvisionError, CredentialImportError)) else "request_failed"
+        except (
+            aiohttp.ClientError,
+            TimeoutError,
+            OSError,
+            ValueError,
+            KeyError,
+            CommandSigningError,
+        ) as error:
+            reason = (
+                str(error)
+                if isinstance(
+                    error, (RefreshError, ProvisionError, CredentialImportError)
+                )
+                else "request_failed"
+            )
             self.client.set_signing_refresh_status(reason)
-            if reason in ("http_401", "http_403", "http_404", "invalid_storage", "invalid_existing_identity"):
+            if reason in (
+                "http_401",
+                "http_403",
+                "http_404",
+                "invalid_storage",
+                "invalid_existing_identity",
+            ):
                 self._signing_refresh_next = float("inf")
             LOGGER.warning("Signing certificate refresh failed (%s)", reason)
         if not self._shutdown:
@@ -488,15 +552,31 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         status = self.client.signing_status()
         config = dict(self._entry.data)
         config.update(self._entry.options)
-        enabled = (config.get("enable_signed_controls") is True
-                   or config.get("enable_signed_fans") is True)
-        reason = ("disabled" if not enabled else
-                  "unsupported_scope" if signing_scope(config) == "disabled" else status["reason"])
-        if enabled and reason != "unsupported_scope" and status.get("review_due") and status.get("configured"):
+        enabled = (
+            config.get("enable_signed_controls") is True
+            or config.get("enable_signed_fans") is True
+        )
+        reason = (
+            "disabled"
+            if not enabled
+            else "unsupported_scope"
+            if signing_scope(config) == "disabled"
+            else status["reason"]
+        )
+        if (
+            enabled
+            and reason != "unsupported_scope"
+            and status.get("review_due")
+            and status.get("configured")
+        ):
             reason = "renewal_due"
         refresh = status.get("refresh")
-        if (enabled and self._entry.options.get("automatic_signing_refresh") is True
-                and reason == "ready" and refresh not in (None, "not_attempted", "updated", "unchanged", "busy")):
+        if (
+            enabled
+            and self._entry.options.get("automatic_signing_refresh") is True
+            and reason == "ready"
+            and refresh not in (None, "not_attempted", "updated", "unchanged", "busy")
+        ):
             reason = "refresh_" + refresh
         state = (reason, status.get("valid_until"))
         issue_id = f"signing_{self._entry.entry_id}"
@@ -507,7 +587,8 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             self.async_set_updated_data(self.get_model())
         if state == self._last_signing_issue and (
             reason in ("ready", "disabled")
-            or issue_registry.async_get(self._hass).async_get_issue(DOMAIN, issue_id) is not None
+            or issue_registry.async_get(self._hass).async_get_issue(DOMAIN, issue_id)
+            is not None
         ):
             return
         self._last_signing_issue = state
@@ -515,28 +596,32 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             issue_registry.async_delete_issue(self._hass, DOMAIN, issue_id)
             return
         issue_registry.async_create_issue(
-            self._hass, DOMAIN, issue_id,
+            self._hass,
+            DOMAIN,
+            issue_id,
             is_fixable=True,
             severity=issue_registry.IssueSeverity.WARNING,
             translation_key="signing_credentials",
-            translation_placeholders={"reason": reason.replace("_", " "),
-                                      "expires": status.get("valid_until") or "—"},
+            translation_placeholders={
+                "reason": reason.replace("_", " "),
+                "expires": status.get("valid_until") or "—",
+            },
             data={"entry_id": self._entry.entry_id},
         )
 
     def shutdown(self) -> None:
-        """ Halt the MQTT listener thread """
+        """Halt the MQTT listener thread"""
         self._shutdown = True
         if self.account_session is not None:
             self.account_session.detach(self._entry.entry_id)
-            self.account_session=None
+            self.account_session = None
         for authority in tuple(getattr(self, "_project_authorities", ())):
             authority.cancel()
         unsubscribe = getattr(self, "_project_status_unsubscribe", None)
         if unsubscribe is not None:
             unsubscribe()
             self._project_status_unsubscribe = None
-        
+
         # Remove event listeners
         self._service_call_listener()
         if self._signing_unsub is not None:
@@ -547,7 +632,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             self._signing_refresh_unsub = None
         if self._signing_refresh_task is not None:
             self._signing_refresh_task.cancel()
-        
+
         # Disconnect client - this will handle its own thread cleanup
         self.client.disconnect()
 
@@ -561,14 +646,18 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             # This printer isn't registered yet so the call can't be for it.
             return False
 
-        device_id = data.get('device_id')
-        entity_id = data.get('entity_id')
+        device_id = data.get("device_id")
+        entity_id = data.get("entity_id")
         if device_id is None and entity_id is None:
-            LOGGER.error(f"Invalid data payload, neither device_id or entity_id provided: {data}")
+            LOGGER.error(
+                f"Invalid data payload, neither device_id or entity_id provided: {data}"
+            )
 
         if device_id is not None:
             if entity_id is not None:
-                LOGGER.error("Either a device_id or an entity_id must be provided for a service call, not both.")
+                LOGGER.error(
+                    "Either a device_id or an entity_id must be provided for a service call, not both."
+                )
                 return False
 
             if device_id == hadevice.id:
@@ -594,7 +683,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             via_device_id = entity_device.via_device_id
             if via_device_id == hadevice.id:
                 return True
-            
+
         return False
 
     def _get_device_from_entity(self, entity_id):
@@ -621,7 +710,9 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         except Exception:
             # Every printer sees the call. Resolving its future here could discard the
             # result from the printer this call was actually meant for.
-            LOGGER.exception(f"Unable to determine the target of service call '{data.get('service')}'")
+            LOGGER.exception(
+                f"Unable to determine the target of service call '{data.get('service')}'"
+            )
             return
         if not is_for_me:
             # Call is not for this instance.
@@ -635,12 +726,16 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                 else:
                     result = await self._service_call_delete_cached_file(data)
             elif data.get("service") == "upload_project_file":
-                authority = self._hass.data.get(PROJECT_AUTHORITIES, {}).get(data.get(SERVICE_CALL_ID))
+                authority = self._hass.data.get(PROJECT_AUTHORITIES, {}).get(
+                    data.get(SERVICE_CALL_ID)
+                )
                 if not isinstance(authority, ProjectAuthority) or self._shutdown:
                     raise ValueError("project service authority is unavailable")
                 self._project_authorities.add(authority)
                 try:
-                    result = await asyncio.to_thread(self._run_project_job, data, authority)
+                    result = await asyncio.to_thread(
+                        self._run_project_job, data, authority
+                    )
                 except asyncio.CancelledError:
                     authority.cancel()
                     raise
@@ -651,7 +746,9 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                 # There is no await while deferral is set, so other calls cannot
                 # interleave their preparation on this coordinator.
                 self._defer_service_publish = True
-                self._service_publication_authority = self._hass.data.get(PROJECT_AUTHORITIES, {}).get(data.get(SERVICE_CALL_ID))
+                self._service_publication_authority = self._hass.data.get(
+                    PROJECT_AUTHORITIES, {}
+                ).get(data.get(SERVICE_CALL_ID))
                 try:
                     result = self._run_service_call(data)
                 finally:
@@ -659,7 +756,9 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                     self._service_publication_authority = None
                 if isinstance(result, _PendingServicePublish):
                     result = await self._async_publish_pending(result)
-                elif isinstance(result, dict) and isinstance(result.get("Success"), _PendingServicePublish):
+                elif isinstance(result, dict) and isinstance(
+                    result.get("Success"), _PendingServicePublish
+                ):
                     publication = await self._async_publish_pending(result["Success"])
                     if isinstance(publication, dict):
                         result = {**result, **publication}
@@ -688,21 +787,40 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
     def _run_project_job(self, data: dict, authority: ProjectAuthority) -> dict:
         """Serialize project jobs for this printer until each worker actually exits."""
         if not self._project_job_lock.acquire(blocking=False):
-            return {"status": "failed", "print_outcome": "not_sent",
-                    "reason": "another project operation is already running",
-                    "upload_may_exist": False}
+            return {
+                "status": "failed",
+                "print_outcome": "not_sent",
+                "reason": "another project operation is already running",
+                "upload_may_exist": False,
+            }
         try:
             if self._shutdown:
                 return authority.cancel()
             if self._project_dispatch_uncertain and data.get("print") is True:
-                return {"status": "failed", "print_outcome": "not_sent", "reload_required": True,
-                        "reason": "an earlier project dispatch is uncertain", "upload_may_exist": False}
+                return {
+                    "status": "failed",
+                    "print_outcome": "not_sent",
+                    "reload_required": True,
+                    "reason": "an earlier project dispatch is uncertain",
+                    "upload_may_exist": False,
+                }
             if data.get("print") is True and self._project_dispatch_tracker.blocked():
-                return {"status": "failed", "print_outcome": "not_sent", "upload_may_exist": False,
-                        "reason": "an earlier project dispatch awaits printer confirmation"}
-            result = run_project_job(self.client, self._hass.config.is_allowed_path, data, authority,
-                                     self._project_dispatch_tracker)
-            if result.get("print_outcome") == "unknown" or (authority.cancelled() and authority.handoff_started):
+                return {
+                    "status": "failed",
+                    "print_outcome": "not_sent",
+                    "upload_may_exist": False,
+                    "reason": "an earlier project dispatch awaits printer confirmation",
+                }
+            result = run_project_job(
+                self.client,
+                self._hass.config.is_allowed_path,
+                data,
+                authority,
+                self._project_dispatch_tracker,
+            )
+            if result.get("print_outcome") == "unknown" or (
+                authority.cancelled() and authority.handoff_started
+            ):
                 self._project_dispatch_uncertain = True
                 result["reload_required"] = True
             return result
@@ -716,32 +834,53 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             if authority is not None:
                 if authority.cancelled():
                     return {"Success": False, **authority.cancel()}
-                tracker = self._project_dispatch_tracker if pending.completion is not None else None
+                tracker = (
+                    self._project_dispatch_tracker
+                    if pending.completion is not None
+                    else None
+                )
                 token_holder = []
-                expected_name = pending.command.get("print", {}).get("subtask_name") if tracker is not None else None
+                expected_name = (
+                    pending.command.get("print", {}).get("subtask_name")
+                    if tracker is not None
+                    else None
+                )
                 snapshot = None
                 if tracker is not None:
                     snapshot = self.client.collect_project_preflight(
-                        timeout=min(10.0, authority.remaining()), cancel_event=authority.cancel_event)
+                        timeout=min(10.0, authority.remaining()),
+                        cancel_event=authority.cancel_event,
+                    )
                     validate_idle_preflight(snapshot.raw)
                     self.client.assert_project_preflight_current(snapshot)
                     authority.check()
                 receipt = self.client.publish_service_with_receipt(
-                    pending.command, timeout=min(5.0, authority.remaining()),
+                    pending.command,
+                    timeout=min(5.0, authority.remaining()),
                     cancel_event=authority.cancel_event,
                     publication_guard=lambda: authority.publication_guard(
-                        self.client if snapshot is not None else None, snapshot,
-                        tracker=tracker, expected_name=expected_name, token_holder=token_holder),
+                        self.client if snapshot is not None else None,
+                        snapshot,
+                        tracker=tracker,
+                        expected_name=expected_name,
+                        token_holder=token_holder,
+                    ),
                 )
                 if token_holder and receipt.status == "not_sent":
                     tracker.not_sent(token_holder[0])
-                if receipt.status == "unknown" or (authority.cancelled() and authority.handoff_started):
+                if receipt.status == "unknown" or (
+                    authority.cancelled() and authority.handoff_started
+                ):
                     if pending.completion is not None:
                         self._project_dispatch_uncertain = True
                         if token_holder:
                             tracker.uncertain(token_holder[0])
-                    return {"Success": False, "print_outcome": "unknown",
-                            "reload_required": pending.completion is not None or bool(receipt.reload_required)}
+                    return {
+                        "Success": False,
+                        "print_outcome": "unknown",
+                        "reload_required": pending.completion is not None
+                        or bool(receipt.reload_required),
+                    }
                 return receipt.status == "locally_written"
             return self.client.publish(pending.command)
         except Exception as error:
@@ -749,7 +888,11 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             if pending.authority is not None and pending.authority.handoff_started:
                 if pending.completion is not None:
                     self._project_dispatch_uncertain = True
-                return {"Success": False, "print_outcome": "unknown", "reload_required": True}
+                return {
+                    "Success": False,
+                    "print_outcome": "unknown",
+                    "reload_required": True,
+                }
             return False
         finally:
             if pending.completion is not None:
@@ -761,7 +904,9 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         if authority is not None:
             self._project_authorities.add(authority)
         try:
-            return await asyncio.shield(asyncio.to_thread(self._publish_pending, pending))
+            return await asyncio.shield(
+                asyncio.to_thread(self._publish_pending, pending)
+            )
         except asyncio.CancelledError:
             if authority is not None:
                 authority.cancel()
@@ -786,8 +931,10 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             write_action = False
 
         if write_action:
-            if (self.client.command_authorization_required
-                    and not self.client.signed_controls_ready):
+            if (
+                self.client.command_authorization_required
+                and not self.client.signed_controls_ready
+            ):
                 LOGGER.error("Signed control authorization is not ready.")
                 return False
 
@@ -938,8 +1085,8 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         gcode = gcode.format(distance=distance)
 
         command['print']['param'] = gcode
-        return { "Success": self._service_publish(command) }
-    
+        return {"Success": self._service_publish(command)}
+
     def _get_ams_index_from_device(self, ams_device):
         ams_serial = next(iter(ams_device.identifiers))[1]
         ams_index = None
@@ -977,7 +1124,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         return device_id
 
     def _get_ams_device_and_tray(self, data: dict):
-        entity_id = data.get('entity_id')
+        entity_id = data.get("entity_id")
         if entity_id is None:
             LOGGER.error(f"Invalid data payload, missing entity_id: {data}")
             return None
@@ -1126,7 +1273,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                 ams_device
             )
         elif not self.get_model().supports_feature(Features.AMS):
-            LOGGER.error(f"AMS not available")
+            LOGGER.error("AMS not available")
             return False
         elif ams_tray_number_from_unique_id(entity_unique_id) is not None:
             ams_index, tray_index = self._get_ams_and_tray_index_from_entity_entry(ams_device, entity_entry)
@@ -1146,7 +1293,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                 LOGGER.error(f"AMS {ams_index + 1} tray {tray_index + 1} is empty")
                 return
         else:
-            LOGGER.error(f"An AMS tray or external spool is required")
+            LOGGER.error("An AMS tray or external spool is required")
             return False
         
         tray_color = data.get('tray_color', '')
@@ -1159,7 +1306,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         tray_color = tray_color.upper()
 
         command = copy.deepcopy(AMS_FILAMENT_SETTING_TEMPLATE)
-        command['print']['ams_id'] = ams_index
+        command["print"]["ams_id"] = ams_index
         command['print']['tray_info_idx'] = data.get('tray_info_idx', '')
         command['print']['tray_id'] = tray_index
         if external_spool:
@@ -1207,7 +1354,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
     def _service_call_retry_load_filament(self, data: dict):
         command = RETRY_LOAD_FILAMENT_TEMPLATE
         return self._service_publish(command)
-    
+
     def _service_call_done_load_filament(self, data: dict):
         command = DONE_LOAD_FILAMENT_TEMPLATE
         return self._service_publish(command)
@@ -1220,7 +1367,9 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         # Printers with older firmware require a different method to change
         # filament. For now, only support newer firmware.
         if not self.get_model().supports_feature(Features.AMS_SWITCH_COMMAND):
-            LOGGER.error(f"Loading filament is not available for this printer's firmware version, please update it")
+            LOGGER.error(
+                "Loading filament is not available for this printer's firmware version, please update it"
+            )
             return False
 
         # Get the entity details.
@@ -1256,7 +1405,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                         temperature = (int(ext_spool.nozzle_temp_min) + int(ext_spool.nozzle_temp_max)) // 2
                     break
         elif not self.get_model().supports_feature(Features.AMS):
-            LOGGER.error(f"AMS not available")
+            LOGGER.error("AMS not available")
             return False
         elif re.search(r"tray_([1-4])$", entity_unique_id):
             ams_index, tray = self._get_ams_and_tray_index_from_entity_entry(ams_device, entity_entry)
@@ -1273,17 +1422,19 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
 
             # Unless a target temperature override is set, try and find the
             # midway temperature of the filament set in the ext spool
-            if data.get('temperature') is None:
-                temperature = (int(ams_tray.nozzle_temp_min) + int(ams_tray.nozzle_temp_max)) // 2
+            if data.get("temperature") is None:
+                temperature = (
+                    int(ams_tray.nozzle_temp_min) + int(ams_tray.nozzle_temp_max)
+                ) // 2
         else:
-            LOGGER.error(f"An AMS tray or external spool is required")
+            LOGGER.error("An AMS tray or external spool is required")
             return False
 
         command = copy.deepcopy(SWITCH_AMS_TEMPLATE)
-        command['print']['ams_id'] = ams_index
-        command['print']['slot_id'] = tray
-        command['print']['target'] = target
-        command['print']['tar_temp'] = temperature
+        command["print"]["ams_id"] = ams_index
+        command["print"]["slot_id"] = tray
+        command["print"]["target"] = target
+        command["print"]["tar_temp"] = temperature
         return self._service_publish(command)
 
     def _service_call_unload_filament(self, data: dict):
@@ -1301,12 +1452,14 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         # Printers with older firmware require a different method to change
         # filament. For now, only support newer firmware.
         if not self.get_model().supports_feature(Features.AMS_SWITCH_COMMAND):
-            LOGGER.error(f"Loading filament is not available for this printer's firmware version, please update it")
+            LOGGER.error(
+                "Loading filament is not available for this printer's firmware version, please update it"
+            )
             return False
 
         command = copy.deepcopy(SWITCH_AMS_TEMPLATE)
         command['print']['ams_id'] = ams_index
-        command['print']['slot_id'] = 255
+        command["print"]["slot_id"] = 255
         command['print']['target'] = 255
         return self._service_publish(command)
 
@@ -1321,23 +1474,31 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         release = True
         try:
             if getattr(self, "_project_dispatch_uncertain", False):
-                LOGGER.warning("A previous project dispatch is uncertain; reload required")
+                LOGGER.warning(
+                    "A previous project dispatch is uncertain; reload required"
+                )
                 return False
             if self._project_dispatch_tracker.blocked():
-                LOGGER.warning("A previous project dispatch awaits printer confirmation")
+                LOGGER.warning(
+                    "A previous project dispatch awaits printer confirmation"
+                )
                 return False
-            command = build_print_project_file_command(self.config_entry.data["device_type"], data)
+            command = build_print_project_file_command(
+                self.config_entry.data["device_type"], data
+            )
             result = self._service_publish(command)
             if isinstance(result, _PendingServicePublish):
                 release = False
-                return _PendingServicePublish(result.command, lock.release, result.authority)
+                return _PendingServicePublish(
+                    result.command, lock.release, result.authority
+                )
             return result
         finally:
             if release:
                 lock.release()
 
     async def _async_update_data(self):
-        LOGGER.debug(f"_async_update_data() called")
+        LOGGER.debug("_async_update_data() called")
         device = self.get_model()
         return device
     
@@ -1380,12 +1541,12 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         else:
             event_data = {
                 "device_id": hadevice.id,
-                "name": self.config_entry.options.get('name', ''),
+                "name": self.config_entry.options.get("name", ""),
                 "type": "event_printer_error",
             }
-            event_data["code"] = device.hms.errors[f"1-Code"]
-            event_data["error"] = device.hms.errors[f"1-Error"]
-            event_data["url"] = device.hms.errors[f"1-Wiki"]
+            event_data["code"] = device.hms.errors["1-Code"]
+            event_data["error"] = device.hms.errors["1-Error"]
+            event_data["url"] = device.hms.errors["1-Wiki"]
             LOGGER.debug(f"EVENT: HMS errors: {event_data}")
             self._hass.bus.async_fire(f"{DOMAIN}_event", event_data)
 
@@ -1464,7 +1625,9 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         LOGGER.debug("_reinitialize_sensors START")
         LOGGER.debug("async_forward_entry_unload")
         for platform in PLATFORMS:
-            await self.hass.config_entries.async_forward_entry_unload(self.config_entry, platform)
+            await self.hass.config_entries.async_forward_entry_unload(
+                self.config_entry, platform
+            )
         manager = getattr(self, "inventory_manager", None)
         if manager is not None:
             manager.stop()
@@ -1954,7 +2117,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             LOGGER.error(f"Could not create file cache directory '{path}': {err}")
         return str(path)
 
-    async def get_cached_files(self, file_type: str) -> List[Dict[str, Any]]:
+    async def get_cached_files(self, file_type: str) -> list[dict[str, Any]]:
         """Get list of cached files with metadata."""
         cache_dir = self.get_file_cache_directory()
         if not cache_dir:
@@ -2047,7 +2210,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         return files
 
     @staticmethod
-    def _cache_sidecar_extensions(file_type: str) -> List[str]:
+    def _cache_sidecar_extensions(file_type: str) -> list[str]:
         if file_type == 'prints':
             return ['.jpg', '.jpeg', '.png', '.slice_info.config', '.gcode']
         if file_type in ['gcode', 'timelapse']:
@@ -2055,7 +2218,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         return []
 
     @staticmethod
-    def _cache_part_patterns(file_type: str) -> List[str]:
+    def _cache_part_patterns(file_type: str) -> list[str]:
         type_patterns = {
             'prints': ['*.3mf.part'],
             'gcode': ['*.gcode.part'],
@@ -2064,7 +2227,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         return type_patterns.get(file_type, [])
 
     @staticmethod
-    def _cache_sidecar_paths(file_path: Path, file_type: str) -> List[Path]:
+    def _cache_sidecar_paths(file_path: Path, file_type: str) -> list[Path]:
         return [file_path.with_suffix(extension) for extension in BambuDataUpdateCoordinator._cache_sidecar_extensions(file_type)]
 
     async def delete_cached_file(self, relative_path: str) -> dict[str, Any]:
@@ -2116,7 +2279,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         LOGGER.info("Deleted cached file %s (%d files)", file_path, deleted_count)
         return {"success": True, "deleted_count": deleted_count}
 
-    async def clear_file_cache(self, file_type: str = 'all') -> Dict[str, Any]:
+    async def clear_file_cache(self, file_type: str = "all") -> dict[str, Any]:
         """Clear the file cache."""
         cache_dir = self.get_file_cache_directory()
         if not cache_dir or not os.path.exists(cache_dir):

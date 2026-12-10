@@ -19,10 +19,12 @@ from homeassistant.core import (
     SupportsResponse,
 )
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_platform
 from homeassistant.helpers import issue_registry
 
+from .account_discovery import account_issue_id, start_account_discovery
+from .account_session import async_release_account_record, release_login_flow
 from .ams_heater_controller import async_setup_ams_heaters
+from .cloud_reprint_action import register_cloud_reprint
 from .config_flow import CONFIG_VERSION
 from .const import (
     DEFAULT_FILAMENT_INVENTORY_INTERVAL,
@@ -46,21 +48,28 @@ from .coordinator import (
     report_file_cache_storage,
 )
 from .diagnostics import TO_REDACT
+from .filament_actions import register_filament_action
+from .filament_inventory import (
+    acquire as acquire_inventory,
+)
+from .filament_inventory import (
+    release as release_inventory,
+)
 from .filamentinventory import BambuFilamentCoordinator, async_get_filament_inventory
-from .frontend import BambuLabCardRegistration, _entry_lifecycle_lock, _has_entry_coordinators
+from .frontend import (
+    BambuLabCardRegistration,
+    _entry_lifecycle_lock,
+)
 from .log_redaction import install_logging_filter, register_auth_token, register_serial
 from .makerworld import create_makerworld_coordinator
+from .print_history_action import (
+    register_cloud_history_thumbnail,
+    register_cloud_print_history,
+)
 from .pybambu.bambu_cloud import BambuCloud
-from .pybambu.utils import normalize_service_target
-from .filament_inventory import acquire as acquire_inventory, release as release_inventory
-from .filament_actions import register_filament_action
-from .print_history_action import register_cloud_print_history, register_cloud_history_thumbnail
-from .cloud_reprint_action import register_cloud_reprint
-from .remote_actions import register_remote_actions
 from .pybambu.project_jobs import PROJECT_AUTHORITIES, ProjectAuthority
-from .pybambu.account_store import AccountStore, AccountStoreError
-from .account_session import _FLOW_KEY, async_release_account_record, release_login_flow
-from .account_discovery import account_issue_id, start_account_discovery
+from .pybambu.utils import normalize_service_target
+from .remote_actions import register_remote_actions
 
 _SIGNING_ISSUE_ID = re.compile(r"signing_([0-7][0-9A-HJKMNP-TV-Z]{25})")
 
@@ -384,7 +393,9 @@ class EnsureCacheFileAPIView(HomeAssistantView):
             return web.json_response({"error": "Internal server error"}, status=500)
 
 
-async def async_call_service(hass: HomeAssistant, service: str, data: dict, timeout: float = 15):
+async def async_call_service(
+    hass: HomeAssistant, service: str, data: dict, timeout: float = 15
+):
     """Fire a service call at the coordinators and wait for the target printer's result.
 
     Each call gets its own future, keyed by an id sent with the event, so calls that overlap
@@ -392,7 +403,11 @@ async def async_call_service(hass: HomeAssistant, service: str, data: dict, time
     """
     call_id = uuid.uuid4().hex
     write_service = service != "get_filament_data"
-    authority = ProjectAuthority(timeout=270 if service == "upload_project_file" else timeout) if write_service else None
+    authority = (
+        ProjectAuthority(timeout=270 if service == "upload_project_file" else timeout)
+        if write_service
+        else None
+    )
     if service == "upload_project_file" and timeout == 15:
         timeout = 270
     event_data = {**data, "service": service, SERVICE_CALL_ID: call_id}
@@ -408,11 +423,19 @@ async def async_call_service(hass: HomeAssistant, service: str, data: dict, time
         result = await asyncio.wait_for(future, timeout=timeout)
         if authority is not None and (result is None or result is False):
             outcome = authority.cancel()
-            return outcome if service == "upload_project_file" else {"Success": False, **outcome}
-        if service in ('extrude_retract', 'get_filament_data'):
+            return (
+                outcome
+                if service == "upload_project_file"
+                else {"Success": False, **outcome}
+            )
+        if service in ("extrude_retract", "get_filament_data"):
             # Only report result for service calls that return a result to avoid confusion.
             if isinstance(result, (list, dict, tuple)):
-                LOGGER.debug("Service call result: %s with length %d", type(result).__name__, len(result))
+                LOGGER.debug(
+                    "Service call result: %s with length %d",
+                    type(result).__name__,
+                    len(result),
+                )
             else:
                 LOGGER.debug("Service call result: %s", result)
         else:
@@ -423,7 +446,11 @@ async def async_call_service(hass: HomeAssistant, service: str, data: dict, time
         if authority is None:
             return None
         outcome = authority.cancel()
-        return outcome if service == "upload_project_file" else {"Success": False, **outcome}
+        return (
+            outcome
+            if service == "upload_project_file"
+            else {"Success": False, **outcome}
+        )
     except asyncio.CancelledError:
         if authority is not None:
             authority.cancel()
@@ -467,23 +494,35 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         except (Exception, asyncio.CancelledError) as setup_error:
             # Setup may already have installed the coordinator and platforms.
             # Do not leave a failed entry counted as an owner of the resource.
-            coordinator = (hass.data.get(DOMAIN, {}).get(entry.entry_id)
-                           if progress["coordinator_owned"] else None)
+            coordinator = (
+                hass.data.get(DOMAIN, {}).get(entry.entry_id)
+                if progress["coordinator_owned"]
+                else None
+            )
             if coordinator is not None:
                 cleanup_error = None
                 if progress["platforms_started"]:
                     try:
-                        if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-                            cleanup_error = RuntimeError("platform unload returned false")
+                        if not await hass.config_entries.async_unload_platforms(
+                            entry, PLATFORMS
+                        ):
+                            cleanup_error = RuntimeError(
+                                "platform unload returned false"
+                            )
                     except (Exception, asyncio.CancelledError) as error:
                         cleanup_error = error
                 if cleanup_error is not None:
-                    LOGGER.error("Failed to unload platforms after entry setup failed; coordinator retained (%s)", type(cleanup_error).__name__)
+                    LOGGER.error(
+                        "Failed to unload platforms after entry setup failed; coordinator retained (%s)",
+                        type(cleanup_error).__name__,
+                    )
                     if isinstance(setup_error, asyncio.CancelledError):
                         raise setup_error
                     if isinstance(cleanup_error, asyncio.CancelledError):
-                        raise cleanup_error
-                    raise HomeAssistantError("Failed to clean up platforms after entry setup; coordinator retained") from cleanup_error
+                        raise cleanup_error from setup_error
+                    raise HomeAssistantError(
+                        "Failed to clean up platforms after entry setup; coordinator retained"
+                    ) from cleanup_error
                 manager = getattr(coordinator, "inventory_manager", None)
                 if manager is not None:
                     manager.stop()
@@ -493,7 +532,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             raise
 
 
-async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, progress: dict[str, bool]) -> bool:
+async def _async_setup_entry(
+    hass: HomeAssistant, entry: ConfigEntry, progress: dict[str, bool]
+) -> bool:
     """Set up the Bambu Lab integration."""
     for config_entry in hass.config_entries.async_entries(DOMAIN):
         register_serial(config_entry.data.get("serial"))
@@ -554,7 +595,9 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, progress: 
     await _async_migrate_other_legacy_file_caches(hass, entry)
 
     if entry.entry_id in hass.data.get(DOMAIN, {}):
-        raise HomeAssistantError("Entry coordinator already exists; resolve prior cleanup failure before retry")
+        raise HomeAssistantError(
+            "Entry coordinator already exists; resolve prior cleanup failure before retry"
+        )
     coordinator = BambuDataUpdateCoordinator(
         hass,
         entry=entry,
@@ -562,10 +605,14 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, progress: 
     )
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     progress["coordinator_owned"] = True
-    coordinator.inventory = acquire_inventory(hass, entry, coordinator.client.bambu_cloud)
-    entry_options=getattr(entry,'options',{})
-    marker=entry_options.get('account_login_reservation');ref=entry_options.get('account_store_id')
-    if marker and ref:release_login_flow(hass,ref,marker)
+    coordinator.inventory = acquire_inventory(
+        hass, entry, coordinator.client.bambu_cloud
+    )
+    entry_options = getattr(entry, "options", {})
+    marker = entry_options.get("account_login_reservation")
+    ref = entry_options.get("account_store_id")
+    if marker and ref:
+        release_login_flow(hass, ref, marker)
     await coordinator.async_config_entry_first_refresh()
     # Every other printer on this entry's Bambu account is added by itself.
     start_account_discovery(hass, entry, coordinator)
@@ -584,15 +631,22 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, progress: 
         except ValueError as e:
             LOGGER.error(f"Service call '{call.service}' rejected: {e}")
             if services[call.service] == SupportsResponse.NONE:
-                raise HomeAssistantError(f"Invalid target for {call.service}: {e}") from e
+                raise HomeAssistantError(
+                    f"Invalid target for {call.service}: {e}"
+                ) from e
             return None
         result = await async_call_service(call.hass, call.service, data)
         if isinstance(result, dict) and result.get("print_outcome") == "unknown":
             if result.get("reload_required"):
-                raise HomeAssistantError("Command delivery is uncertain; check the printer and reload the integration before retrying")
-            raise HomeAssistantError("Command delivery is uncertain; check the printer before retrying")
+                raise HomeAssistantError(
+                    "Command delivery is uncertain; check the printer and reload the integration before retrying"
+                )
+            raise HomeAssistantError(
+                "Command delivery is uncertain; check the printer before retrying"
+            )
         if services[call.service] == SupportsResponse.NONE and (
-            result is None or result is False
+            result is None
+            or result is False
             or (isinstance(result, dict) and result.get("Success") is False)
         ):
             raise HomeAssistantError(f"Printer service {call.service} failed")
@@ -621,10 +675,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, progress: 
     }
     for command in services:
         hass.services.async_register(
-            DOMAIN,
-            command,
-            handle_service_call,
-            supports_response=services[command]
+            DOMAIN, command, handle_service_call, supports_response=services[command]
         )
 
     register_filament_action(hass)
@@ -647,6 +698,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, progress: 
     LOGGER.debug("async_setup_entry Complete")
 
     return True
+
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload the Bambu Lab integration."""
@@ -735,7 +787,11 @@ async def _async_migrate_other_legacy_file_caches(
 
 
 def _is_printer_entry(entry: ConfigEntry) -> bool:
-    return entry.data.get(ENTRY_TYPE) not in (ENTRY_TYPE_MAKERWORLD, ENTRY_TYPE_FILAMENT_INVENTORY)
+    return entry.data.get(ENTRY_TYPE) not in (
+        ENTRY_TYPE_MAKERWORLD,
+        ENTRY_TYPE_FILAMENT_INVENTORY,
+    )
+
 
 def _wants_cards(entry: ConfigEntry) -> bool:
     """Whether this entry asks for the cards. They are shared by all printers."""

@@ -3,6 +3,7 @@
 The Lovelace cards are registered by upstream's own logic and tested in
 test_frontend_registration.py; here they are only stubbed out.
 """
+
 import asyncio
 from contextlib import ExitStack
 from types import SimpleNamespace
@@ -11,13 +12,24 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 pytest.importorskip("homeassistant")
-from custom_components.bambu_lab import async_call_service, async_setup_entry, async_unload_entry
-from custom_components.bambu_lab.const import DOMAIN, SERVICE_CALL_FUTURES, SERVICE_CALL_ID
 from homeassistant.exceptions import HomeAssistantError
+
+from custom_components.bambu_lab import (
+    async_call_service,
+    async_setup_entry,
+    async_unload_entry,
+)
+from custom_components.bambu_lab.const import (
+    DOMAIN,
+    SERVICE_CALL_FUTURES,
+    SERVICE_CALL_ID,
+)
 
 
 def _entry(entry_id):
-    return SimpleNamespace(entry_id=entry_id, data={"serial": entry_id}, options={}, disabled_by=None)
+    return SimpleNamespace(
+        entry_id=entry_id, data={"serial": entry_id}, options={}, disabled_by=None
+    )
 
 
 def fixture(make=None):
@@ -46,9 +58,18 @@ def _patches(factory):
     stack = ExitStack()
     base = "custom_components.bambu_lab."
     stack.enter_context(patch(base + "BambuDataUpdateCoordinator", side_effect=factory))
-    stack.enter_context(patch(base + "BambuLabCardRegistration", return_value=MagicMock(async_register=AsyncMock(), async_unregister=AsyncMock())))
+    stack.enter_context(
+        patch(
+            base + "BambuLabCardRegistration",
+            return_value=MagicMock(
+                async_register=AsyncMock(), async_unregister=AsyncMock()
+            ),
+        )
+    )
     stack.enter_context(patch(base + "report_file_cache_storage"))
-    stack.enter_context(patch(base + "_async_migrate_other_legacy_file_caches", AsyncMock()))
+    stack.enter_context(
+        patch(base + "_async_migrate_other_legacy_file_caches", AsyncMock())
+    )
     stack.enter_context(patch(base + "acquire_inventory", return_value=None))
     stack.enter_context(patch(base + "start_account_discovery"))
     stack.enter_context(patch(base + "async_setup_ams_heaters", return_value=[]))
@@ -71,6 +92,7 @@ def test_unload_releases_only_that_printer():
             assert await async_unload_entry(hass, a)
             assert await async_unload_entry(hass, x)
             assert "x2d" not in hass.data[DOMAIN]
+
     asyncio.run(run())
 
 
@@ -84,6 +106,7 @@ def test_failed_platform_unload_preserves_entry():
             assert not await async_unload_entry(hass, entry)
             assert "x2d" in hass.data[DOMAIN]
             coordinators["x2d"].shutdown.assert_not_called()
+
     asyncio.run(run())
 
 
@@ -107,6 +130,7 @@ def test_failed_setup_releases_only_its_own_coordinator(other_printer):
             if other_printer:
                 assert "x2d" in hass.data[DOMAIN]
                 coordinators["x2d"].shutdown.assert_not_called()
+
     asyncio.run(run())
 
 
@@ -136,6 +160,7 @@ def test_setup_and_unload_are_serialized():
             assert await setup
             assert await unload
             assert "x2d" in hass.data[DOMAIN] and "a1" not in hass.data[DOMAIN]
+
     asyncio.run(run())
 
 
@@ -145,7 +170,9 @@ def test_forward_setup_callback_can_complete_a_service_future():
         entry = _entry("x2d")
 
         def fire(_event, data):
-            hass.data[DOMAIN][SERVICE_CALL_FUTURES][data[SERVICE_CALL_ID]].set_result(True)
+            hass.data[DOMAIN][SERVICE_CALL_FUTURES][data[SERVICE_CALL_ID]].set_result(
+                True
+            )
 
         async def forward(_entry, _platforms):
             assert await asyncio.wait_for(
@@ -163,7 +190,9 @@ def test_forward_setup_callback_can_complete_a_service_future():
 def test_first_refresh_failure_cleans_its_coordinator_without_touching_other_entry():
     def make(c, entry):
         if entry.entry_id == "a1":
-            c.async_config_entry_first_refresh.side_effect = RuntimeError("refresh failed")
+            c.async_config_entry_first_refresh.side_effect = RuntimeError(
+                "refresh failed"
+            )
 
     async def run():
         hass, coordinators, factory = fixture(make)
@@ -197,7 +226,9 @@ def test_failed_setup_retains_coordinator_when_platform_cleanup_fails(cleanup_re
                 hass.config_entries.async_unload_platforms.side_effect = cleanup_result
             else:
                 hass.config_entries.async_unload_platforms.return_value = cleanup_result
-            with pytest.raises(HomeAssistantError, match="coordinator retained") as raised:
+            with pytest.raises(
+                HomeAssistantError, match="coordinator retained"
+            ) as raised:
                 await async_setup_entry(hass, a)
             assert isinstance(raised.value.__cause__, RuntimeError)
             assert "a1" in hass.data[DOMAIN] and "x2d" in hass.data[DOMAIN]
@@ -240,13 +271,17 @@ def test_cancellation_at_setup_awaits_cleans_own_state(point):
                 await task
             assert "printer" not in hass.data[DOMAIN]
             coordinators["printer"].shutdown.assert_called_once()
-            assert hass.config_entries.async_unload_platforms.await_count == int(point != "first_refresh")
+            assert hass.config_entries.async_unload_platforms.await_count == int(
+                point != "first_refresh"
+            )
 
     asyncio.run(run())
 
 
 @pytest.mark.parametrize("cleanup_result", [False, RuntimeError("unload failed")])
-def test_cancelled_setup_preserves_cancellation_and_coordinator_if_cleanup_fails(cleanup_result):
+def test_cancelled_setup_preserves_cancellation_and_coordinator_if_cleanup_fails(
+    cleanup_result,
+):
     async def run():
         hass, coordinators, factory = fixture()
         entry = _entry("printer")

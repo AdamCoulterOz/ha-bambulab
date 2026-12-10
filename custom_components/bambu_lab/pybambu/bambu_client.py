@@ -15,34 +15,33 @@ import struct
 import threading
 import time
 import uuid
-from contextlib import contextmanager, nullcontext
-
-from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any
 from collections.abc import Mapping
+from contextlib import contextmanager, nullcontext
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
 
 import paho.mqtt.client as mqtt
 
 from .bambu_cloud import BambuCloud
-from .const import (
-    LOGGER,
-    Features,
-    FansEnum,
-    Printers,
-)
-from .models import Device, SlicerSettings
-from .signing import CommandSigner, CommandSigningError
-from .signing_policy import signing_scope, resolve_signed_write_transport
 from .command_transport import PahoCommandTransport
-from .delivery import ProjectPreflight, PublishReceipt, freeze
 from .commands import (
     GET_VERSION,
     PUSH_ALL,
     START_PUSH,
 )
+from .const import (
+    LOGGER,
+    FansEnum,
+    Features,
+    Printers,
+)
+from .delivery import ProjectPreflight, PublishReceipt, freeze
 from .mock_mqtt_client import MockMQTTClient
-from .utils import safe_json_loads, fan_percentage_to_gcode
+from .models import Device, SlicerSettings
+from .signing import CommandSigner, CommandSigningError
+from .signing_policy import resolve_signed_write_transport, signing_scope
+from .utils import fan_percentage_to_gcode, safe_json_loads
 
 # Exact product aliases observed in device reports; unknown names never match.
 _PROJECT_MODEL_ALIASES = {"X1CARBON": "X1C"}
@@ -540,12 +539,19 @@ class BambuClient:
         self._signed_controls_selected = self._signing_scope == "controls"
         self._signer_credentials_rejected = False
         try:
-            path = config.get('signing_path') if self._signing_scope != "disabled" else None
+            path = (
+                config.get("signing_path")
+                if self._signing_scope != "disabled"
+                else None
+            )
             self.command_signer = CommandSigner(path, expected_serial=self._serial)
         except (CommandSigningError, OSError, ValueError) as error:
             # Invalid optional signing files must never take down read-only
             # printer telemetry. Leave controls fail-closed instead.
-            LOGGER.warning("Cloud command signer credentials were rejected (%s)", type(error).__name__)
+            LOGGER.warning(
+                "Cloud command signer credentials were rejected (%s)",
+                type(error).__name__,
+            )
             self.command_signer = CommandSigner(None)
             self._signer_credentials_rejected = True
         self._last_signer_provision_attempt = 0.0
@@ -724,8 +730,11 @@ class BambuClient:
         if self._mock:
             monitor = MockMQTTClient(self._serial)
         else:
-            monitor = mqtt.Client(client_id=f"ha-bambulab-{uuid.uuid4()}",
-                                  protocol=mqtt.MQTTv311, clean_session=True)
+            monitor = mqtt.Client(
+                client_id=f"ha-bambulab-{uuid.uuid4()}",
+                protocol=mqtt.MQTTv311,
+                clean_session=True,
+            )
             monitor.enable_logger()
         with self._signing_lock:
             if self._signing_shutdown or generation != self._connect_generation:
@@ -740,7 +749,9 @@ class BambuClient:
 
         loop = asyncio.get_event_loop()
         if previous_channel is not None:
-            await loop.run_in_executor(None, self._stop_command_channel, previous_channel)
+            await loop.run_in_executor(
+                None, self._stop_command_channel, previous_channel
+            )
         await loop.run_in_executor(None, self.setup_tls, monitor)
 
         if self._local_mqtt:
@@ -753,45 +764,67 @@ class BambuClient:
         await loop.run_in_executor(None, self.probe_remote_media_sources)
 
         with self._signing_lock:
-            current = (not self._signing_shutdown and generation == self._connect_generation
-                       and self.client is monitor)
+            current = (
+                not self._signing_shutdown
+                and generation == self._connect_generation
+                and self.client is monitor
+            )
         if not current:
             return
-        if (self._signing_scope != "disabled" and self._signed_write_transport
-                and self._signed_write_transport != self._monitor_transport
-                and self._writer_credentials_available()):
-            startup = loop.run_in_executor(None, self._start_command_channel, generation, monitor)
+        if (
+            self._signing_scope != "disabled"
+            and self._signed_write_transport
+            and self._signed_write_transport != self._monitor_transport
+            and self._writer_credentials_available()
+        ):
+            startup = loop.run_in_executor(
+                None, self._start_command_channel, generation, monitor
+            )
             try:
                 started = await asyncio.shield(startup)
             except asyncio.CancelledError:
                 with self._signing_lock:
-                    if generation == self._connect_generation and self.client is monitor:
+                    if (
+                        generation == self._connect_generation
+                        and self.client is monitor
+                    ):
                         self._signing_shutdown = True
                 try:
                     await asyncio.shield(startup)
                 finally:
                     with self._signing_lock:
                         channel = None
-                        if generation == self._connect_generation and self.client is monitor:
+                        if (
+                            generation == self._connect_generation
+                            and self.client is monitor
+                        ):
                             channel = self._writer_channel
                             self._writer_channel = None
                             self._writer_ready = False
                             self._writer_connack = False
                             self.command_signer.reset_session()
                     if channel is not None:
-                        await loop.run_in_executor(None, self._stop_command_channel, channel)
+                        await loop.run_in_executor(
+                            None, self._stop_command_channel, channel
+                        )
                 raise
             with self._signing_lock:
-                current = (not self._signing_shutdown and generation == self._connect_generation
-                           and self.client is monitor)
+                current = (
+                    not self._signing_shutdown
+                    and generation == self._connect_generation
+                    and self.client is monitor
+                )
             if not started and current:
                 self.callback("event_printer_signer_unavailable")
 
         # The short check and start are atomic with disconnect/replacement;
         # joining or stopping the listener is always outside this lock.
         with self._signing_lock:
-            if (self._signing_shutdown or generation != self._connect_generation
-                    or self.client is not monitor):
+            if (
+                self._signing_shutdown
+                or generation != self._connect_generation
+                or self.client is not monitor
+            ):
                 return
             LOGGER.debug("Starting MQTT listener thread")
             self._mqtt = MqttThread(self)
@@ -804,8 +837,11 @@ class BambuClient:
             try:
                 channel = PahoCommandTransport(self, self._signed_write_transport)
                 with self._signing_lock:
-                    cancelled = (self._signing_shutdown or generation != self._connect_generation
-                                 or self.client is not monitor)
+                    cancelled = (
+                        self._signing_shutdown
+                        or generation != self._connect_generation
+                        or self.client is not monitor
+                    )
                     if not cancelled:
                         self._writer_channel = channel
                         self._writer_generation = 0
@@ -815,7 +851,9 @@ class BambuClient:
                 channel.start()
                 return True
             except Exception as error:
-                LOGGER.warning("Command channel setup failed (%s)", type(error).__name__)
+                LOGGER.warning(
+                    "Command channel setup failed (%s)", type(error).__name__
+                )
                 with self._signing_lock:
                     if self._writer_channel is channel:
                         self._writer_channel = None
@@ -837,63 +875,93 @@ class BambuClient:
         The account owner retries only this local lifecycle step if publications
         are active. It never retries the cloud operation that needed the token.
         """
-        if username != self._username or not isinstance(token,str) or not token:
-            return 'identity_changed'
+        if username != self._username or not isinstance(token, str) or not token:
+            return "identity_changed"
         with self._signing_lock:
-            if self._signing_shutdown:return 'unloaded'
-            if self._transport_retired or self._monitor_retired_event.is_set() or self._writer_retired_event.is_set():return 'human_recovery_required'
-            if self._publications_busy():return 'deferred'
-            self._auth_token=token;self._config['auth_token']=token
-            self.bambu_cloud._auth_token=token
-            if generation is not None:self._account_token_generation=generation
+            if self._signing_shutdown:
+                return "unloaded"
+            if (
+                self._transport_retired
+                or self._monitor_retired_event.is_set()
+                or self._writer_retired_event.is_set()
+            ):
+                return "human_recovery_required"
+            if self._publications_busy():
+                return "deferred"
+            self._auth_token = token
+            self._config["auth_token"] = token
+            self.bambu_cloud._auth_token = token
+            if generation is not None:
+                self._account_token_generation = generation
             if not self._local_mqtt:
                 # Block fresh signed handoffs before scheduling a normal entry
                 # reload; the current cloud monitor needs new Paho credentials.
-                self._account_reauth_pending=True
-                return 'monitor_restart_required'
-            monitor=self.client;generation=self._connect_generation
-            if self._signed_write_transport!='cloud' or self._uses_monitor_writer():
-                self._account_reauth_pending=False
-                return 'updated'
-            channel=self._writer_channel;self._writer_channel=None
-            self._writer_ready=False;self._writer_connack=False;self._writer_generation+=1
-            self.command_signer.reset_session();self._last_signer_provision_attempt=0.0
-        if channel is not None:self._stop_command_channel(channel)
-        if monitor is None:return 'unloaded'
-        started=self._start_command_channel(generation,monitor)
+                self._account_reauth_pending = True
+                return "monitor_restart_required"
+            monitor = self.client
+            generation = self._connect_generation
+            if self._signed_write_transport != "cloud" or self._uses_monitor_writer():
+                self._account_reauth_pending = False
+                return "updated"
+            channel = self._writer_channel
+            self._writer_channel = None
+            self._writer_ready = False
+            self._writer_connack = False
+            self._writer_generation += 1
+            self.command_signer.reset_session()
+            self._last_signer_provision_attempt = 0.0
+        if channel is not None:
+            self._stop_command_channel(channel)
+        if monitor is None:
+            return "unloaded"
+        started = self._start_command_channel(generation, monitor)
         if started:
-            with self._signing_lock:self._account_reauth_pending=False
-        return 'updated' if started else 'writer_unavailable'
+            with self._signing_lock:
+                self._account_reauth_pending = False
+        return "updated" if started else "writer_unavailable"
 
     def reserve_account_token_rotation(self):
         """Prevent new signed handoffs while the account token may rotate."""
         with self._signing_lock:
-            if (self._signing_shutdown or self._transport_retired or self._monitor_retired_event.is_set() or
-                self._writer_retired_event.is_set() or self._publications_busy() or self._account_reauth_pending):return False
-            self._account_reauth_pending=True
+            if (
+                self._signing_shutdown
+                or self._transport_retired
+                or self._monitor_retired_event.is_set()
+                or self._writer_retired_event.is_set()
+                or self._publications_busy()
+                or self._account_reauth_pending
+            ):
+                return False
+            self._account_reauth_pending = True
             return True
 
     def fence_uncertain_account(self):
         """Keep local telemetry while blocking all stale managed cloud authority."""
         with self._signing_lock:
-            self._account_reauth_pending=True
-            self._auth_token='';self._config['auth_token']='';self.bambu_cloud._auth_token=''
+            self._account_reauth_pending = True
+            self._auth_token = ""
+            self._config["auth_token"] = ""
+            self.bambu_cloud._auth_token = ""
 
     def cancel_account_token_rotation(self):
         """Undo a reservation only before any refresh handoff was attempted."""
-        with self._signing_lock:self._account_reauth_pending=False
+        with self._signing_lock:
+            self._account_reauth_pending = False
 
     def _publication_started(self):
         """Called under the signer lock before a handoff becomes possible."""
-        with self._publication_activity_lock:self._signed_publications_active+=1
+        with self._publication_activity_lock:
+            self._signed_publications_active += 1
 
     def _publication_finished(self):
         """Settle without waiting on the potentially held signer lock."""
-        with self._publication_activity_lock:self._signed_publications_active-=1
+        with self._publication_activity_lock:
+            self._signed_publications_active -= 1
 
     def _publications_busy(self):
         """Call under signer lock; lock order is signer then activity."""
-        with self._publication_activity_lock:return self._signed_publications_active>0
+        with self._publication_activity_lock:
+            return self._signed_publications_active > 0
 
     def subscribe_and_request_info(self):
         self.subscribe()
@@ -903,8 +971,13 @@ class BambuClient:
     def _request_signer_provisioning(self):
         """Provision only an explicitly authorized session; never replay commands."""
         with self._signing_lock:
-            if (self._signing_shutdown or self._signing_scope == "disabled" or not self._writer_available()
-                    or not self.command_signer.configured or self.command_signer.ready):
+            if (
+                self._signing_shutdown
+                or self._signing_scope == "disabled"
+                or not self._writer_available()
+                or not self.command_signer.configured
+                or self.command_signer.ready
+            ):
                 return False
             now = time.monotonic()
             if now - self._last_signer_provision_attempt < 15:
@@ -912,17 +985,23 @@ class BambuClient:
             self._last_signer_provision_attempt = now
             try:
                 message = self.command_signer.build_provision_message()
-                return self._publish_writer_payload(json.dumps(message, separators=(",", ":")))
+                return self._publish_writer_payload(
+                    json.dumps(message, separators=(",", ":"))
+                )
             except Exception as error:
-                LOGGER.warning("Cloud signer provisioning failed (%s)", type(error).__name__)
+                LOGGER.warning(
+                    "Cloud signer provisioning failed (%s)", type(error).__name__
+                )
                 return False
 
-    def on_connect(self,
-                   client_: mqtt.Client,
-                   userdata: None,
-                   flags: dict[str, Any],
-                   result_code: int,
-                   properties: mqtt.Properties | None = None, ):
+    def on_connect(
+        self,
+        client_: mqtt.Client,
+        userdata: None,
+        flags: dict[str, Any],
+        result_code: int,
+        properties: mqtt.Properties | None = None,
+    ):
         """Handle connection"""
         self._connack_code = result_code
         if result_code != 0:
@@ -932,7 +1011,9 @@ class BambuClient:
             return
         LOGGER.debug(f"On Connect: Connected to printer: {result_code}")
         with self._signing_lock:
-            if self._monitor_retired_event.is_set() or (client_ is not None and client_ is not self.client):
+            if self._monitor_retired_event.is_set() or (
+                client_ is not None and client_ is not self.client
+            ):
                 return
             self._drying_snapshot_epoch += 1
             snapshot_invalidated = self._device.ams.invalidate_drying_telemetry()
@@ -979,7 +1060,10 @@ class BambuClient:
         self._device_confirmed = True
         LOGGER.debug("Device confirmed: first data payload received from printer")
 
-        if self._device.info.ip_address != "" and self._device.info.ip_address != "0.0.0.0":
+        if (
+            self._device.info.ip_address != ""
+            and self._device.info.ip_address != "0.0.0.0"
+        ):
             LOGGER.debug("Starting watchdog thread")
             self._watchdog = WatchdogThread(self)
             self._watchdog.start()
@@ -987,10 +1071,7 @@ class BambuClient:
         # Start camera if enabled
         self.start_camera()
 
-    def on_disconnect(self,
-                      client_: mqtt.Client,
-                      userdata: None,
-                      result_code: int):
+    def on_disconnect(self, client_: mqtt.Client, userdata: None, result_code: int):
         """Called when MQTT Disconnects"""
         if client_ is not None and client_ is not self.client:
             return
@@ -1005,19 +1086,25 @@ class BambuClient:
             self._on_disconnect()
             return
         if (result_code == 0):
-            LOGGER.debug(f"On Disconnect: Printer disconnected cleanly")
+            LOGGER.debug("On Disconnect: Printer disconnected cleanly")
         else:
             if self._last_error_code != result_code:
                 if result_code == 5:
-                    LOGGER.error(f"On Disconnect: Printer disconnected with Access Denied error. Check serial, access code and IP address.")
+                    LOGGER.error(
+                        "On Disconnect: Printer disconnected with Access Denied error. Check serial, access code and IP address."
+                    )
                     # Tell the integration layer the printer rejected the access code. The usual cause is a
                     # rotated code (a factory reset regenerates it), which the coordinator can recover from
                     # Bambu Cloud for cloud-linked printers - or surface as a repair issue for LAN setups.
                     self.callback("event_printer_access_denied")
                 else:
-                    LOGGER.debug(f"On Disconnect: Printer disconnected with error code: {result_code}")
+                    LOGGER.debug(
+                        f"On Disconnect: Printer disconnected with error code: {result_code}"
+                    )
             else:
-                LOGGER.debug(f"On Disconnect: Printer disconnected with error code: {result_code}")
+                LOGGER.debug(
+                    f"On Disconnect: Printer disconnected with error code: {result_code}"
+                )
         self._last_error_code = result_code
         # A clean disconnect is one we asked for and access denied won't resolve itself. Anything else
         # may be a momentary drop that paho recovers from straight away.
@@ -1087,7 +1174,9 @@ class BambuClient:
                 # The printer came back just as this timer fired.
                 return
             self._offline_timer = None
-            LOGGER.debug(f"Connection not restored within {OFFLINE_GRACE_PERIOD} seconds.")
+            LOGGER.debug(
+                f"Connection not restored within {OFFLINE_GRACE_PERIOD} seconds."
+            )
             self._device.info.set_online(False)
 
     def _on_watchdog_fired(self):
@@ -1101,21 +1190,31 @@ class BambuClient:
     def on_message(self, client, userdata, message):
         """Return the payload when received"""
         try:
-            received_at = datetime.now(timezone.utc)
+            received_at = datetime.now(UTC)
             received_monotonic = time.monotonic()
-            if getattr(message, "topic", f"device/{self._serial}/report") != f"device/{self._serial}/report":
+            if (
+                getattr(message, "topic", f"device/{self._serial}/report")
+                != f"device/{self._serial}/report"
+            ):
                 return
             json_data = safe_json_loads(message.payload)
-            status_token = self._record_project_ingress(client or self.client, json_data,
-                                                         getattr(message, "retain", True))
+            status_token = self._record_project_ingress(
+                client or self.client, json_data, getattr(message, "retain", True)
+            )
             with self._signing_lock:
-                if self._monitor_retired_event.is_set() or self.client is None or (client is not None and client is not self.client):
+                if (
+                    self._monitor_retired_event.is_set()
+                    or self.client is None
+                    or (client is not None and client is not self.client)
+                ):
                     return
                 monitor_generation = self._connect_generation
                 monitor_epoch = self._drying_snapshot_epoch
                 monitor = self.client
             if getattr(message, "retain", True) is False:
-                self._notify_project_status(json_data, received_monotonic, (monitor_generation, monitor_epoch))
+                self._notify_project_status(
+                    json_data, received_monotonic, (monitor_generation, monitor_epoch)
+                )
 
             if not self._loaded_slicer_settings:
                 # Only update slicer settings once per successful connection to the printer.
@@ -1130,13 +1229,19 @@ class BambuClient:
                 ).start()
 
             if getattr(message, "retain", True) is False:
-                self._collect_project_report(monitor, monitor_generation, monitor_epoch, json_data, received_monotonic,
-                                             status_token=status_token)
+                self._collect_project_report(
+                    monitor,
+                    monitor_generation,
+                    monitor_epoch,
+                    json_data,
+                    received_monotonic,
+                    status_token=status_token,
+                )
             if self._refreshed and not json_data.get("security"):
                 # X1 mqtt payload is inconsistent. Adjust it for consistent logging.
                 clean_msg = re.sub(r"\\n *", "", str(message.payload))
                 # And adjust all payload to be meet proper json syntax instead of being pythonized so I can feed it directly into an online json prettifier
-                clean_msg = re.sub(r"\'", "\"", str(clean_msg))
+                clean_msg = re.sub(r"\'", '"', str(clean_msg))
                 clean_msg = re.sub(r"True", "true", str(clean_msg))
                 clean_msg = re.sub(r"False", "false", str(clean_msg))
                 LOGGER.debug(f"Received data: {clean_msg}")
@@ -1146,7 +1251,7 @@ class BambuClient:
                 # device has connected/disconnected (e.g. turned on/off)
                 if json_data.get("event").get("event") == "client.connected":
                     LOGGER.debug("Client connected event received.")
-                    self._on_disconnect() # We aren't guaranteed to recieve a client.disconnected event.
+                    self._on_disconnect()  # We aren't guaranteed to recieve a client.disconnected event.
                     if self._uses_monitor_writer():
                         self._writer_connected(self, self._writer_generation + 1, True)
                     self._on_connect()
@@ -1160,35 +1265,53 @@ class BambuClient:
                     self._watchdog.received_data()
                 if json_data.get("print"):
                     if self._uses_monitor_writer():
-                        self._process_writer_report(self, self._writer_generation, json_data)
+                        self._process_writer_report(
+                            self, self._writer_generation, json_data
+                        )
                     self._device.print_update(data=json_data.get("print"))
                     snapshot_changed = False
-                    if "security" not in json_data and getattr(message, "retain", True) is False:
+                    if (
+                        "security" not in json_data
+                        and getattr(message, "retain", True) is False
+                    ):
                         with self._signing_lock:
-                            if (not self._signing_shutdown and self.client is monitor and
-                                    self._connect_generation == monitor_generation and
-                                    self._drying_snapshot_epoch == monitor_epoch):
-                                snapshot_changed = self._device.ams.record_drying_telemetry(
-                                    json_data["print"], received_at,
-                                    received_monotonic, self._drying_snapshot_requested_at)
+                            if (
+                                not self._signing_shutdown
+                                and self.client is monitor
+                                and self._connect_generation == monitor_generation
+                                and self._drying_snapshot_epoch == monitor_epoch
+                            ):
+                                snapshot_changed = (
+                                    self._device.ams.record_drying_telemetry(
+                                        json_data["print"],
+                                        received_at,
+                                        received_monotonic,
+                                        self._drying_snapshot_requested_at,
+                                    )
+                                )
                     if snapshot_changed:
                         self.callback("event_printer_data_update")
                     if (
-                        self._uses_monitor_writer() and self.command_authorization_required
+                        self._uses_monitor_writer()
+                        and self.command_authorization_required
                         and not self.command_signer.ready
                     ):
                         self._request_signer_provisioning()
                     if json_data.get("print").get("msg", 0) == 0:
-                        self._refreshed= False
-                elif json_data.get("info") and json_data.get("info").get("command") == "get_version":
+                        self._refreshed = False
+                elif (
+                    json_data.get("info")
+                    and json_data.get("info").get("command") == "get_version"
+                ):
                     self._device.info_update(data=json_data.get("info"))
                 elif json_data.get("system") and json_data.get("system").get("command"):
                     self._device.observe_system_command(data=json_data.get("system"))
                 elif json_data.get("security") and self._uses_monitor_writer():
-                    self._process_writer_report(self, self._writer_generation, json_data)
+                    self._process_writer_report(
+                        self, self._writer_generation, json_data
+                    )
                 elif json_data.get("update"):
                     self._device.info.name_update(data=json_data.get("update"))
-
 
         except Exception as e:
             # MQTT security reports contain credential material. Never dump a
@@ -1206,6 +1329,7 @@ class BambuClient:
         def unsubscribe():
             with self._project_observer_lock:
                 self._project_observers.pop(token, None)
+
         return unsubscribe
 
     def _notify_project_status(self, data, received_at, generation):
@@ -1213,20 +1337,34 @@ class BambuClient:
         if not isinstance(report, dict) or report.get("command") != "push_status":
             return
         fields = ("gcode_state", "subtask_name", "task_id", "subtask_id", "job_id")
-        snapshot = freeze({key: report[key] for key in fields if key in report and
-                           (type(report[key]) is int or
-                            (type(report[key]) is str and len(report[key]) <= 256))})
+        snapshot = freeze(
+            {
+                key: report[key]
+                for key in fields
+                if key in report
+                and (
+                    type(report[key]) is int
+                    or (type(report[key]) is str and len(report[key]) <= 256)
+                )
+            }
+        )
         with self._project_observer_lock:
             observers = tuple(self._project_observers.values())
         for observer in observers:
             try:
                 observer(snapshot, received_at, generation)
             except Exception as error:
-                LOGGER.warning("Project status observer failed (%s)", type(error).__name__)
+                LOGGER.warning(
+                    "Project status observer failed (%s)", type(error).__name__
+                )
 
     def _record_project_ingress(self, monitor, data, retained):
         """Revoke older captures before waiting on the signing lock."""
-        if retained is not False or not isinstance(data, dict) or not isinstance(data.get("print"), dict):
+        if (
+            retained is not False
+            or not isinstance(data, dict)
+            or not isinstance(data.get("print"), dict)
+        ):
             return None
         with self._project_ingress_lock:
             if monitor is not self.client:
@@ -1234,27 +1372,45 @@ class BambuClient:
             self._project_status_sequence += 1
             return self._project_status_sequence
 
-    def _collect_project_report(self, monitor, generation, epoch, data, received_at, *, status_token=None):
+    def _collect_project_report(
+        self, monitor, generation, epoch, data, received_at, *, status_token=None
+    ):
         """Capture only this monitor's fresh, non-retained reports."""
         if not isinstance(data, dict):
             return
         if status_token is None:
             status_token = self._record_project_ingress(monitor, data, False)
         with self._signing_lock:
-            if self.client is not monitor or self._connect_generation != generation or self._drying_snapshot_epoch != epoch:
+            if (
+                self.client is not monitor
+                or self._connect_generation != generation
+                or self._drying_snapshot_epoch != epoch
+            ):
                 return
             for collector in self._project_collectors:
-                if collector["monitor"] is not monitor or collector["generation"] != (generation, epoch):
+                if collector["monitor"] is not monitor or collector["generation"] != (
+                    generation,
+                    epoch,
+                ):
                     continue
                 info = data.get("info")
                 report = data.get("print")
                 accepted = False
-                if (received_at >= collector["version_requested"] and isinstance(info, dict) and
-                        info.get("command") == "get_version" and isinstance(info.get("module"), list)):
+                if (
+                    received_at >= collector["version_requested"]
+                    and isinstance(info, dict)
+                    and info.get("command") == "get_version"
+                    and isinstance(info.get("module"), list)
+                ):
                     collector["modules"] = freeze(info["module"])
                     collector["version_received_at"] = received_at
                     accepted = True
-                if received_at >= collector["status_requested"] and isinstance(report, dict) and report.get("command") == "push_status" and status_token is not None:
+                if (
+                    received_at >= collector["status_requested"]
+                    and isinstance(report, dict)
+                    and report.get("command") == "push_status"
+                    and status_token is not None
+                ):
                     collector["raw"] = freeze(report)
                     collector["status_received_at"] = received_at
                     collector["status_ingress_sequence"] = status_token
@@ -1265,11 +1421,22 @@ class BambuClient:
 
     def assert_project_preflight_current(self, snapshot):
         with self._signing_lock:
-            if (self._signing_shutdown or self._monitor_retired_event.is_set() or not self._connected or self.client is None or
-                    snapshot.generation != (self._connect_generation, self._drying_snapshot_epoch)):
-                raise RuntimeError("Fresh printer preflight expired after a connection change.")
+            if (
+                self._signing_shutdown
+                or self._monitor_retired_event.is_set()
+                or not self._connected
+                or self.client is None
+                or snapshot.generation
+                != (self._connect_generation, self._drying_snapshot_epoch)
+            ):
+                raise RuntimeError(
+                    "Fresh printer preflight expired after a connection change."
+                )
             now = time.monotonic()
-            if not (0 <= now - snapshot.status_received_at <= 5 and 0 <= now - snapshot.version_received_at <= 15):
+            if not (
+                0 <= now - snapshot.status_received_at <= 5
+                and 0 <= now - snapshot.version_received_at <= 15
+            ):
                 raise RuntimeError("Fresh printer preflight evidence expired.")
             with self._project_ingress_lock:
                 if snapshot.status_ingress_sequence != self._project_status_sequence:
@@ -1285,18 +1452,35 @@ class BambuClient:
 
     def collect_project_preflight(self, timeout=15.0, cancel_event=None):
         """Collect new observed identity and state; call from a worker thread."""
-        if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0 or timeout > 60:
+        if (
+            not isinstance(timeout, (int, float))
+            or not math.isfinite(timeout)
+            or timeout <= 0
+            or timeout > 60
+        ):
             raise ValueError("Invalid printer preflight timeout.")
         started = time.monotonic()
         with self._signing_lock:
             if self._signing_shutdown or not self._connected or self.client is None:
-                raise RuntimeError("Printer monitor is unavailable for fresh preflight.")
+                raise RuntimeError(
+                    "Printer monitor is unavailable for fresh preflight."
+                )
             monitor = self.client
-            if threading.current_thread() is self._mqtt or threading.current_thread() is getattr(monitor, "_thread", None):
-                raise RuntimeError("Fresh printer preflight cannot run in an MQTT callback.")
+            if (
+                threading.current_thread() is self._mqtt
+                or threading.current_thread() is getattr(monitor, "_thread", None)
+            ):
+                raise RuntimeError(
+                    "Fresh printer preflight cannot run in an MQTT callback."
+                )
             token = (self._connect_generation, self._drying_snapshot_epoch)
-            collector = {"monitor": monitor, "generation": token, "event": threading.Event(),
-                         "version_requested": float("inf"), "status_requested": float("inf")}
+            collector = {
+                "monitor": monitor,
+                "generation": token,
+                "event": threading.Event(),
+                "version_requested": float("inf"),
+                "status_requested": float("inf"),
+            }
             self._project_collectors.append(collector)
         try:
             with self._signing_lock:
@@ -1310,30 +1494,69 @@ class BambuClient:
                 if cancel_event is not None and cancel_event.is_set():
                     raise RuntimeError("Printer preflight was cancelled.")
                 with self._signing_lock:
-                    if self._signing_shutdown or not self._connected or self.client is not monitor or token != (self._connect_generation, self._drying_snapshot_epoch):
-                        raise RuntimeError("Printer connection changed during fresh preflight.")
+                    if (
+                        self._signing_shutdown
+                        or not self._connected
+                        or self.client is not monitor
+                        or token
+                        != (self._connect_generation, self._drying_snapshot_epoch)
+                    ):
+                        raise RuntimeError(
+                            "Printer connection changed during fresh preflight."
+                        )
                     raw, modules = collector.get("raw"), collector.get("modules")
                     if raw is not None and modules is not None:
-                        ota = [m for m in modules if isinstance(m, Mapping) and m.get("name") == "ota"]
+                        ota = [
+                            m
+                            for m in modules
+                            if isinstance(m, Mapping) and m.get("name") == "ota"
+                        ]
                         if len(ota) != 1 or ota[0].get("sn") != self._serial:
                             raise RuntimeError("Fresh printer identity did not match.")
                         product = ota[0].get("product_name")
                         normalized = _normalize_project_model(product)
-                        if normalized is None or normalized != _normalize_project_model(self._device_type):
+                        if normalized is None or normalized != _normalize_project_model(
+                            self._device_type
+                        ):
                             raise RuntimeError("Fresh printer model did not match.")
                         device = raw.get("device")
-                        nozzle = device.get("nozzle") if isinstance(device, Mapping) else None
-                        nozzles = nozzle.get("info") if isinstance(nozzle, Mapping) else None
-                        if (not isinstance(raw.get("gcode_state"), str) or type(raw.get("print_error")) is not int or
-                                not isinstance(raw.get("hms"), tuple) or
-                                (not nozzles and not raw.get("nozzle_diameter")) or
-                                ("ams" not in raw and "vt_tray" not in raw and
-                                 not _has_project_virtual_trays(raw.get("vir_slot")))):
-                            raise RuntimeError("Fresh printer preflight report is incomplete.")
-                        snapshot = ProjectPreflight(token, self._writer_generation if self._writer_available() and self.command_signer.ready else None,
-                                                    started, collector["received_at"], collector["status_received_at"],
-                                                    collector["version_received_at"], collector["status_ingress_sequence"],
-                                                    ota[0]["sn"], normalized, raw, modules)
+                        nozzle = (
+                            device.get("nozzle")
+                            if isinstance(device, Mapping)
+                            else None
+                        )
+                        nozzles = (
+                            nozzle.get("info") if isinstance(nozzle, Mapping) else None
+                        )
+                        if (
+                            not isinstance(raw.get("gcode_state"), str)
+                            or type(raw.get("print_error")) is not int
+                            or not isinstance(raw.get("hms"), tuple)
+                            or (not nozzles and not raw.get("nozzle_diameter"))
+                            or (
+                                "ams" not in raw
+                                and "vt_tray" not in raw
+                                and not _has_project_virtual_trays(raw.get("vir_slot"))
+                            )
+                        ):
+                            raise RuntimeError(
+                                "Fresh printer preflight report is incomplete."
+                            )
+                        snapshot = ProjectPreflight(
+                            token,
+                            self._writer_generation
+                            if self._writer_available() and self.command_signer.ready
+                            else None,
+                            started,
+                            collector["received_at"],
+                            collector["status_received_at"],
+                            collector["version_received_at"],
+                            collector["status_ingress_sequence"],
+                            ota[0]["sn"],
+                            normalized,
+                            raw,
+                            modules,
+                        )
                         self.assert_project_preflight_current(snapshot)
                         return snapshot
                     collector["event"].clear()
@@ -1351,26 +1574,49 @@ class BambuClient:
         return self._signed_write_transport
 
     def _uses_monitor_writer(self):
-        return (self._signed_write_transport is not None and
-                self._signed_write_transport == self._monitor_transport)
+        return (
+            self._signed_write_transport is not None
+            and self._signed_write_transport == self._monitor_transport
+        )
 
     def _writer_credentials_available(self):
         if self._signed_write_transport == "local":
             return bool(self.host and self._access_code)
         if self._signed_write_transport == "cloud":
-            return bool(self._username and self._auth_token and self._config.get("region") in
-                        {"AsiaPacific", "China", "Europe", "NorthAmerica", "Other"})
+            return bool(
+                self._username
+                and self._auth_token
+                and self._config.get("region")
+                in {"AsiaPacific", "China", "Europe", "NorthAmerica", "Other"}
+            )
         return False
 
     def _writer_available(self):
-        return ((not self._account_reauth_pending or self._signed_write_transport!='cloud') and not self._writer_retired_event.is_set() and not self._transport_retired and self._writer_credentials_available() and self._writer_ready and
-                (self.client is not None if self._uses_monitor_writer() else
-                 self._writer_channel is not None))
+        return (
+            (
+                not self._account_reauth_pending
+                or self._signed_write_transport != "cloud"
+            )
+            and not self._writer_retired_event.is_set()
+            and not self._transport_retired
+            and self._writer_credentials_available()
+            and self._writer_ready
+            and (
+                self.client is not None
+                if self._uses_monitor_writer()
+                else self._writer_channel is not None
+            )
+        )
 
     def _writer_connected(self, source, generation, success):
         with self._signing_lock:
-            if (self._writer_retired_event.is_set() or self._signing_shutdown or generation <= self._writer_generation or
-                    source is not (self if self._uses_monitor_writer() else self._writer_channel)):
+            if (
+                self._writer_retired_event.is_set()
+                or self._signing_shutdown
+                or generation <= self._writer_generation
+                or source
+                is not (self if self._uses_monitor_writer() else self._writer_channel)
+            ):
                 return
             was_ready = self.command_signer.ready
             self._writer_generation = generation
@@ -1383,7 +1629,11 @@ class BambuClient:
 
     def _writer_disconnected(self, source, generation):
         with self._signing_lock:
-            if source is not (self if self._uses_monitor_writer() else self._writer_channel) or generation != self._writer_generation:
+            if (
+                source
+                is not (self if self._uses_monitor_writer() else self._writer_channel)
+                or generation != self._writer_generation
+            ):
                 return
             was_ready = self.command_signer.ready
             self._writer_ready = False
@@ -1396,8 +1646,14 @@ class BambuClient:
 
     def _writer_subscribed(self, source, generation, success):
         with self._signing_lock:
-            if (self._writer_retired_event.is_set() or self._signing_shutdown or source is not (self if self._uses_monitor_writer() else self._writer_channel)
-                    or generation != self._writer_generation or not self._writer_connack):
+            if (
+                self._writer_retired_event.is_set()
+                or self._signing_shutdown
+                or source
+                is not (self if self._uses_monitor_writer() else self._writer_channel)
+                or generation != self._writer_generation
+                or not self._writer_connack
+            ):
                 return
             self._writer_ready = success
         if success:
@@ -1406,11 +1662,16 @@ class BambuClient:
             self.callback("event_printer_signer_unavailable")
 
     def on_subscribe(self, client, userdata, mid, granted_qos, properties=None):
-        if ((client is not None and client is not self.client) or
-                not self._uses_monitor_writer() or mid != self._writer_subscribe_mid):
+        if (
+            (client is not None and client is not self.client)
+            or not self._uses_monitor_writer()
+            or mid != self._writer_subscribe_mid
+        ):
             return
         self._writer_subscribe_mid = None
-        success = bool(granted_qos) and all(int(code) in (0, 1, 2) for code in granted_qos)
+        success = bool(granted_qos) and all(
+            int(code) in (0, 1, 2) for code in granted_qos
+        )
         self._writer_subscribed(self, self._writer_generation, success)
 
     def _writer_message(self, source, generation, payload):
@@ -1423,9 +1684,13 @@ class BambuClient:
     def _process_writer_report(self, source, generation, data):
         event = None
         with self._signing_lock:
-            if (self._signing_shutdown or not self._writer_ready or
-                    source is not (self if self._uses_monitor_writer() else self._writer_channel) or
-                    generation != self._writer_generation):
+            if (
+                self._signing_shutdown
+                or not self._writer_ready
+                or source
+                is not (self if self._uses_monitor_writer() else self._writer_channel)
+                or generation != self._writer_generation
+            ):
                 return
             if data.get("security"):
                 try:
@@ -1434,7 +1699,9 @@ class BambuClient:
                 except CommandSigningError:
                     LOGGER.warning("Printer certificate trust validation failed")
                     event = "event_printer_signer_unavailable"
-            elif data.get("print") and self.command_signer.handle_print_report(data["print"]):
+            elif data.get("print") and self.command_signer.handle_print_report(
+                data["print"]
+            ):
                 event = "event_printer_signer_unavailable"
             elif data.get("event", {}).get("event") == "client.disconnected":
                 self.command_signer.reset_session()
@@ -1452,7 +1719,9 @@ class BambuClient:
     def _publish_writer_payload(self, payload):
         if not self._writer_available():
             return False
-        client = self.client if self._uses_monitor_writer() else self._writer_channel.client
+        client = (
+            self.client if self._uses_monitor_writer() else self._writer_channel.client
+        )
         try:
             return client.publish(f"device/{self._serial}/request", payload).rc == 0
         except Exception as error:
@@ -1469,57 +1738,107 @@ class BambuClient:
     def cloud_account_authorized(self):
         """Cloud HTTP authority can be fenced independently of a LAN writer."""
         with self._signing_lock:
-            return not self._signing_shutdown and not self._account_reauth_pending and bool(self._auth_token)
+            return (
+                not self._signing_shutdown
+                and not self._account_reauth_pending
+                and bool(self._auth_token)
+            )
 
     @property
     def command_authorization_required(self):
         """Never trust a missing or downgraded firmware flag to relax consent."""
         with self._signing_lock:
             print_fun = getattr(self._device, "print_fun", None)
-            return (self._signed_controls_selected or
-                    bool(getattr(print_fun, "mqtt_signature_required", False)))
+            return self._signed_controls_selected or bool(
+                getattr(print_fun, "mqtt_signature_required", False)
+            )
 
     @property
     def signed_controls_configured(self):
         with self._signing_lock:
-            return not self._signing_shutdown and self._signing_scope == "controls" and self._writer_credentials_available() and self.command_signer.configured
+            return (
+                not self._signing_shutdown
+                and self._signing_scope == "controls"
+                and self._writer_credentials_available()
+                and self.command_signer.configured
+            )
 
     @property
     def signed_controls_ready(self):
         with self._signing_lock:
-            return not self._signing_shutdown and self._signing_scope == "controls" and self._writer_available() and self.command_signer.ready
+            return (
+                not self._signing_shutdown
+                and self._signing_scope == "controls"
+                and self._writer_available()
+                and self.command_signer.ready
+            )
 
     @property
     def signed_fans_configured(self):
         with self._signing_lock:
-            return not self._signing_shutdown and self._signing_scope in ("fans", "controls") and self._writer_credentials_available() and self.command_signer.configured
+            return (
+                not self._signing_shutdown
+                and self._signing_scope in ("fans", "controls")
+                and self._writer_credentials_available()
+                and self.command_signer.configured
+            )
 
     @property
     def signed_fans_ready(self):
         with self._signing_lock:
-            return not self._signing_shutdown and self._signing_scope in ("fans", "controls") and self._writer_available() and self.command_signer.ready
+            return (
+                not self._signing_shutdown
+                and self._signing_scope in ("fans", "controls")
+                and self._writer_available()
+                and self.command_signer.ready
+            )
 
     def signing_status(self):
         """Stable, secret-free status shared by diagnostics and repair handling."""
         with self._signing_lock:
             if self._transport_retired or self._writer_retired_event.is_set():
-                status = {"reason": "transport_retired", "configured": False, "ready": False,
-                          "review_due": False, "valid_until": None, "crl_stale": False}
+                status = {
+                    "reason": "transport_retired",
+                    "configured": False,
+                    "ready": False,
+                    "review_due": False,
+                    "valid_until": None,
+                    "crl_stale": False,
+                }
             elif self._signing_shutdown:
-                status = {"reason": "disabled", "configured": False, "ready": False,
-                          "review_due": False, "valid_until": None, "crl_stale": False}
+                status = {
+                    "reason": "disabled",
+                    "configured": False,
+                    "ready": False,
+                    "review_due": False,
+                    "valid_until": None,
+                    "crl_stale": False,
+                }
             elif self._signer_credentials_rejected:
-                status = {"reason": "credentials_invalid", "configured": False, "ready": False,
-                          "review_due": False, "valid_until": None, "crl_stale": False}
+                status = {
+                    "reason": "credentials_invalid",
+                    "configured": False,
+                    "ready": False,
+                    "review_due": False,
+                    "valid_until": None,
+                    "crl_stale": False,
+                }
             else:
                 status = self.command_signer.status()
-            status.update(monitor_transport=self._monitor_transport,
-                          write_transport=self._signed_write_transport,
-                          transport_connected=self._writer_ready,
-                          refresh=self._signing_refresh_status)
-            if (self._signing_scope != "disabled" and not self._writer_credentials_available()
-                    and not self._signing_shutdown):
-                status.update(reason="transport_unavailable", configured=False, ready=False)
+            status.update(
+                monitor_transport=self._monitor_transport,
+                write_transport=self._signed_write_transport,
+                transport_connected=self._writer_ready,
+                refresh=self._signing_refresh_status,
+            )
+            if (
+                self._signing_scope != "disabled"
+                and not self._writer_credentials_available()
+                and not self._signing_shutdown
+            ):
+                status.update(
+                    reason="transport_unavailable", configured=False, ready=False
+                )
             elif not self._writer_ready:
                 status["ready"] = False
             return status
@@ -1532,6 +1851,7 @@ class BambuClient:
     def refresh_signing_credentials(self, original, generation, response):
         """Atomically activate a verified refresh without reloading the entry."""
         from pathlib import Path
+
         from .signing_refresh import RefreshError, apply_refresh
 
         with self._signing_lock:
@@ -1553,7 +1873,9 @@ class BambuClient:
                 self.command_signer.disable()
                 self._signer_credentials_rejected = True
             else:
-                self.command_signer = CommandSigner(directory, expected_serial=self._serial)
+                self.command_signer = CommandSigner(
+                    directory, expected_serial=self._serial
+                )
                 self._signer_credentials_rejected = False
             self._last_signer_provision_attempt = 0.0
         self.callback("event_printer_signer_unavailable")
@@ -1563,7 +1885,8 @@ class BambuClient:
 
     def import_signing_credentials(self, archive, directory):
         """Serialize explicit imports with signing, shutdown and publication settlement."""
-        from .signing_store import import_credentials, CredentialImportError
+        from .signing_store import CredentialImportError, import_credentials
+
         with self._signing_lock:
             if self._signing_shutdown:
                 raise CredentialImportError("signing_entry_unavailable")
@@ -1579,10 +1902,13 @@ class BambuClient:
             self.command_signer.disable()
             return result
 
-    def provision_signing_credentials(self, directory, material, bootstrap, generation=None):
+    def provision_signing_credentials(
+        self, directory, material, bootstrap, generation=None
+    ):
         """Commit one validated issued generation only while publications are settled."""
         from pathlib import Path
-        from .signing_store import commit_credentials, CredentialImportError
+
+        from .signing_store import CredentialImportError, commit_credentials
 
         with self._signing_lock:
             if self._signing_shutdown:
@@ -1591,7 +1917,12 @@ class BambuClient:
                 return "busy"
             directory = Path(directory)
             try:
-                commit_credentials(material, directory, bootstrap=bootstrap, expected_generation=generation)
+                commit_credentials(
+                    material,
+                    directory,
+                    bootstrap=bootstrap,
+                    expected_generation=generation,
+                )
             except CredentialImportError as error:
                 if str(error) == "signing_commit_uncertain":
                     self.command_signer.disable()
@@ -1639,10 +1970,12 @@ class BambuClient:
         try:
             sock = client.socket()
             if sock is not None:
-                try: sock.shutdown(socket.SHUT_RDWR)
-                except OSError: pass
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
                 sock.close()
-        except (AttributeError, OSError):
+        except AttributeError, OSError:
             pass
         try:
             client.disconnect()
@@ -1650,8 +1983,11 @@ class BambuClient:
             pass
         if self._signing_lock.acquire(timeout=0.05):
             try:
-                current = (self.client is client if monitor else
-                           getattr(self._writer_channel, "client", None) is client)
+                current = (
+                    self.client is client
+                    if monitor
+                    else getattr(self._writer_channel, "client", None) is client
+                )
                 if current:
                     if not monitor or shared:
                         self._transport_retired = True
@@ -1676,10 +2012,22 @@ class BambuClient:
     def _retire_pending_writer(self, client, generation):
         return self._retire_pending_client(client, monitor=self._uses_monitor_writer())
 
-    def _publish_signed_receipt(self, make_payload, *, expected_generation=None, timeout=5.0,
-                                cancel_event=None, publication_guard=None):
+    def _publish_signed_receipt(
+        self,
+        make_payload,
+        *,
+        expected_generation=None,
+        timeout=5.0,
+        cancel_event=None,
+        publication_guard=None,
+    ):
         """Prevent credential activation while a signed write is unsettled."""
-        if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0 or timeout > 60:
+        if (
+            not isinstance(timeout, (int, float))
+            or not math.isfinite(timeout)
+            or timeout <= 0
+            or timeout > 60
+        ):
             raise ValueError("Invalid publication timeout.")
         deadline = time.monotonic() + timeout
         if not self._signing_lock.acquire(timeout=timeout):
@@ -1693,37 +2041,76 @@ class BambuClient:
             if remaining <= 0:
                 return PublishReceipt("not_sent")
             return self._publish_signed_receipt_inner(
-                make_payload, expected_generation=expected_generation, timeout=remaining,
-                cancel_event=cancel_event, publication_guard=publication_guard,
+                make_payload,
+                expected_generation=expected_generation,
+                timeout=remaining,
+                cancel_event=cancel_event,
+                publication_guard=publication_guard,
             )
         finally:
             self._publication_finished()
 
-    def _publish_signed_receipt_inner(self, make_payload, *, expected_generation=None, timeout=5.0,
-                                      cancel_event=None, publication_guard=None):
-        if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0 or timeout > 60:
+    def _publish_signed_receipt_inner(
+        self,
+        make_payload,
+        *,
+        expected_generation=None,
+        timeout=5.0,
+        cancel_event=None,
+        publication_guard=None,
+    ):
+        if (
+            not isinstance(timeout, (int, float))
+            or not math.isfinite(timeout)
+            or timeout <= 0
+            or timeout > 60
+        ):
             raise ValueError("Invalid publication timeout.")
         deadline = time.monotonic() + timeout
         handed_off = False
         client = None
         generation = None
         try:
-            if not self._signing_lock.acquire(timeout=max(0, deadline - time.monotonic())):
+            if not self._signing_lock.acquire(
+                timeout=max(0, deadline - time.monotonic())
+            ):
                 return PublishReceipt("not_sent")
             try:
                 if self._signing_shutdown or not self._writer_available():
                     return PublishReceipt("not_sent")
-                client = self.client if self._uses_monitor_writer() else self._writer_channel.client
-                if threading.current_thread() is self._mqtt or threading.current_thread() is getattr(client, "_thread", None):
+                client = (
+                    self.client
+                    if self._uses_monitor_writer()
+                    else self._writer_channel.client
+                )
+                if (
+                    threading.current_thread() is self._mqtt
+                    or threading.current_thread() is getattr(client, "_thread", None)
+                ):
                     return PublishReceipt("not_sent")
                 generation = self._writer_generation
-                if expected_generation is not None and expected_generation != generation:
+                if (
+                    expected_generation is not None
+                    and expected_generation != generation
+                ):
                     return PublishReceipt("not_sent", generation)
                 payload = make_payload()
-                with publication_guard() if publication_guard is not None else nullcontext():
-                    if (time.monotonic() >= deadline or (cancel_event is not None and cancel_event.is_set()) or
-                            self._signing_shutdown or not self._writer_available() or generation != self._writer_generation or
-                            (expected_generation is not None and expected_generation != generation)):
+                with (
+                    publication_guard()
+                    if publication_guard is not None
+                    else nullcontext()
+                ):
+                    if (
+                        time.monotonic() >= deadline
+                        or (cancel_event is not None and cancel_event.is_set())
+                        or self._signing_shutdown
+                        or not self._writer_available()
+                        or generation != self._writer_generation
+                        or (
+                            expected_generation is not None
+                            and expected_generation != generation
+                        )
+                    ):
                         return PublishReceipt("not_sent", generation)
                     handed_off = True
                     info = client.publish(f"device/{self._serial}/request", payload)
@@ -1735,18 +2122,39 @@ class BambuClient:
             LOGGER.warning("Signed publication failed (%s)", type(error).__name__)
             if not handed_off:
                 return PublishReceipt("not_sent", generation)
-            return PublishReceipt("unknown", generation, self._retire_pending_writer(client, generation))
+            return PublishReceipt(
+                "unknown", generation, self._retire_pending_writer(client, generation)
+            )
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0 or (cancel_event is not None and cancel_event.is_set()):
-                return PublishReceipt("unknown", generation, self._retire_pending_writer(client, generation))
+                return PublishReceipt(
+                    "unknown",
+                    generation,
+                    self._retire_pending_writer(client, generation),
+                )
             if not self._signing_lock.acquire(timeout=remaining):
-                return PublishReceipt("unknown", generation, self._retire_pending_writer(client, generation))
+                return PublishReceipt(
+                    "unknown",
+                    generation,
+                    self._retire_pending_writer(client, generation),
+                )
             try:
-                current = (not self._signing_shutdown and self._writer_available() and generation == self._writer_generation and
-                           client is (self.client if self._uses_monitor_writer() else getattr(self._writer_channel, "client", None)) and
-                           self._signing_scope in ("fans", "controls") and self.command_signer.ready and
-                           time.monotonic() < deadline and not (cancel_event is not None and cancel_event.is_set()))
+                current = (
+                    not self._signing_shutdown
+                    and self._writer_available()
+                    and generation == self._writer_generation
+                    and client
+                    is (
+                        self.client
+                        if self._uses_monitor_writer()
+                        else getattr(self._writer_channel, "client", None)
+                    )
+                    and self._signing_scope in ("fans", "controls")
+                    and self.command_signer.ready
+                    and time.monotonic() < deadline
+                    and not (cancel_event is not None and cancel_event.is_set())
+                )
                 if current:
                     try:
                         if info.is_published():
@@ -1756,61 +2164,121 @@ class BambuClient:
             finally:
                 self._signing_lock.release()
             if not current:
-                return PublishReceipt("unknown", generation, self._retire_pending_writer(client, generation))
+                return PublishReceipt(
+                    "unknown",
+                    generation,
+                    self._retire_pending_writer(client, generation),
+                )
             time.sleep(min(0.01, max(0, deadline - time.monotonic())))
 
-    def publish_with_receipt(self, msg, *, expected_generation=None, timeout=5.0, cancel_event=None, publication_guard=None):
+    def publish_with_receipt(
+        self,
+        msg,
+        *,
+        expected_generation=None,
+        timeout=5.0,
+        cancel_event=None,
+        publication_guard=None,
+    ):
         """Publish one authorized command and report local QoS 0 delivery truth."""
         if not isinstance(msg, dict) or "print" not in msg:
             return PublishReceipt("not_sent")
+
         def sign():
-            if self._signing_scope != "controls" or not self.command_authorization_required:
+            if (
+                self._signing_scope != "controls"
+                or not self.command_authorization_required
+            ):
                 raise RuntimeError("Signed control is unavailable.")
             return self.command_signer.sign_print_command(msg)
-        return self._publish_signed_receipt(sign, expected_generation=expected_generation, timeout=timeout,
-                                            cancel_event=cancel_event, publication_guard=publication_guard)
+
+        return self._publish_signed_receipt(
+            sign,
+            expected_generation=expected_generation,
+            timeout=timeout,
+            cancel_event=cancel_event,
+            publication_guard=publication_guard,
+        )
 
     def _retire_pending_monitor(self, client):
         return self._retire_pending_client(client, monitor=True)
 
-    def publish_service_with_receipt(self, msg, *, timeout=5.0, cancel_event=None, publication_guard=None):
+    def publish_service_with_receipt(
+        self, msg, *, timeout=5.0, cancel_event=None, publication_guard=None
+    ):
         """Bound a service enqueue and report local write, not printer acceptance."""
-        if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0 or timeout > 60:
+        if (
+            not isinstance(timeout, (int, float))
+            or not math.isfinite(timeout)
+            or timeout <= 0
+            or timeout > 60
+        ):
             raise ValueError("Invalid publication timeout.")
         deadline = time.monotonic() + timeout
         if not self._signing_lock.acquire(timeout=max(0, deadline - time.monotonic())):
             return PublishReceipt("not_sent")
         try:
-            signed = isinstance(msg, dict) and "print" in msg and self.command_authorization_required
+            signed = (
+                isinstance(msg, dict)
+                and "print" in msg
+                and self.command_authorization_required
+            )
         finally:
             self._signing_lock.release()
         if signed:
             remaining = deadline - time.monotonic()
             if remaining <= 0 or (cancel_event is not None and cancel_event.is_set()):
                 return PublishReceipt("not_sent")
-            return self.publish_with_receipt(msg, timeout=remaining, cancel_event=cancel_event,
-                                             publication_guard=publication_guard)
+            return self.publish_with_receipt(
+                msg,
+                timeout=remaining,
+                cancel_event=cancel_event,
+                publication_guard=publication_guard,
+            )
         try:
             payload = json.dumps(msg)
-        except (TypeError, ValueError, OverflowError):
+        except TypeError, ValueError, OverflowError:
             return PublishReceipt("not_sent")
         handed_off = False
         client = None
         generation = None
         try:
-            if not self._signing_lock.acquire(timeout=max(0, deadline - time.monotonic())):
+            if not self._signing_lock.acquire(
+                timeout=max(0, deadline - time.monotonic())
+            ):
                 return PublishReceipt("not_sent")
             try:
                 client = self.client
                 generation = (self._connect_generation, self._drying_snapshot_epoch)
-                if (client is None or not self._connected or self._signing_shutdown or self._monitor_retired_event.is_set() or
-                        threading.current_thread() is self._mqtt or threading.current_thread() is getattr(client, "_thread", None)):
+                if (
+                    client is None
+                    or not self._connected
+                    or self._signing_shutdown
+                    or self._monitor_retired_event.is_set()
+                    or threading.current_thread() is self._mqtt
+                    or threading.current_thread() is getattr(client, "_thread", None)
+                ):
                     return PublishReceipt("not_sent")
-                with publication_guard() if publication_guard is not None else nullcontext():
-                    if (time.monotonic() >= deadline or (cancel_event is not None and cancel_event.is_set()) or
-                            self.client is not client or not self._connected or self._signing_shutdown or self._monitor_retired_event.is_set() or
-                            generation != (self._connect_generation, self._drying_snapshot_epoch) or
-                            (isinstance(msg, dict) and "print" in msg and self.command_authorization_required)):
+                with (
+                    publication_guard()
+                    if publication_guard is not None
+                    else nullcontext()
+                ):
+                    if (
+                        time.monotonic() >= deadline
+                        or (cancel_event is not None and cancel_event.is_set())
+                        or self.client is not client
+                        or not self._connected
+                        or self._signing_shutdown
+                        or self._monitor_retired_event.is_set()
+                        or generation
+                        != (self._connect_generation, self._drying_snapshot_epoch)
+                        or (
+                            isinstance(msg, dict)
+                            and "print" in msg
+                            and self.command_authorization_required
+                        )
+                    ):
                         return PublishReceipt("not_sent")
                     handed_off = True
                     info = client.publish(f"device/{self._serial}/request", payload)
@@ -1822,17 +2290,33 @@ class BambuClient:
             LOGGER.warning("Service publication failed (%s)", type(error).__name__)
             if not handed_off:
                 return PublishReceipt("not_sent")
-            return PublishReceipt("unknown", reload_required=self._retire_pending_monitor(client))
+            return PublishReceipt(
+                "unknown", reload_required=self._retire_pending_monitor(client)
+            )
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0 or (cancel_event is not None and cancel_event.is_set()):
-                return PublishReceipt("unknown", reload_required=self._retire_pending_monitor(client))
+                return PublishReceipt(
+                    "unknown", reload_required=self._retire_pending_monitor(client)
+                )
             if not self._signing_lock.acquire(timeout=remaining):
-                return PublishReceipt("unknown", reload_required=self._retire_pending_monitor(client))
+                return PublishReceipt(
+                    "unknown", reload_required=self._retire_pending_monitor(client)
+                )
             try:
-                current = (not self._signing_shutdown and not self._monitor_retired_event.is_set() and self._connected and
-                           self.client is client and generation == (self._connect_generation, self._drying_snapshot_epoch))
-                current = current and time.monotonic() < deadline and not (cancel_event is not None and cancel_event.is_set())
+                current = (
+                    not self._signing_shutdown
+                    and not self._monitor_retired_event.is_set()
+                    and self._connected
+                    and self.client is client
+                    and generation
+                    == (self._connect_generation, self._drying_snapshot_epoch)
+                )
+                current = (
+                    current
+                    and time.monotonic() < deadline
+                    and not (cancel_event is not None and cancel_event.is_set())
+                )
                 if current:
                     try:
                         if info.is_published():
@@ -1842,32 +2326,52 @@ class BambuClient:
             finally:
                 self._signing_lock.release()
             if not current:
-                return PublishReceipt("unknown", reload_required=self._retire_pending_monitor(client))
+                return PublishReceipt(
+                    "unknown", reload_required=self._retire_pending_monitor(client)
+                )
             time.sleep(min(0.01, max(0, deadline - time.monotonic())))
 
     def publish_fan(self, fan: FansEnum, percentage: float) -> bool:
         """Sign typed legacy fans, or the X2D secondary fan with controls consent."""
-        if type(fan) is not FansEnum or fan not in (FansEnum.PART_COOLING, FansEnum.AUXILIARY,
-                FansEnum.CHAMBER, FansEnum.SECONDARY_AUXILIARY):
+        if type(fan) is not FansEnum or fan not in (
+            FansEnum.PART_COOLING,
+            FansEnum.AUXILIARY,
+            FansEnum.CHAMBER,
+            FansEnum.SECONDARY_AUXILIARY,
+        ):
             return False
+
         def sign():
             if self._signing_scope not in ("fans", "controls"):
                 raise RuntimeError("Signed fan control is unavailable.")
             if fan == FansEnum.SECONDARY_AUXILIARY:
-                if self._signing_scope != "controls" or self._device_type != "X2D" or type(percentage) not in (int, float) or not math.isfinite(percentage) or not 0 <= percentage <= 100:
+                if (
+                    self._signing_scope != "controls"
+                    or self._device_type != "X2D"
+                    or type(percentage) not in (int, float)
+                    or not math.isfinite(percentage)
+                    or not 0 <= percentage <= 100
+                ):
                     raise ValueError("Invalid fan control.")
-                return self.command_signer.sign_print_command(fan_percentage_to_gcode(fan, percentage))
+                return self.command_signer.sign_print_command(
+                    fan_percentage_to_gcode(fan, percentage)
+                )
             return self.command_signer.sign_fan_command(int(fan), percentage)
+
         return self._publish_signed_receipt(sign).status == "locally_written"
 
     def publish(self, msg):
         """Keep bool compatibility while signed QoS 0 requires local completion."""
-        if isinstance(msg, dict) and "print" in msg and self.command_authorization_required:
+        if (
+            isinstance(msg, dict)
+            and "print" in msg
+            and self.command_authorization_required
+        ):
             return self.publish_with_receipt(msg).status == "locally_written"
         try:
             with self._signing_lock:
                 return self._publish_payload(json.dumps(msg))
-        except (TypeError, ValueError, OverflowError):
+        except TypeError, ValueError, OverflowError:
             return False
 
     def _publish_payload(self, payload):
@@ -2018,7 +2522,7 @@ class BambuClient:
             """Called when MQTT Disconnects"""
             LOGGER.debug("try_on_disconnect: Lost connection to the printer")
             if (result_code == 0):
-                LOGGER.debug(f"Printer disconnected cleanly")
+                LOGGER.debug("Printer disconnected cleanly")
             else:
                 LOGGER.warning(f"Printer disconnected with error code: {result_code}")
                 result.put(result_code)

@@ -1037,7 +1037,9 @@ def _external_spool_attributes(model, spool_index: int) -> dict:
         "nozzle_temp_min": spool.nozzle_temp_min,
         "nozzle_temp_max": spool.nozzle_temp_max,
         "remaining_weight_g": spool.remaining_weight_g,
-        "remaining_weight_source": "printer_report" if spool.remaining_weight_g is not None else None,
+        "remaining_weight_source": "printer_report"
+        if spool.remaining_weight_g is not None
+        else None,
         "remain": spool.remain,
         "remain_enabled": spool.remain_enabled,
         "tag_uid": spool.tag_uid,
@@ -1080,20 +1082,37 @@ AMS_SENSORS: tuple[BambuLabAMSSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:clipboard-clock-outline",
-        exists_fn=lambda coordinator, index: coordinator.get_model().supports_feature(Features.AMS_DRYING) and
-            coordinator.get_model().ams.data[index].model in ("AMS 2 Pro", "AMS HT"),
-        available_fn=lambda self: self.coordinator.get_model().ams.data[self.index].drying_telemetry is not None,
-        value_fn=lambda self: (self.coordinator.get_model().ams.data[self.index].drying_telemetry.received_at
-                               if self.coordinator.get_model().ams.data[self.index].drying_telemetry else None),
-        extra_attributes=lambda self: (self.coordinator.get_model().ams.data[self.index].drying_telemetry.attributes()
-                                       if self.coordinator.get_model().ams.data[self.index].drying_telemetry else {}),
+        exists_fn=lambda coordinator, index: (
+            coordinator.get_model().supports_feature(Features.AMS_DRYING)
+            and coordinator.get_model().ams.data[index].model in ("AMS 2 Pro", "AMS HT")
+        ),
+        available_fn=lambda self: (
+            self.coordinator.get_model().ams.data[self.index].drying_telemetry
+            is not None
+        ),
+        value_fn=lambda self: (
+            self.coordinator.get_model()
+            .ams.data[self.index]
+            .drying_telemetry.received_at
+            if self.coordinator.get_model().ams.data[self.index].drying_telemetry
+            else None
+        ),
+        extra_attributes=lambda self: (
+            self.coordinator.get_model()
+            .ams.data[self.index]
+            .drying_telemetry.attributes()
+            if self.coordinator.get_model().ams.data[self.index].drying_telemetry
+            else {}
+        ),
     ),
     BambuLabAMSSensorEntityDescription(
         key="humidity_index",
         translation_key="humidity_index",
         icon="mdi:water-percent",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda self: 6 - self.coordinator.get_model().ams.data[self.index].humidity_index
+        value_fn=lambda self: (
+            6 - self.coordinator.get_model().ams.data[self.index].humidity_index
+        ),
         # We subtract from 6 to match the new Bambu Handy/Studio presentation of 1 = dry, 5 = wet while the printer sends 1 = wet, 5 = dry
     ),
     BambuLabAMSSensorEntityDescription(
@@ -1102,7 +1121,7 @@ AMS_SENSORS: tuple[BambuLabAMSSensorEntityDescription, ...] = (
         icon="mdi:swap-horizontal",
         device_class=SensorDeviceClass.ENUM,
         options=AMS_STATUS_OPTIONS,
-        value_fn=lambda self: self.coordinator.get_model().ams.data[self.index].status
+        value_fn=lambda self: self.coordinator.get_model().ams.data[self.index].status,
     ),
     BambuLabAMSSensorEntityDescription(
         key="humidity",
@@ -1110,8 +1129,12 @@ AMS_SENSORS: tuple[BambuLabAMSSensorEntityDescription, ...] = (
         native_unit_of_measurement=PERCENTAGE,
         device_class=SensorDeviceClass.HUMIDITY,
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda self: self.coordinator.get_model().ams.data[self.index].humidity,
-        exists_fn=lambda coordinator, index: coordinator.get_model().supports_feature(Features.AMS_HUMIDITY)
+        value_fn=lambda self: (
+            self.coordinator.get_model().ams.data[self.index].humidity
+        ),
+        exists_fn=lambda coordinator, index: coordinator.get_model().supports_feature(
+            Features.AMS_HUMIDITY
+        ),
     ),
     BambuLabAMSSensorEntityDescription(
         key="temperature",
@@ -1121,8 +1144,12 @@ AMS_SENSORS: tuple[BambuLabAMSSensorEntityDescription, ...] = (
         suggested_display_precision=0,
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda self: self.coordinator.get_model().ams.data[self.index].temperature,
-        exists_fn=lambda coordinator, index: coordinator.get_model().supports_feature(Features.AMS_TEMPERATURE)
+        value_fn=lambda self: (
+            self.coordinator.get_model().ams.data[self.index].temperature
+        ),
+        exists_fn=lambda coordinator, index: coordinator.get_model().supports_feature(
+            Features.AMS_TEMPERATURE
+        ),
     ),
     BambuLabAMSSensorEntityDescription(
         key="remaining_drying_time",
@@ -1132,9 +1159,14 @@ AMS_SENSORS: tuple[BambuLabAMSSensorEntityDescription, ...] = (
         suggested_display_precision=3,
         icon="mdi:fan-clock",
         device_class=SensorDeviceClass.DURATION,
-        value_fn=lambda self: self.coordinator.get_model().ams.data[self.index].drying_time,
-        exists_fn=lambda coordinator, index: coordinator.get_model().supports_feature(Features.AMS_DRYING) and
-                                             coordinator.get_model().ams.data[index].model in ["AMS 2 Pro", "AMS HT", "AMS 3H"],
+        value_fn=lambda self: (
+            self.coordinator.get_model().ams.data[self.index].drying_time
+        ),
+        exists_fn=lambda coordinator, index: (
+            coordinator.get_model().supports_feature(Features.AMS_DRYING)
+            and coordinator.get_model().ams.data[index].model
+            in ["AMS 2 Pro", "AMS HT", "AMS 3H"]
+        ),
     ),
     BambuLabAMSSensorEntityDescription(
         key="drying_temperature",
@@ -1144,9 +1176,13 @@ AMS_SENSORS: tuple[BambuLabAMSSensorEntityDescription, ...] = (
         suggested_display_precision=0,
         icon="mdi:thermometer",
         device_class=SensorDeviceClass.TEMPERATURE,
-        value_fn=lambda self: self.coordinator.get_model().ams.data[self.index].drying_temperature or None,
-        exists_fn=lambda coordinator, index: coordinator.get_model().supports_feature(Features.AMS_DRYING_SETTINGS) and
-                                             coordinator.get_model().ams.data[index].model in ["AMS 2 Pro", "AMS HT"],
+        value_fn=lambda self: (
+            self.coordinator.get_model().ams.data[self.index].drying_temperature or None
+        ),
+        exists_fn=lambda coordinator, index: (
+            coordinator.get_model().supports_feature(Features.AMS_DRYING_SETTINGS)
+            and coordinator.get_model().ams.data[index].model in ["AMS 2 Pro", "AMS HT"]
+        ),
     ),
     BambuLabAMSSensorEntityDescription(
         key="drying_duration",
@@ -1155,17 +1191,25 @@ AMS_SENSORS: tuple[BambuLabAMSSensorEntityDescription, ...] = (
         suggested_display_precision=0,
         icon="mdi:timer-outline",
         device_class=SensorDeviceClass.DURATION,
-        value_fn=lambda self: self.coordinator.get_model().ams.data[self.index].drying_duration or None,
-        exists_fn=lambda coordinator, index: coordinator.get_model().supports_feature(Features.AMS_DRYING_SETTINGS) and
-                                             coordinator.get_model().ams.data[index].model in ["AMS 2 Pro", "AMS HT"],
+        value_fn=lambda self: (
+            self.coordinator.get_model().ams.data[self.index].drying_duration or None
+        ),
+        exists_fn=lambda coordinator, index: (
+            coordinator.get_model().supports_feature(Features.AMS_DRYING_SETTINGS)
+            and coordinator.get_model().ams.data[index].model in ["AMS 2 Pro", "AMS HT"]
+        ),
     ),
     BambuLabAMSSensorEntityDescription(
         key="drying_filament",
         translation_key="drying_filament",
         icon="mdi:printer-3d-nozzle",
-        value_fn=lambda self: self.coordinator.get_model().ams.data[self.index].drying_filament or None,
-        exists_fn=lambda coordinator, index: coordinator.get_model().supports_feature(Features.AMS_DRYING_SETTINGS) and
-                                             coordinator.get_model().ams.data[index].model in ["AMS 2 Pro", "AMS HT"],
+        value_fn=lambda self: (
+            self.coordinator.get_model().ams.data[self.index].drying_filament or None
+        ),
+        exists_fn=lambda coordinator, index: (
+            coordinator.get_model().supports_feature(Features.AMS_DRYING_SETTINGS)
+            and coordinator.get_model().ams.data[index].model in ["AMS 2 Pro", "AMS HT"]
+        ),
     ),
     BambuLabAMSSensorEntityDescription(
         key="connected_nozzle",
@@ -1173,9 +1217,17 @@ AMS_SENSORS: tuple[BambuLabAMSSensorEntityDescription, ...] = (
         icon="mdi:printer-3d-nozzle",
         device_class=SensorDeviceClass.ENUM,
         options=list(AMS_CONNECTED_NOZZLES.values()),
-        value_fn=lambda self: _ams_connected_nozzle(self.coordinator.get_model(), self.index),
-        extra_attributes=lambda self: {"track_switch": _ams_uses_track_switch(self.coordinator.get_model(), self.index)},
-        exists_fn=lambda coordinator, index: coordinator.get_model().supports_feature(Features.DUAL_NOZZLES),
+        value_fn=lambda self: _ams_connected_nozzle(
+            self.coordinator.get_model(), self.index
+        ),
+        extra_attributes=lambda self: {
+            "track_switch": _ams_uses_track_switch(
+                self.coordinator.get_model(), self.index
+            )
+        },
+        exists_fn=lambda coordinator, index: coordinator.get_model().supports_feature(
+            Features.DUAL_NOZZLES
+        ),
     ),
 )
 

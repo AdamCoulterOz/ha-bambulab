@@ -1,16 +1,15 @@
 """Synthetic provider interoperability and DTLS lifecycle regression tests."""
 
 import asyncio
-from contextlib import asynccontextmanager
-from pathlib import Path
 import shlex
 import shutil
 import socket
 import subprocess
+from contextlib import asynccontextmanager
+from pathlib import Path
 from time import monotonic
 
 import pytest
-
 from pybambu.tutk_direct.dtls import DtlsError, DtlsSession
 
 # Synthetic password with a zero in the SHA-256 digest. The fixture supplies
@@ -23,13 +22,26 @@ SUITES = ("ECDHE-PSK-AES256-CBC-SHA384", "ECDHE-PSK-CHACHA20-POLY1305")
 @pytest.fixture(scope="module")
 def peer_binary(tmp_path_factory):
     if not shutil.which("cc") or not shutil.which("pkg-config"):
-        pytest.skip("The optional OpenSSL loopback fixture needs a C compiler and pkg-config")
-    flags = subprocess.run(["pkg-config", "--cflags", "--libs", "openssl"], capture_output=True, text=True, check=False)
+        pytest.skip(
+            "The optional OpenSSL loopback fixture needs a C compiler and pkg-config"
+        )
+    flags = subprocess.run(
+        ["pkg-config", "--cflags", "--libs", "openssl"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     if flags.returncode:
-        pytest.skip("The optional OpenSSL loopback fixture needs OpenSSL development headers")
+        pytest.skip(
+            "The optional OpenSSL loopback fixture needs OpenSSL development headers"
+        )
     output = tmp_path_factory.mktemp("tutk-dtls-peer") / "peer"
     source = Path(__file__).with_name("fixtures") / "tutk_dtls_peer.c"
-    subprocess.run(["cc", "-o", str(output), str(source), *shlex.split(flags.stdout)], check=True, timeout=10)
+    subprocess.run(
+        ["cc", "-o", str(output), str(source), *shlex.split(flags.stdout)],
+        check=True,
+        timeout=10,
+    )
     return output
 
 
@@ -47,13 +59,22 @@ class LoopbackPath:
         await self.loop.sock_sendall(self.socket, data)
 
     async def receive(self, deadline):
-        return self.injected.pop(0) if self.injected else await self.loop.sock_recv(self.socket, 65536)
+        return (
+            self.injected.pop(0)
+            if self.injected
+            else await self.loop.sock_recv(self.socket, 65536)
+        )
 
 
 @asynccontextmanager
 async def loopback_peer(binary, suite, echoes):
     peer = await asyncio.create_subprocess_exec(
-        binary, suite, PSK, str(echoes), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+        binary,
+        suite,
+        PSK,
+        str(echoes),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
     )
     transport = None
     try:
@@ -73,7 +94,9 @@ def test_real_peer_replay_and_authentication(peer_binary, suite):
     async def run():
         async with loopback_peer(peer_binary, suite, echoes=3) as (path, peer):
             started = monotonic()
-            session = await DtlsSession.connect(path, PASSWORD, deadline=started + 6, handshake_timeout=1)
+            session = await DtlsSession.connect(
+                path, PASSWORD, deadline=started + 6, handshake_timeout=1
+            )
             try:
                 assert [(e, s) for e, s, _ in path.sent] == [(0, 0), (0, 0), (0, 1)]
                 assert path.sent[0][2] == path.sent[1][2]
@@ -82,11 +105,17 @@ def test_real_peer_replay_and_authentication(peer_binary, suite):
                 for payload in (b"first", b"second", b"third"):
                     await session.send(payload)
                 async with asyncio.timeout(2):
-                    first, second, third = [await path.receive(monotonic() + 2) for _ in range(3)]
+                    first, second, third = [
+                        await path.receive(monotonic() + 2) for _ in range(3)
+                    ]
                 forged = bytearray(first)
-                forged[5:11] = b"\xff" * 6  # A fake high sequence must not slide the replay window.
+                forged[5:11] = (
+                    b"\xff" * 6
+                )  # A fake high sequence must not slide the replay window.
                 altered = first[:-1] + bytes([first[-1] ^ 1])
-                path.injected.extend([bytes(forged), altered, third, first, first, second])
+                path.injected.extend(
+                    [bytes(forged), altered, third, first, first, second]
+                )
                 for payload in (b"third", b"first", b"second"):
                     assert await session.receive(monotonic() + 1) == payload
                 assert await session.receive(monotonic() + 0.02) is None
@@ -100,6 +129,7 @@ def test_real_peer_replay_and_authentication(peer_binary, suite):
                 session.close()
             with pytest.raises(DtlsError, match="closed"):
                 await session.send(b"after closure")
+
     asyncio.run(run())
 
 
@@ -108,9 +138,15 @@ def test_real_peer_rejects_wrong_password(peer_binary, suite):
     async def run():
         async with loopback_peer(peer_binary, suite, echoes=1) as (path, _):
             # The peer can alert or silently discard unauthenticated records.
-            with pytest.raises(DtlsError, match="final handshake flight|deadline expired|Finished flight"):
-                await DtlsSession.connect(path, "incorrect", deadline=monotonic() + 6, handshake_timeout=1)
+            with pytest.raises(
+                DtlsError,
+                match="final handshake flight|deadline expired|Finished flight",
+            ):
+                await DtlsSession.connect(
+                    path, "incorrect", deadline=monotonic() + 6, handshake_timeout=1
+                )
             assert [sequence for _, sequence, _ in path.sent] == [0, 0, 1]
+
     asyncio.run(run())
 
 
@@ -133,7 +169,9 @@ def test_cancelled_handshake_settles_pending_transport():
 
     async def run():
         path = PendingPath()
-        task = asyncio.create_task(DtlsSession.connect(path, PASSWORD, deadline=monotonic() + 10))
+        task = asyncio.create_task(
+            DtlsSession.connect(path, PASSWORD, deadline=monotonic() + 10)
+        )
         await asyncio.wait_for(path.receiving.wait(), 1)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -141,6 +179,7 @@ def test_cancelled_handshake_settles_pending_transport():
         assert path.settled.is_set()
         assert len(path.sent) == 2
         assert path.sent[0] == path.sent[1]
+
     asyncio.run(run())
 
 
@@ -152,12 +191,23 @@ def test_cancelled_handshake_settles_pending_transport():
         (b"\xc0\x38", b"\x00\x17\0\0", "cipher protections"),
     ),
 )
-def test_rejects_an_unrecognized_or_downgraded_server_selection(suite, extensions, error):
+def test_rejects_an_unrecognized_or_downgraded_server_selection(
+    suite, extensions, error
+):
     def handshake(kind, sequence, body):
         size = len(body).to_bytes(3, "big")
-        return bytes([kind]) + size + sequence.to_bytes(2, "big") + bytes(3) + size + body
+        return (
+            bytes([kind]) + size + sequence.to_bytes(2, "big") + bytes(3) + size + body
+        )
 
-    body = b"\xfe\xfd" + bytes(33) + suite + b"\0" + len(extensions).to_bytes(2, "big") + extensions
+    body = (
+        b"\xfe\xfd"
+        + bytes(33)
+        + suite
+        + b"\0"
+        + len(extensions).to_bytes(2, "big")
+        + extensions
+    )
     messages = handshake(2, 0, body) + handshake(12, 1, b"") + handshake(14, 2, b"")
     flight = b"\x16\xfe\xfd" + bytes(8) + len(messages).to_bytes(2, "big") + messages
 

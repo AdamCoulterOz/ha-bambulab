@@ -1,4 +1,5 @@
 """Home Assistant action for explicitly requested account filament changes."""
+
 from __future__ import annotations
 
 import asyncio
@@ -8,8 +9,8 @@ from homeassistant.core import SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN
-from .service_target import entry_data_from_target
 from .pybambu.filament_actions import FilamentCloudError, perform_action, prepare_action
+from .service_target import entry_data_from_target
 
 _SERVICE = "filament_manager"
 _READS = {"config", "pending"}
@@ -26,7 +27,9 @@ async def _run_action(inventory, operation, payload, cancelled):
 
         def execute():
             if cancelled.is_set():
-                raise FilamentCloudError("Filament action was cancelled before execution")
+                raise FilamentCloudError(
+                    "Filament action was cancelled before execution"
+                )
             return perform_action(cloud, operation, payload)
 
         try:
@@ -79,13 +82,20 @@ async def async_handle_filament_action(hass, data):
         cancelled.set()
         # The executor may already have handed off the mutation. Keep the task
         # alive to release the account lock and refresh its inventory on completion.
-        task.add_done_callback(lambda done: None if done.cancelled() else done.exception())
+        task.add_done_callback(
+            lambda done: None if done.cancelled() else done.exception()
+        )
         raise
 
 
 def register_filament_action(hass):
     """Register the account-scoped response action for all integration entries."""
-    async def handle(call):
-        return await async_handle_filament_action(hass, entry_data_from_target(hass, call.data))
 
-    hass.services.async_register(DOMAIN, _SERVICE, handle, supports_response=SupportsResponse.ONLY)
+    async def handle(call):
+        return await async_handle_filament_action(
+            hass, entry_data_from_target(hass, call.data)
+        )
+
+    hass.services.async_register(
+        DOMAIN, _SERVICE, handle, supports_response=SupportsResponse.ONLY
+    )

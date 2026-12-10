@@ -23,8 +23,11 @@ from custom_components.bambu_lab.const import (
     SERVICE_CALL_ID,
 )
 from custom_components.bambu_lab.coordinator import BambuDataUpdateCoordinator
-from custom_components.bambu_lab.pybambu.project_jobs import PROJECT_AUTHORITIES, ProjectAuthority
 from custom_components.bambu_lab.pybambu.const import Features
+from custom_components.bambu_lab.pybambu.project_jobs import (
+    PROJECT_AUTHORITIES,
+    ProjectAuthority,
+)
 
 ENTITY_ID = "sensor.x1c_externalspool_external_spool"
 
@@ -61,7 +64,9 @@ def _publish_set_filament(
     )
     coordinator.client = MagicMock()
     coordinator.client.get_device().print_fun.mqtt_signature_required = False
-    coordinator.client.publish_service_with_receipt.return_value = SimpleNamespace(status="locally_written")
+    coordinator.client.publish_service_with_receipt.return_value = SimpleNamespace(
+        status="locally_written"
+    )
     coordinator._project_authorities = set()
     coordinator.client.get_device().supports_feature.side_effect = lambda feature: (
         dual_nozzles if feature == Features.DUAL_NOZZLES else False
@@ -70,19 +75,30 @@ def _publish_set_filament(
 
     async def fire():
         future = asyncio.get_running_loop().create_future()
-        coordinator._hass.data = {DOMAIN: {SERVICE_CALL_FUTURES: {"call": future}},
-                                  PROJECT_AUTHORITIES: {"call": ProjectAuthority()}}
+        coordinator._hass.data = {
+            DOMAIN: {SERVICE_CALL_FUTURES: {"call": future}},
+            PROJECT_AUTHORITIES: {"call": ProjectAuthority()},
+        }
         event = Event(
             SERVICE_CALL_EVENT,
             {"service": "set_filament", "entity_id": ENTITY_ID, SERVICE_CALL_ID: "call", **data},
         )
         await coordinator._handle_service_call_event(event)
 
-    with patch.object(coordinator_module.entity_registry, "async_get", return_value=entity_reg), \
-         patch.object(coordinator_module.device_registry, "async_get", return_value=device_reg):
+    with (
+        patch.object(
+            coordinator_module.entity_registry, "async_get", return_value=entity_reg
+        ),
+        patch.object(
+            coordinator_module.device_registry, "async_get", return_value=device_reg
+        ),
+    ):
         asyncio.run(fire())
 
-    published = [call.args[0] for call in coordinator.client.publish_service_with_receipt.call_args_list]
+    published = [
+        call.args[0]
+        for call in coordinator.client.publish_service_with_receipt.call_args_list
+    ]
     return published, coordinator.client
 
 
