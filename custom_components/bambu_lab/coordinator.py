@@ -1694,7 +1694,16 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             if entry.config_entry_id == config_entry_id
         ]
 
+        # Until the account's first inventory snapshot arrives, its reels are unknown, so a
+        # reel that has not been created yet may still exist.
+        inventory = getattr(self, "inventory", None)
+        inventory_known = inventory is not None and inventory.data is not None
+
         for entity in entities:
+            if not inventory_known and (
+                getattr(entity, "unique_id", None) or ""
+            ).startswith("filament_inventory_"):
+                continue
             state = self.hass.states.get(entity.entity_id)
             if state is not None and state.attributes.get("restored") is True:
                 device = dev_reg.async_get(entity.device_id) if entity.device_id else None

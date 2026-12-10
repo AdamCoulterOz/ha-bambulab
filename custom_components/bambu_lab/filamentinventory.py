@@ -109,13 +109,11 @@ class BambuFilamentCoordinator(DataUpdateCoordinator):
             token = options.get("auth_token", "")
             region = options.get("region", "")
             email = options.get("email", "")
-            if (
-                options.get("username", "") != self.username
-                or not token
-                or not region
-                or token == self.bambu_cloud.auth_token
-            ):
+            if options.get("username", "") != self.username or not token or not region:
                 continue
+            if token == self.bambu_cloud.auth_token:
+                # The preferred source already matches: an older token elsewhere must not win.
+                return
             register_auth_token(token)
             self.bambu_cloud = BambuCloud(region, email, self.username, token)
             self.hass.config_entries.async_update_entry(

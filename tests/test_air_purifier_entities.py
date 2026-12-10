@@ -194,3 +194,37 @@ def test_platforms_create_child_entities_for_ready_purifier(coordinator):
         asyncio.run(setup_sensors(hass, entry, sensors.extend))
     assert sum(isinstance(fan, BambuLabAirPurifierFan) for fan in fans) == 1
     assert sum(isinstance(sensor, BambuLabAirPurifierSensor) for sensor in sensors) == 2
+
+
+@pytest.mark.parametrize("snapshot", [None, {}])
+def test_restored_inventory_reels_wait_for_the_first_snapshot(coordinator, snapshot):
+    coordinator.config_entry.entry_id = "entry"
+    coordinator.inventory = SimpleNamespace(data=snapshot)
+    coordinator.hass.states.get.return_value = SimpleNamespace(
+        attributes={"restored": True}
+    )
+    reel = SimpleNamespace(
+        config_entry_id="entry",
+        entity_id="sensor.reel",
+        device_id="account",
+        unique_id="filament_inventory_x_reel_1",
+    )
+    entities = MagicMock()
+    entities.entities.values.return_value = [reel]
+    devices = MagicMock()
+    devices.async_get.return_value = SimpleNamespace(model="Filament Manager")
+    with (
+        patch(
+            "custom_components.bambu_lab.coordinator.er.async_get",
+            return_value=entities,
+        ),
+        patch(
+            "custom_components.bambu_lab.coordinator.device_registry.async_get",
+            return_value=devices,
+        ),
+    ):
+        BambuDataUpdateCoordinator._remove_dead_entities(coordinator)
+    if snapshot is None:
+        entities.async_remove.assert_not_called()
+    else:
+        entities.async_remove.assert_called_once_with("sensor.reel")
