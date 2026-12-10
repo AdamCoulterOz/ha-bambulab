@@ -366,3 +366,31 @@ def test_manual_reel_account_location_is_not_an_rfid_match(tmp_path):
         await hass.async_stop(force=True)
 
     asyncio.run(run())
+
+
+def test_inventory_entity_names_come_from_the_translations():
+    import json
+    from pathlib import Path
+
+    from custom_components.bambu_lab.filament_entities import (
+        InventoryReel,
+        InventorySummary,
+    )
+
+    strings = json.loads(
+        (
+            Path(__file__).parents[1]
+            / "custom_components/bambu_lab/translations/en.json"
+        ).read_text()
+    )["entity"]["sensor"]
+    coordinator = SimpleNamespace(account_id="acct")
+    reel_entity = InventoryReel(coordinator, "R1")
+    summary = InventorySummary(coordinator)
+
+    assert strings[summary.translation_key]["name"] == "Filament reels"
+    assert (
+        strings[reel_entity.translation_key]["name"].format(
+            **reel_entity.translation_placeholders
+        )
+        == "Reel R1 remaining"
+    )

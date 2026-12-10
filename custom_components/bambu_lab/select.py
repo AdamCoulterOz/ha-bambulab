@@ -1,16 +1,17 @@
 """Support for Bambu Lab through MQTT."""
 from __future__ import annotations
 
+from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.components.select import SelectEntity
 
 from .const import DOMAIN, LOGGER
-from .pybambu.const import Features, SPEED_PROFILE, AIRDUCT_MODES
 from .coordinator import BambuDataUpdateCoordinator
 from .models import BambuLabEntity
+from .pybambu.const import AIRDUCT_MODES, SPEED_PROFILE, Features
 
 
 async def async_setup_entry(
@@ -147,7 +148,13 @@ class BambuLabLiveviewCameraSelect(BambuLabEntity, SelectEntity):
         return self.coordinator.get_model().camera.liveview_camera
 
     async def async_select_option(self, option: str) -> None:
-        """Switch the live view camera."""
-        await self.async_control(
+        """Switch the live view camera.
+
+        The camera command isn't a print command, so it needs no signed controls and is
+        sent even when those aren't ready. Publishing can block, so it runs in the executor.
+        """
+        published = await self.coordinator.hass.async_add_executor_job(
             self.coordinator.get_model().camera.set_liveview_camera, option
         )
+        if published is False:
+            raise HomeAssistantError("Printer command could not be published")

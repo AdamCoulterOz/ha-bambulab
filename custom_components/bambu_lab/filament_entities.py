@@ -29,7 +29,7 @@ class InventoryEntity(CoordinatorEntity, SensorEntity):
 
 
 class InventorySummary(InventoryEntity):
-    _attr_name = "Filament reels"
+    _attr_translation_key = "account_filament_reels"
     _attr_icon = "mdi:printer-3d-nozzle"
 
     def __init__(self, coordinator):
@@ -72,7 +72,8 @@ class InventoryReel(InventoryEntity):
         self._attr_unique_id = (
             f"filament_inventory_{coordinator.account_id}_reel_{reel_id}"
         )
-        self._attr_name = f"Reel {reel_id} remaining"
+        self._attr_translation_key = "account_filament_reel"
+        self._attr_translation_placeholders = {"reel_id": str(reel_id)}
 
     @property
     def reel(self):

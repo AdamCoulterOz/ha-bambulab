@@ -103,3 +103,16 @@ def test_select_strings_exist():
     strings = EN["entity"]["select"]["liveview_camera"]
     assert strings["name"]
     assert set(strings["state"]) == {"main", "birdseye"}
+
+
+def test_camera_can_be_switched_while_signed_controls_are_not_ready():
+    # The camera command isn't a signed print command, so it works without the signer.
+    entities, client = _setup(
+        {"current_liveview": 4, "support_liveview_cams": [4, 5]},
+        signature_required=True,
+    )
+    [select] = _liveview_selects(entities)
+    select.coordinator.client.signed_controls_ready = False
+
+    asyncio.run(select.async_select_option("birdseye"))
+    assert client.publish.call_args.args[0]["camera"]["camera_id"] == 5

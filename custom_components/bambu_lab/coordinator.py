@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import dataclasses
 import functools
 import json
 import os
@@ -104,6 +105,8 @@ class _PendingServicePublish:
     command: dict
     completion: Any = None
     authority: Any = None
+    # Runs in the executor only after the command itself was written.
+    followup: Any = None
 
 
 # How long unloading the integration waits for a reinitialization pass to stop, in seconds.
@@ -828,6 +831,20 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             self._project_job_lock.release()
 
     def _publish_pending(self, pending: _PendingServicePublish):
+        """Publish the command, then its follow-up once the command was written."""
+        result = self._publish_pending_command(pending)
+        if result is True and pending.followup is not None:
+            if pending.authority is not None and pending.authority.cancelled():
+                return result
+            try:
+                pending.followup()
+            except Exception as error:
+                LOGGER.warning(
+                    "Follow-up publication failed (%s)", type(error).__name__
+                )
+        return result
+
+    def _publish_pending_command(self, pending: _PendingServicePublish):
         """Release a project serialization lock only after the executor exits."""
         try:
             authority = pending.authority
@@ -882,7 +899,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                         or bool(receipt.reload_required),
                     }
                 return receipt.status == "locally_written"
-            return self.client.publish(pending.command)
+            return bool(self.client.publish(pending.command))
         except Exception as error:
             LOGGER.warning("Project publication failed (%s)", type(error).__name__)
             if pending.authority is not None and pending.authority.handoff_started:
@@ -1059,7 +1076,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                 LOGGER.debug(f"Non-core XY, reversing '{axis}' axis distance")
                 distance = -1 * distance
             gcode = gcode.format(axis=axis, distance=distance, speed=speed)
-        
+
         command['print']['param'] = gcode
         return self._service_publish(command)
 
@@ -1202,7 +1219,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             command['print']['mode'] = 1
             command['print']['rotate_tray'] = data.get('rotate_tray', False)
         else:
-            command['print']['mode'] = 0
+            command["print"]["mode"] = 0
 
         return self._service_publish(command)
 
@@ -1227,7 +1244,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         else:
             command = copy.deepcopy(SEND_GCODE_TEMPLATE)
             gcode = AMS_READ_RFID_GCODE
-            gcode = gcode.format(global_tray_index = (ams_index*4) + tray_index)
+            gcode = gcode.format(global_tray_index=(ams_index * 4) + tray_index)
             command['print']['param'] = gcode
         return self._service_publish(command)
 
@@ -1315,12 +1332,19 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         command['print']['tray_color'] = tray_color
         command['print']['tray_type'] = data.get('tray_type', '')
         command['print']['nozzle_temp_min'] = data.get('nozzle_temp_min', '200')
-        command['print']['nozzle_temp_max'] = data.get('nozzle_temp_max', '240')
+        command["print"]["nozzle_temp_max"] = data.get("nozzle_temp_max", "240")
+
+        def select_k_value():
+            # Bambu Studio selects the K value after the filament change (#2407).
+            self.get_model().ams.select_default_k_value(
+                ams_index, tray_index, command["print"]["tray_info_idx"]
+            )
 
         result = self._service_publish(command)
-        self.get_model().ams.select_default_k_value(
-            ams_index, tray_index, command["print"]["tray_info_idx"]
-        )
+        if isinstance(result, _PendingServicePublish):
+            result = dataclasses.replace(result, followup=select_k_value)
+        elif result is True:
+            select_k_value()
         return result
 
     def _service_call_get_filament_data(self, data: dict):

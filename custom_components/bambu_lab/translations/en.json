@@ -1422,6 +1422,12 @@
       },
       "hotend_rack_printtool_used_time": {
         "name": "PrintTool {tool_number} print time"
+      },
+      "account_filament_reels": {
+        "name": "Filament reels"
+      },
+      "account_filament_reel": {
+        "name": "Reel {reel_id} remaining"
       }
     },
     "camera": {

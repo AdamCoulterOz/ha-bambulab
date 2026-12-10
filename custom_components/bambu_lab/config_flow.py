@@ -70,6 +70,26 @@ AMS_HEATER_MODE = "ams_heater"
 BOOLEAN_SELECTOR = BooleanSelector()
 
 
+def _saved_account_ref(hass, cloud):
+    """The saved account session of another entry whose sign-in this flow reuses.
+
+    Reusing an existing entry's working login brings no fresh login material, but the
+    new or changed entry must still follow that account's token rotations.
+    """
+    username, auth_token = cloud.username, cloud.auth_token
+    if not username or not auth_token:
+        return None
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        options = getattr(entry, "options", None) or {}
+        if (
+            options.get("account_store_id")
+            and options.get("username") == username
+            and options.get("auth_token") == auth_token
+        ):
+            return options["account_store_id"]
+    return None
+
+
 async def _persist_account_login(hass, cloud, region):
     """Persist fresh refresh material only after account identity validation."""
     credentials = cloud.peek_login_credentials()
@@ -733,6 +753,8 @@ class BambuLabFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                     if account_ref is not None:
                         options["account_store_id"] = account_ref
                         options["account_login_reservation"] = marker
+                    elif shared_ref := _saved_account_ref(self.hass, self._bambu_cloud):
+                        options["account_store_id"] = shared_ref
 
                     title = device['dev_id']
                     return self.async_create_entry(
@@ -1359,6 +1381,8 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
                         self._bambu_cloud.auth_token,
                     ):
                         account_ref = previous_account[2]
+                    if account_ref is None:
+                        account_ref = _saved_account_ref(self.hass, self._bambu_cloud)
                     if account_ref is not None:
                         options["account_store_id"] = account_ref
                         if marker is not None:

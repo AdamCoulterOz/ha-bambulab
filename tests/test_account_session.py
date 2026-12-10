@@ -874,3 +874,35 @@ def test_switching_to_lan_releases_the_saved_account_session(tmp_path, shared):
         assert store.path.exists() is shared
 
     asyncio.run(run())
+
+
+def test_reusing_a_saved_login_keeps_its_account_session_reference():
+    from custom_components.bambu_lab.config_flow import _saved_account_ref
+
+    entries = [
+        SimpleNamespace(
+            options={
+                "username": "u_1",
+                "auth_token": "tok",
+                "account_store_id": "ref-1",
+            }
+        ),
+        SimpleNamespace(options={"username": "u_2", "auth_token": "tok2"}),
+    ]
+    hass = SimpleNamespace(
+        config_entries=SimpleNamespace(async_entries=lambda _: entries)
+    )
+    assert (
+        _saved_account_ref(hass, SimpleNamespace(username="u_1", auth_token="tok"))
+        == "ref-1"
+    )
+    # Another account, a changed token or an entry without a saved session gives none.
+    assert (
+        _saved_account_ref(hass, SimpleNamespace(username="u_1", auth_token="other"))
+        is None
+    )
+    assert (
+        _saved_account_ref(hass, SimpleNamespace(username="u_2", auth_token="tok2"))
+        is None
+    )
+    assert _saved_account_ref(hass, SimpleNamespace(username="", auth_token="")) is None

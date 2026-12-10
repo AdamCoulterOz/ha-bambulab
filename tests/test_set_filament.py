@@ -33,7 +33,11 @@ ENTITY_ID = "sensor.x1c_externalspool_external_spool"
 
 
 def _publish_set_filament(
-    data: dict, *, device_type: str = "X1C", spool_suffix: str = ""
+    data: dict,
+    *,
+    device_type: str = "X1C",
+    spool_suffix: str = "",
+    status: str = "locally_written",
 ) -> tuple[list, MagicMock]:
     """Fire a set_filament service event at a coordinator.
 
@@ -64,8 +68,16 @@ def _publish_set_filament(
     )
     coordinator.client = MagicMock()
     coordinator.client.get_device().print_fun.mqtt_signature_required = False
-    coordinator.client.publish_service_with_receipt.return_value = SimpleNamespace(
-        status="locally_written"
+    order = []
+    coordinator.client.order = order
+
+    def write(command, **_kwargs):
+        order.append(command["print"]["command"])
+        return SimpleNamespace(status=status)
+
+    coordinator.client.publish_service_with_receipt.side_effect = write
+    coordinator.client.get_device().ams.select_default_k_value.side_effect = (
+        lambda *_args: order.append("select_k_value")
     )
     coordinator._project_authorities = set()
     coordinator.client.get_device().supports_feature.side_effect = lambda feature: (
@@ -139,6 +151,23 @@ def test_set_filament_selects_default_k_value_for_new_filament():
     client.get_device().ams.select_default_k_value.assert_called_once_with(
         255, 254, "GFA00"
     )
+
+
+def test_default_k_value_is_selected_after_the_filament_change_is_written():
+    _, client = _publish_set_filament(
+        {"tray_color": "FF0000", "tray_type": "PLA", "tray_info_idx": "GFA00"}
+    )
+
+    assert client.order == ["ams_filament_setting", "select_k_value"]
+
+
+def test_default_k_value_is_not_selected_when_the_filament_change_is_not_written():
+    _, client = _publish_set_filament(
+        {"tray_color": "FF0000", "tray_type": "PLA", "tray_info_idx": "GFA00"},
+        status="not_sent",
+    )
+
+    assert client.order == ["ams_filament_setting"]
 
 
 @pytest.mark.parametrize(
