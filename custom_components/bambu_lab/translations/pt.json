@@ -79,7 +79,6 @@
       },
       "Bambu_Lan": {
         "title": "Configurar Ligação Local",
-        "description": "Podes optar por ligar diretamente ao MQTT da impressora em vez da Bambu Lab Cloud. Isto dá resiliência a falhas da Cloud, mas a Bambu Lab restringiu o controlo da impressora neste modo híbrido, pelo que alguns controlos estarão indisponíveis.\n\rIndependentemente desta escolha, a integração obterá o endereço IP da impressora via Cloud e confirmará a ligação, já que isto é necessário para a câmara, histórico de impressão e timelapse. Se a tua impressora estiver inacessível para o Home Assistant, podes desativar esta verificação, mas perderás essas funcionalidades.",
         "data": {
           "local_mqtt": "Ligar diretamente ao MQTT da impressora:",
           "skip_local_mqtt": "Saltar teste de ligação MQTT local (não recomendado):",
@@ -104,7 +103,6 @@
       },
       "Lan": {
         "title": "Ligação em Modo LAN ",
-        "description": "Fornece o endereço IP local, o número de série e o código de acesso. O código de acesso encontra-se no ecrã da impressora, nas definições de rede (WLAN). O número de série (SN) encontra-se nas definições do dispositivo.",
         "data": {
           "serial": "Número de Série:",
           "host": "Endereço IP Local da Impressora:",
@@ -179,7 +177,6 @@
     },
     "step": {
       "init": {
-        "title": "Ajustar definições de ligação",
         "description": "A configuração via Bambu Lab Cloud é a mais simples e rápida. Contas de redes sociais sem password não são suportadas.\n\rTambém podes reutilizar credenciais de autenticação de outras impressoras. Se encontradas, serão listadas pelo endereço de e-mail.\n\rOu podes ligar fornecendo manualmente os detalhes de ligação local da impressora. Isto é obrigatório para impressoras em Modo LAN .",
         "data": {
           "printer_mode": "Modo de configuração da impressora:"
@@ -202,7 +199,6 @@
       },
       "Bambu_Lan": {
         "title": "Ajustar Configuração da Impressora",
-        "description": "Podes optar por ligar diretamente ao MQTT da impressora em vez da Bambu Lab Cloud. Isto dá resiliência a falhas da Cloud, mas a Bambu Lab restringiu o controlo da impressora neste modo híbrido, pelo que alguns controlos estarão indisponíveis.\n\rIndependentemente desta escolha, a integração obterá o endereço IP da impressora via Cloud e confirmará a ligação, já que isto é necessário para a câmara, histórico de impressão e timelapse. Se a tua impressora estiver inacessível para o Home Assistant, podes desativar esta verificação, mas perderás essas funcionalidades.",
         "data": {
           "serial": "Ajustar definições para:",
           "host": "Endereço IP Local da Impressora:",
@@ -1384,12 +1380,10 @@
       "description": "O dispositivo {device} tem o Live View desativado nas definições da impressora. Ativa esta opção para usar as funcionalidades da câmara."
     },
     "mqtt_encryption_enabled": {
-      "title": "Encriptação MQTT ativa",
-      "description": "O dispositivo {device} está ligado à Cloud com encriptação MQTT ativa. Apenas a luz pode ser controlada por esta integração. Todos os outros controlos estão indisponíveis. A impressora deve ser colocada em Developer Modo LAN  para permitir o controlo pelo Home Assistant."
+      "title": "Encriptação MQTT ativa"
     },
     "hybrid_mode_blocking": {
-      "title": "Ligação híbrida bloqueia controlo",
-      "description": "O dispositivo {device} está ligado à Cloud mas com ligação MQTT local pela integração. Isto bloqueia a definição de temperaturas e a reimpressão do histórico. Muda para uma ligação pura Cloud para ativar o controlo total."
+      "title": "Ligação híbrida bloqueia controlo"
     },
     "access_code_rejected": {
       "title": "Código de acesso rejeitado",

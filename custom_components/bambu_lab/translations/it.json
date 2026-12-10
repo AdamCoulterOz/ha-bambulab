@@ -79,7 +79,6 @@
       },
       "Bambu_Lan": {
         "title": "Configura la connessione locale",
-        "description": "Puoi scegliere di connetterti direttamente alla stampante mqtt anziché al cloud Bambu Lab. Ciò garantisce resilienza alle interruzioni del cloud di Bambu Lab, ma Bambu Lab ha limitato il controllo della stampante quando si trova in questa modalità ibrida, quindi alcuni controlli non saranno disponibili.\n\rIndipendentemente da questa scelta, l'integrazione otterrà l'indirizzo IP della stampante dal cloud di Bambu Lab e confermerà che può connettersi ad essa poiché ciò è necessario per la fotocamera, la cronologia di stampa e il supporto timelapse. Se la tua stampante non è accessibile al tuo Home Assistant, puoi disabilitare questo controllo ma perderai quelle funzionalità.",
         "data": {
           "local_mqtt": "Connettiti direttamente alla stampante mqtt:",
           "host": "Indirizzo IP locale della stampante:",
@@ -104,7 +103,6 @@
       },
       "Lan": {
         "title": "Connessione in modalità Lan",
-        "description": "Inserisci l'indirizzo IP della stampante, il codice seriale e il codice d'accesso. Il codice di accesso si trova sullo schermo della stampante nelle impostazioni di rete. Il numero di serie si trova nelle impostazioni del dispositivo.",
         "data": {
           "serial": "Numero Seriale",
           "host": "Indirizzo IP della stampante:",
@@ -179,7 +177,6 @@
     },
     "step": {
       "init": {
-        "title": "Regolare le impostazioni di connessione",
         "description": "La configurazione tramite cloud Bambu Lab è la più semplice e veloce. Gli account di social media senza password non sono supportati.\n\rÈ inoltre possibile riutilizzare le credenziali di autenticazione funzionanti di altre stampanti. Se trovati, verranno elencati in base all'indirizzo e-mail.\n\rOppure è possibile connettersi fornendo manualmente i dettagli della connessione locale della stampante. Ciò è necessario per una stampante in modalità Lan.",
         "data": {
           "printer_mode": "Modalità di configurazione della stampante:"
@@ -202,7 +199,6 @@
       },
       "Bambu_Lan": {
         "title": "Regolare la configurazione della stampante",
-        "description": "Puoi scegliere di connetterti direttamente alla stampante mqtt anziché al cloud Bambu Lab. Ciò garantisce resilienza alle interruzioni del cloud di Bambu Lab, ma Bambu Lab ha limitato il controllo della stampante quando si trova in questa modalità ibrida, quindi alcuni controlli non saranno disponibili.\n\rIndipendentemente da questa scelta, l'integrazione otterrà l'indirizzo IP della stampante dal cloud di Bambu Lab e confermerà che può connettersi ad essa poiché ciò è necessario per la fotocamera, la cronologia di stampa e il supporto timelapse. Se la tua stampante non è accessibile al tuo Home Assistant, puoi disabilitare questo controllo ma perderai quelle funzionalità.",
         "data": {
           "serial": "Regola le impostazioni per:",
           "host": "Indirizzo IP della stampante:",
@@ -1384,12 +1380,10 @@
       "description": "{device} ha la visualizzazione live disabilitata nelle impostazioni della stampante. Abilitalo per utilizzare le funzionalità della fotocamera."
     },
     "mqtt_encryption_enabled": {
-      "title": "Crittografia MQTT abilitata",
-      "description": "{device} è connesso al cloud con crittografia mqtt abilitata. Solo la luce può essere controllata da questa integrazione. Tutti gli altri controlli non sono disponibili. La stampante deve essere impostata sulla modalità lan sviluppatore per consentire il controllo dall'assistente domestico."
+      "title": "Crittografia MQTT abilitata"
     },
     "hybrid_mode_blocking": {
-      "title": "Controllo dei blocchi di connessione ibridi",
-      "description": "{device} è connesso al cloud ma con connessione mqtt locale tramite l'integrazione. Ciò blocca l'impostazione delle temperature e la ristampa dalla cronologia. Passa la connessione al cloud puro per consentire il controllo completo."
+      "title": "Controllo dei blocchi di connessione ibridi"
     },
     "access_code_rejected": {
       "title": "Codice di accesso rifiutato",

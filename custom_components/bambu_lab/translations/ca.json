@@ -79,7 +79,6 @@
       },
       "Bambu_Lan": {
         "title": "Configuració de Connexió Local",
-        "description": "Podeu triar connectar-vos directament a la impressora mqtt en lloc del núvol Bambu Lab. Això dóna resistència a les interrupcions del núvol de Bambu Lab, però Bambu Lab ha restringit el control de la impressora quan està en aquest mode híbrid, de manera que alguns controls no estaran disponibles.\n\rIndependentment d'aquesta elecció, la integració obtindrà l'adreça IP de la impressora del núvol Bambu Lab i confirmarà que es pot connectar a ella, ja que això és necessari per a la càmera, l'historial d'impressió i el suport de timelapse. Si la vostra impressora no és accessible al vostre Home Assistant, podeu desactivar aquesta comprovació, però perdràs aquestes funcions.",
         "data": {
           "local_mqtt": "Connecteu-vos directament a la impressora mqtt:",
           "host": "Adreça IP Local de la Impressora:",
@@ -104,7 +103,6 @@
       },
       "Lan": {
         "title": "Quantitat d'hores d'ús (opcional)",
-        "description": "Si us plau, proporciona l'adreça IP local de la impressora, el número de sèrie i el codi d'accés. El codi d'accés el pots trobar a la pantalla de la impressora, a la configuració de xarxa (WLAN). El número de sèrie (SN) el pots trobar a la configuració del dispositiu.",
         "data": {
           "serial": "Número de Serie:",
           "host": "Adreça IP Local de la Impressora:",
@@ -179,7 +177,6 @@
     },
     "step": {
       "init": {
-        "title": "Ajusta la configuració de connexió",
         "description": "La configuració a través del núvol Bambu Lab és la més senzilla i ràpida. Els comptes de xarxes socials sense contrasenya no són compatibles.\n\rTambé podeu reutilitzar les credencials d'autenticació que funcionen d'altres impressores. En cas de trobar-los, es mostraran a l'adreça de correu electrònic.\n\rO podeu connectar-vos proporcionant manualment els detalls de connexió local de la impressora. Això és necessari per a una impressora en mode Lan.",
         "data": {
           "printer_mode": "Mode de configuració de la impressora:"
@@ -202,7 +199,6 @@
       },
       "Bambu_Lan": {
         "title": "Ajusta la configuració de connexió",
-        "description": "Podeu triar connectar-vos directament a la impressora mqtt en lloc del núvol Bambu Lab. Això dóna resistència a les interrupcions del núvol de Bambu Lab, però Bambu Lab ha restringit el control de la impressora quan està en aquest mode híbrid, de manera que alguns controls no estaran disponibles.\n\rIndependentment d'aquesta elecció, la integració obtindrà l'adreça IP de la impressora del núvol Bambu Lab i confirmarà que es pot connectar a ella, ja que això és necessari per a la càmera, l'historial d'impressió i el suport de timelapse. Si la vostra impressora no és accessible al vostre Home Assistant, podeu desactivar aquesta comprovació, però perdràs aquestes funcions.",
         "data": {
           "serial": "Ajusteu la configuració per a:",
           "host": "Adreça IP Local de la Impressora:",
@@ -1384,12 +1380,10 @@
       "description": "{device} té la visualització en directe desactivada a la configuració de la impressora. Activeu-ho per utilitzar les funcions de la càmera."
     },
     "mqtt_encryption_enabled": {
-      "title": "Encriptació MQTT habilitat",
-      "description": "{device} està connectat al núvol amb el xifratge mqtt habilitat. Només la llum es pot controlar mitjançant aquesta integració. Tots els altres controls no estan disponibles. La impressora s'ha de configurar en mode LAN de desenvolupador per permetre el control des de l'assistent domèstic."
+      "title": "Encriptació MQTT habilitat"
     },
     "hybrid_mode_blocking": {
-      "title": "Control de blocs de connexió híbrid",
-      "description": "{device} està connectat al núvol però amb connexió mqtt local per la integració. Això bloqueja la configuració de temperatures i la reimpressió de l'historial. Canvia la connexió al núvol pur per permetre el control total."
+      "title": "Control de blocs de connexió híbrid"
     },
     "access_code_rejected": {
       "title": "Codi d'accés rebutjat",

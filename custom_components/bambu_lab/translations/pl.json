@@ -79,7 +79,6 @@
       },
       "Bambu_Lan": {
         "title": "Konfiguracja połączenia lokalnego",
-        "description": "Możesz połączyć się bezpośrednio z mqtt drukarki zamiast z chmurą Bambu Lab. Zapewnia to odporność na awarie chmury Bambu Lab, ale Bambu Lab ograniczyło kontrolę nad drukarką w trybie hybrydowym, więc niektóre elementy sterujące będą niedostępne.\n\rNiezależnie od tego wyboru, integracja pobierze adres IP drukarki z chmury Bambu Lab i potwierdzi, że może się z nią połączyć, ponieważ jest to wymagane do obsługi aparatu, historii wydruków i obsługi timelapse. Jeśli Twoja drukarka jest niedostępna dla Home Assistant, możesz wyłączyć to sprawdzanie, ale utracisz te funkcje.",
         "data": {
           "local_mqtt": "Połącz się bezpośrednio z mqtt drukarki:",
           "host": "Lokalny adres IP drukarki:",
@@ -104,7 +103,6 @@
       },
       "Lan": {
         "title": "Połączenie w trybie Lan",
-        "description": "Podaj lokalny adres IP drukarki, numer seryjny i kod dostępu. Kod dostępu znajdziesz na ekranie drukarki, w ustawieniach sieci (WLAN). Numer seryjny (SN) znajduje się w ustawieniach urządzenia.",
         "data": {
           "serial": "Numer seryjny:",
           "host": "Lokalny adres IP drukarki:",
@@ -179,7 +177,6 @@
     },
     "step": {
       "init": {
-        "title": "Dostosuj ustawienia połączenia",
         "description": "Konfiguracja przez chmurę Bambu Lab jest najprostsza i najszybsza. Konta w mediach społecznościowych bez hasła nie są obsługiwane.\n\rMożesz również użyć danych logowania z innych drukarek. Jeśli zostaną znalezione, będą wyświetlone według adresu e-mail.\n\rMożna też podłączyć się ręcznie, podając dane lokalnego połączenia drukarki. Jest to wymagane w trybie Lan.",
         "data": {
           "printer_mode": "Tryb konfiguracji drukarki:"
@@ -202,7 +199,6 @@
       },
       "Bambu_Lan": {
         "title": "Dostosuj konfigurację drukarki",
-        "description": "Możesz połączyć się bezpośrednio z mqtt drukarki zamiast z chmurą Bambu Lab. Zapewnia to odporność na awarie chmury Bambu Lab, ale Bambu Lab ograniczyło kontrolę nad drukarką w trybie hybrydowym, więc niektóre elementy sterujące będą niedostępne.\n\rNiezależnie od tego wyboru, integracja pobierze adres IP drukarki z chmury Bambu Lab i potwierdzi, że może się z nią połączyć, ponieważ jest to wymagane do obsługi aparatu, historii wydruków i obsługi timelapse. Jeśli Twoja drukarka jest niedostępna dla Home Assistant, możesz wyłączyć to sprawdzanie, ale utracisz te funkcje.",
         "data": {
           "serial": "Dostosuj ustawienia dla:",
           "host": "Lokalny adres IP drukarki:",
@@ -1384,12 +1380,10 @@
       "description": "{device} ma wyłączony podgląd na żywo w ustawieniach drukarki. Włącz tę opcję, aby móc korzystać z funkcji aparatu."
     },
     "mqtt_encryption_enabled": {
-      "title": "Szyfrowanie MQTT włączone",
-      "description": "{device} ma połączenie z chmurą i włączone szyfrowanie mqtt. Dzięki tej integracji można kontrolować wyłącznie światło. Wszystkie inne elementy sterujące są niedostępne. Aby umożliwić sterowanie z poziomu asystenta domowego, drukarka musi być ustawiona na tryb LAN programisty."
+      "title": "Szyfrowanie MQTT włączone"
     },
     "hybrid_mode_blocking": {
-      "title": "Sterowanie hybrydowymi blokami połączeń",
-      "description": "{device} jest połączone z chmurą, ale dzięki integracji ma lokalne połączenie mqtt. Blokuje to ustawienie temperatur i ponowne wydrukowanie historii. Przełącz połączenie na czystą chmurę, aby umożliwić pełną kontrolę."
+      "title": "Sterowanie hybrydowymi blokami połączeń"
     },
     "access_code_rejected": {
       "title": "Kod dostępu odrzucony",

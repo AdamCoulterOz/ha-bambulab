@@ -79,7 +79,6 @@
       },
       "Bambu_Lan": {
         "title": "设置本地连接",
-        "description": "您可以选择直接连接打印机 mqtt 而不是 Bambu Lab 云。这为 Bambu Lab 云中断提供了弹性，但 Bambu Lab 在这种混合模式下对打印机的控制受到限制，因此某些控制将不可用。\n\r无论选择如何，集成都会从 Bambu Lab 云获取打印机 IP 地址，并确认它可以连接到它，因为这是相机、打印历史记录和延时摄影支持所必需的。如果 Home Assistant 无法访问您的打印机，那么您可以禁用此检查，但您将失去这些功能。",
         "data": {
           "local_mqtt": "直接连接打印机 mqtt：",
           "host": "本地打印机 IP 地址：",
@@ -104,7 +103,6 @@
       },
       "Lan": {
         "title": "LAN 模式连接",
-        "description": "请提供您本地的打印机类型、IP 地址、序列号和访问代码。访问代码可在网络设置的打印机屏幕上找到。序列号可以在设备设置中找到。",
         "data": {
           "serial": "序号：",
           "host": "本地打印机 IP 地址：",
@@ -179,7 +177,6 @@
     },
     "step": {
       "init": {
-        "title": "调整连接设置",
         "description": "通过 Bambu Lab 云进行的配置最简单、最快。不支持没有密码的社交媒体帐户。\n\r您还可以重复使用其他打印机的工作身份验证凭据。如果找到这些将通过电子邮件地址列出。\n\r或者，您可以通过手动提供打印机本地连接详细信息来进行连接。这是 LAN 模式下打印机所必需的。",
         "data": {
           "printer_mode": "打印机配置模式："
@@ -202,7 +199,6 @@
       },
       "Bambu_Lan": {
         "title": "调整打印机配置",
-        "description": "您可以选择直接连接打印机 mqtt 而不是 Bambu Lab 云。这为 Bambu Lab 云中断提供了弹性，但 Bambu Lab 在这种混合模式下对打印机的控制受到限制，因此某些控制将不可用。\n\r无论选择如何，集成都会从 Bambu Lab 云获取打印机 IP 地址，并确认它可以连接到它，因为这是相机、打印历史记录和延时摄影支持所必需的。如果 Home Assistant 无法访问您的打印机，那么您可以禁用此检查，但您将失去这些功能。",
         "data": {
           "serial": "调整设置：",
           "host": "本地打印机 IP 地址：",
@@ -1384,12 +1380,10 @@
       "description": "{device} 在打印机设置中禁用了实时查看。请启用此功能以使用相机功能。"
     },
     "mqtt_encryption_enabled": {
-      "title": "启用 MQTT 加密",
-      "description": "{device} 已连接到云并启用了 mqtt 加密。此集成只能控制灯光，其他控制方式均不可用。必须将打印机设置为开发者 LAN 模式，Home Assistant 才能进行控制。"
+      "title": "启用 MQTT 加密"
     },
     "hybrid_mode_blocking": {
-      "title": "混合连接块控制",
-      "description": "{device} 已连接云，但通过集成具有本地 mqtt 连接。这会阻止设置温度和重印历史记录。将连接切换到纯云以实现完全控制。"
+      "title": "混合连接块控制"
     },
     "access_code_rejected": {
       "title": "访问码被拒绝",

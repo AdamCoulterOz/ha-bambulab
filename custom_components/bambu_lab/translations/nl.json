@@ -79,7 +79,6 @@
       },
       "Bambu_Lan": {
         "title": "Opzetten lokale verbinding",
-        "description": "U kunt ervoor kiezen om rechtstreeks verbinding te maken met de printer mqtt in plaats van met de Bambu Lab-cloud. Dit geeft veerkracht bij cloudstoringen van Bambu Lab, maar Bambu Lab heeft de controle over de printer beperkt in deze hybride modus, zodat sommige bedieningselementen niet beschikbaar zullen zijn.\n\rOngeacht deze keuze haalt de integratie het IP-adres van de printer uit de Bambu Lab-cloud en bevestigt dat er verbinding mee kan worden gemaakt, aangezien dit vereist is voor camera-, printgeschiedenis en timelapse-ondersteuning. Als uw printer niet toegankelijk is voor uw Home Assistant, kunt u deze controle uitschakelen, maar deze functies gaan verloren.",
         "data": {
           "local_mqtt": "Rechtstreeks verbinding maken met printer mqtt:",
           "host": "Lokaal IP-adres van printer:",
@@ -104,7 +103,6 @@
       },
       "Lan": {
         "title": "Verbinding via lan",
-        "description": "Geef het IP-adres, serienummer en de toegangscode van uw lokale printer op. De toegangscode vindt u op het printerscherm, in de netwerkinstellingen (WLAN). Het serienummer (SN) vindt u in de apparaatinstellingen.",
         "data": {
           "serial": "Serienummer:",
           "host": "Lokaal IP-adres van printer:",
@@ -179,7 +177,6 @@
     },
     "step": {
       "init": {
-        "title": "Verbindingsinstellingen aanpassen",
         "description": "Configuratie via Bambu Lab Cloud is het eenvoudigst en snelst. Social media accounts zonder wachtwoord worden niet ondersteund.\n\rU kunt ook werkende authenticatiegegevens van andere printers hergebruiken. Als deze worden gevonden, worden ze weergegeven op basis van het e-mailadres.\n\rOf u kunt verbinding maken door handmatig de lokale verbindingsgegevens van de printer op te geven. Dit is vereist voor een printer in lan-modus.",
         "data": {
           "printer_mode": "Printerconfiguratiemodus:"
@@ -202,7 +199,6 @@
       },
       "Bambu_Lan": {
         "title": "Opzetten lokale verbinding",
-        "description": "U kunt ervoor kiezen om rechtstreeks verbinding te maken met de printer mqtt in plaats van met de Bambu Lab-cloud. Dit geeft veerkracht bij cloudstoringen van Bambu Lab, maar Bambu Lab heeft de controle over de printer beperkt in deze hybride modus, zodat sommige bedieningselementen niet beschikbaar zullen zijn.\n\rOngeacht deze keuze haalt de integratie het IP-adres van de printer uit de Bambu Lab-cloud en bevestigt dat er verbinding mee kan worden gemaakt, aangezien dit vereist is voor camera-, printgeschiedenis en timelapse-ondersteuning. Als uw printer niet toegankelijk is voor uw Home Assistant, kunt u deze controle uitschakelen, maar deze functies gaan verloren.",
         "data": {
           "serial": "Instellingen aanpassen voor:",
           "host": "Lokaal IP-adres van printer:",
@@ -1384,12 +1380,10 @@
       "description": "Voor {device} is liveweergave uitgeschakeld in de printerinstellingen. Schakel dit in om de camerafuncties te gebruiken."
     },
     "mqtt_encryption_enabled": {
-      "title": "MQTT-codering ingeschakeld",
-      "description": "{device} is met de cloud verbonden en mqtt-codering is ingeschakeld. Alleen het licht kan door deze integratie worden aangestuurd. Alle andere bedieningselementen zijn niet beschikbaar. De printer moet worden ingesteld op de Developer LAN-modus om bediening vanuit de thuisassistent mogelijk te maken."
+      "title": "MQTT-codering ingeschakeld"
     },
     "hybrid_mode_blocking": {
-      "title": "Hybride verbinding blokkeert controle",
-      "description": "{device} is verbonden met de cloud maar met lokale mqtt-verbinding door de integratie. Dit blokkeert het instellen van temperaturen en het opnieuw afdrukken van de geschiedenis. Schakel de verbinding over naar pure cloud om volledige controle mogelijk te maken."
+      "title": "Hybride verbinding blokkeert controle"
     },
     "access_code_rejected": {
       "title": "Toegangscode afgewezen",

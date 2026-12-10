@@ -79,7 +79,6 @@
       },
       "Bambu_Lan": {
         "title": "設定本機連線",
-        "description": "您可以選擇直接連線至印表機的 MQTT，而不經由 Bambu Lab 雲端。這能讓您在 Bambu Lab 雲端故障時仍可運作，但在此混合模式下 Bambu Lab 限制了對印表機的控制，因此部分控制功能將無法使用。\n\r無論如何選擇，整合都會從 Bambu Lab 雲端取得印表機的 IP 位址，並確認能否連線至該位址，因為相機、列印記錄與縮時攝影功能都需要此連線。如果您的 Home Assistant 無法存取印表機，可以停用此檢查，但將失去這些功能。",
         "data": {
           "local_mqtt": "直接連線至印表機 MQTT：",
           "skip_local_mqtt": "略過本機 MQTT 連線測試（不建議）：",
@@ -104,7 +103,6 @@
       },
       "Lan": {
         "title": "區域網路模式連線",
-        "description": "請提供印表機的本機 IP 位址、序號與存取碼。存取碼可在印表機螢幕的網路設定（WLAN）中找到，序號（SN）可在裝置設定中找到。",
         "data": {
           "serial": "序號：",
           "host": "印表機本機 IP 位址：",
@@ -179,7 +177,6 @@
     },
     "step": {
       "init": {
-        "title": "調整連線設定",
         "description": "透過 Bambu Lab 雲端設定最簡單也最快速。不支援沒有密碼的社群媒體帳號。\n\r您也可以重複使用其他印表機已可運作的驗證憑證，若有找到，將以電子郵件地址列出。\n\r或者，您也可以手動提供印表機的本機連線資訊進行連線。處於區域網路模式的印表機必須使用此方式。",
         "data": {
           "printer_mode": "印表機設定模式："
@@ -202,7 +199,6 @@
       },
       "Bambu_Lan": {
         "title": "調整印表機設定",
-        "description": "您可以選擇直接連線至印表機的 MQTT，而不經由 Bambu Lab 雲端。這能讓您在 Bambu Lab 雲端故障時仍可運作，但在此混合模式下 Bambu Lab 限制了對印表機的控制，因此部分控制功能將無法使用。\n\r無論如何選擇，整合都會從 Bambu Lab 雲端取得印表機的 IP 位址，並確認能否連線至該位址，因為相機、列印記錄與縮時攝影功能都需要此連線。如果您的 Home Assistant 無法存取印表機，可以停用此檢查，但將失去這些功能。",
         "data": {
           "serial": "調整下列裝置的設定：",
           "host": "印表機本機 IP 位址：",
@@ -1388,12 +1384,10 @@
       "description": "{device} 在印表機設定中停用了即時影像。若要使用相機功能，請將其啟用。"
     },
     "mqtt_encryption_enabled": {
-      "title": "已啟用 MQTT 加密",
-      "description": "{device} 已啟用 MQTT 加密，此整合只能控制燈光，其他控制功能皆無法使用。必須將印表機設為開發者區域網路模式，才能從 Home Assistant 進行控制。"
+      "title": "已啟用 MQTT 加密"
     },
     "hybrid_mode_blocking": {
-      "title": "混合連線封鎖了控制功能",
-      "description": "{device} 已連線至雲端，但整合同時使用本機 MQTT 連線。這會封鎖溫度設定與從歷史記錄重新列印。請將連線切換為純雲端模式以啟用完整控制。"
+      "title": "混合連線封鎖了控制功能"
     },
     "file_cache_not_persistent": {
       "title": "媒體資料夾不在持久性儲存上",

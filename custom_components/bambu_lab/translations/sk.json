@@ -79,7 +79,6 @@
       },
       "Bambu_Lan": {
         "title": "Nastavenie lokálneho pripojenia",
-        "description": "Môžete sa rozhodnúť pripojiť priamo k tlačiarni mqtt namiesto cloudu Bambu Lab. To poskytuje odolnosť voči výpadkom cloudu Bambu Lab, ale Bambu Lab obmedzilo ovládanie tlačiarne v tomto hybridnom režime, takže niektoré ovládacie prvky budú nedostupné.\n\rBez ohľadu na túto voľbu získa integrácia IP adresu tlačiarne z cloudu Bambu Lab a potvrdí, že sa k nej môže pripojiť, pretože je to potrebné pre fotoaparát, históriu tlače a podporu časozberu. Ak je vaša tlačiareň nedostupná pre domáceho asistenta, môžete túto kontrolu zakázať, ale tieto funkcie stratíte.",
         "data": {
           "local_mqtt": "Priame pripojenie k tlačiarni mqtt:",
           "host": "Lokálna IP adresa tlačiarne:",
@@ -104,7 +103,6 @@
       },
       "Lan": {
         "title": "Pripojenie v režime LAN",
-        "description": "Zadajte lokálnu IP adresu tlačiarne, sériové číslo a prístupový kód. Prístupový kód nájdete na obrazovke tlačiarne v nastaveniach siete (WLAN). Sériové číslo (SN) nájdete v nastaveniach zariadenia.",
         "data": {
           "serial": "Sériové čislo:",
           "host": "Lokálna IP adresa tlačiarne:",
@@ -179,7 +177,6 @@
     },
     "step": {
       "init": {
-        "title": "Úprava nastavenia pripojenia",
         "description": "Konfigurácia cez cloud Bambu Lab je najjednoduchšia a najrýchlejšia. Účty sociálnych médií bez hesla nie sú podporované.\n\rMôžete tiež znova použiť funkčné overovacie poverenia z iných tlačiarní. Ak sa nájdu, budú uvedené podľa e-mailovej adresy.\n\rAlebo sa môžete pripojiť manuálnym zadaním podrobností o lokálnom pripojení tlačiarne. Vyžaduje sa to pre tlačiareň v režime LAN.",
         "data": {
           "printer_mode": "Režim konfigurácie tlačiarne:"
@@ -202,7 +199,6 @@
       },
       "Bambu_Lan": {
         "title": "Úprava nastavenia tlačiarne",
-        "description": "Môžete sa rozhodnúť pripojiť priamo k tlačiarni mqtt namiesto cloudu Bambu Lab. To poskytuje odolnosť voči výpadkom cloudu Bambu Lab, ale Bambu Lab obmedzilo ovládanie tlačiarne v tomto hybridnom režime, takže niektoré ovládacie prvky budú nedostupné.\n\rBez ohľadu na túto voľbu získa integrácia IP adresu tlačiarne z cloudu Bambu Lab a potvrdí, že sa k nej môže pripojiť, pretože je to potrebné pre fotoaparát, históriu tlače a podporu časozberu. Ak je vaša tlačiareň nedostupná pre domáceho asistenta, môžete túto kontrolu zakázať, ale tieto funkcie stratíte.",
         "data": {
           "serial": "Upravte nastavenia pre:",
           "host": "Lokálna IP adresa tlačiarne:",
@@ -1384,12 +1380,10 @@
       "description": "{device} má v nastaveniach tlačiarne zakázaný živý náhľad. Ak chcete používať funkcie fotoaparátu, povoľte to."
     },
     "mqtt_encryption_enabled": {
-      "title": "Šifrovanie MQTT je povolené",
-      "description": "{device} je pripojené ku cloudu s povoleným šifrovaním mqtt. Touto integráciou je možné ovládať iba svetlo. Všetky ostatné ovládacie prvky sú nedostupné. Tlačiareň musí byť nastavená na režim vývojárskej siete, aby bolo možné ovládať z domáceho asistenta."
+      "title": "Šifrovanie MQTT je povolené"
     },
     "hybrid_mode_blocking": {
-      "title": "Hybridné riadenie blokov pripojenia",
-      "description": "{device} je pripojené ku cloudu, ale s lokálnym pripojením mqtt integráciou. Toto blokuje nastavenie teplôt a opätovnú tlač z histórie. Ak chcete získať plnú kontrolu, prepnite pripojenie na čistý cloud."
+      "title": "Hybridné riadenie blokov pripojenia"
     },
     "access_code_rejected": {
       "title": "Prístupový kód zamietnutý",

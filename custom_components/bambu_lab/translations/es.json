@@ -79,7 +79,6 @@
       },
       "Bambu_Lan": {
         "title": "Configuración de Conexión Local",
-        "description": "Puede optar por conectarse directamente a la impresora mqtt en lugar de a la nube de Bambu Lab. Esto brinda resistencia a las interrupciones en la nube de Bambu Lab, pero Bambu Lab tiene un control restringido de la impresora cuando está en este modo híbrido, por lo que algunos controles no estarán disponibles.\n\rIndependientemente de esta elección, la integración obtendrá la dirección IP de la impresora de la nube de Bambu Lab y confirmará que puede conectarse a ella, ya que esto es necesario para la cámara, el historial de impresión y la compatibilidad con lapso de tiempo. Si Home Assistant no puede acceder a su impresora, puede desactivar esta verificación, pero perderá esas funciones.",
         "data": {
           "local_mqtt": "Conéctese directamente a la impresora mqtt:",
           "host": "Dirección de IP Local de la Impresora:",
@@ -104,7 +103,6 @@
       },
       "Lan": {
         "title": "Conexión de Modo de Red Local",
-        "description": "Por favor, proporciona la dirección de IP local de la impresora, el número de serie y el código de acceso. El código de acceso lo puedes encontrar en la pantalla de la impresora, en la configuración de red (WLAN). El número de serie (SN) lo puedes encontrar en la configuración del dispositivo.",
         "data": {
           "serial": "Número de Serie:",
           "host": "Dirección de IP Local de la Impresora:",
@@ -179,7 +177,6 @@
     },
     "step": {
       "init": {
-        "title": "Ajusta la configuración de conexión",
         "description": "La configuración a través de la nube de Bambu Lab es la más sencilla y rápida. No se admiten cuentas de redes sociales sin contraseña.\n\rTambién puede reutilizar las credenciales de autenticación que funcionan de otras impresoras. Si los encuentra, se enumerarán junto a la dirección de correo electrónico.\n\rO puede conectarse proporcionando manualmente los detalles de conexión local de la impresora. Esto es necesario para una impresora en modo Lan.",
         "data": {
           "printer_mode": "Modo de configuración de la impresora:"
@@ -202,7 +199,6 @@
       },
       "Bambu_Lan": {
         "title": "Ajusta la configuración de conexión",
-        "description": "Puede optar por conectarse directamente a la impresora mqtt en lugar de a la nube de Bambu Lab. Esto brinda resistencia a las interrupciones en la nube de Bambu Lab, pero Bambu Lab tiene un control restringido de la impresora cuando está en este modo híbrido, por lo que algunos controles no estarán disponibles.\n\rIndependientemente de esta elección, la integración obtendrá la dirección IP de la impresora de la nube de Bambu Lab y confirmará que puede conectarse a ella, ya que esto es necesario para la cámara, el historial de impresión y la compatibilidad con lapso de tiempo. Si Home Assistant no puede acceder a su impresora, puede desactivar esta verificación, pero perderá esas funciones.",
         "data": {
           "serial": "Ajustar la configuración para:",
           "host": "Dirección IP Local de la Impresora:",
@@ -1388,12 +1384,10 @@
       "description": "{device} tiene la vista en vivo deshabilitada en la configuración de la impresora. Habilite esto para utilizar las funciones de la cámara."
     },
     "mqtt_encryption_enabled": {
-      "title": "Cifrado MQTT habilitado",
-      "description": "{device} está conectado a la nube con el cifrado mqtt habilitado. Sólo la luz puede ser controlada por esta integración. Todos los demás controles no están disponibles. La impresora debe estar configurada en modo LAN de desarrollador para permitir el control desde el asistente doméstico."
+      "title": "Cifrado MQTT habilitado"
     },
     "hybrid_mode_blocking": {
-      "title": "Control de bloques de conexión híbrida",
-      "description": "{device} está conectado a la nube pero con conexión mqtt local mediante la integración. Esto bloquea el ajuste de temperaturas y la reimpresión del historial. Cambie la conexión a la nube pura para permitir el control total."
+      "title": "Control de bloques de conexión híbrida"
     },
     "file_cache_not_persistent": {
       "title": "La carpeta multimedia no está en almacenamiento persistente",

@@ -79,7 +79,6 @@
       },
       "Bambu_Lan": {
         "title": "Opsæt lokal forbindelse",
-        "description": "Du kan vælge at oprette forbindelse direkte til printeren mqtt i stedet for Bambu Lab cloud. Dette giver modstandsdygtighed over for Bambu Labs skyudfald, men Bambu Lab har begrænset kontrol over printeren, når den er i denne hybridtilstand, så nogle kontroller vil være utilgængelige.\n\rUanset dette valg vil integrationen få printerens IP-adresse fra Bambu Lab cloud og bekræfte, at den kan oprette forbindelse til den, da dette er påkrævet for kamera, printhistorik og timelapse support. Hvis din printer er utilgængelig for din Home Assistant, kan du deaktivere denne kontrol, men du vil miste disse funktioner.",
         "data": {
           "local_mqtt": "Tilslut direkte til printeren mqtt:",
           "host": "Lokal printer-IP-adresse:",
@@ -104,7 +103,6 @@
       },
       "Lan": {
         "title": "Lan Mode-forbindelse",
-        "description": "Angiv din lokale printer-IP-adresse, serienummer og adgangskode. Adgangskoden kan findes på printerskærmen i netværksindstillingerne (WLAN). Serienummeret (SN) findes i enhedsindstillingerne.",
         "data": {
           "serial": "Serienummer:",
           "host": "Lokal printer-IP-adresse:",
@@ -179,7 +177,6 @@
     },
     "step": {
       "init": {
-        "title": "Juster forbindelsesindstillinger",
         "description": "Konfiguration via Bambu Lab cloud er enklest og hurtigst. Konti på sociale medier uden adgangskode understøttes ikke.\n\rDu kan også genbruge fungerende godkendelsesoplysninger fra andre printere. Hvis de findes, vil disse blive angivet af e-mailadressen.\n\rEller du kan oprette forbindelse ved manuelt at angive printerens lokale forbindelsesoplysninger. Dette er påkrævet for en printer i Lan-tilstand.",
         "data": {
           "printer_mode": "Printerkonfigurationsmetode:"
@@ -202,7 +199,6 @@
       },
       "Bambu_Lan": {
         "title": "Juster printerkonfiguration",
-        "description": "Du kan vælge at oprette forbindelse direkte til printeren mqtt i stedet for Bambu Lab cloud. Dette giver modstandsdygtighed over for Bambu Labs skyudfald, men Bambu Lab har begrænset kontrol over printeren, når den er i denne hybridtilstand, så nogle kontroller vil være utilgængelige.\n\rUanset dette valg vil integrationen få printerens IP-adresse fra Bambu Lab cloud og bekræfte, at den kan oprette forbindelse til den, da dette er påkrævet for kamera, printhistorik og timelapse support. Hvis din printer er utilgængelig for din Home Assistant, kan du deaktivere denne kontrol, men du vil miste disse funktioner.",
         "data": {
           "serial": "Juster indstillinger for:",
           "host": "Lokal printer-IP-adresse:",
@@ -1384,12 +1380,10 @@
       "description": "{device} har live view deaktiveret i printerindstillingerne. Aktiver dette for at bruge kameraets funktioner."
     },
     "mqtt_encryption_enabled": {
-      "title": "MQTT-kryptering aktiveret",
-      "description": "{device} er en sky forbundet med mqtt-kryptering aktiveret. Kun lyset kan styres af denne integration. Alle andre kontroller er ikke tilgængelige. Printeren skal indstilles til udvikler-lan-tilstand for at tillade kontrol fra hjemmeassistenten."
+      "title": "MQTT-kryptering aktiveret"
     },
     "hybrid_mode_blocking": {
-      "title": "Hybridforbindelse blokerer kontrol",
-      "description": "{device} er cloud-forbundet, men med lokal mqtt-forbindelse af integrationen. Dette blokerer for indstilling af temperaturer og genudskrivning fra historikken. Skift forbindelsen til ren sky for at aktivere fuld kontrol."
+      "title": "Hybridforbindelse blokerer kontrol"
     },
     "access_code_rejected": {
       "title": "Adgangskode afvist",

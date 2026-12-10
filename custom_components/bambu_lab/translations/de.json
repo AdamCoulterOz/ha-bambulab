@@ -79,7 +79,6 @@
       },
       "Bambu_Lan": {
         "title": "Lokale Verbindung einrichten",
-        "description": "Sie können sich auch für eine direkte Verbindung zum Drucker-mqtt statt zur Bambu Lab-Cloud entscheiden. Dies erhöht die Ausfallsicherheit bei Cloud-Ausfällen von Bambu Lab, allerdings hat Bambu Lab in diesem Hybridmodus nur eine eingeschränkte Kontrolle über den Drucker, sodass einige Steuerungen nicht verfügbar sind.\n\rUnabhängig von dieser Wahl erhält die Integration die IP-Adresse des Druckers aus der Bambu Lab-Cloud und bestätigt, dass eine Verbindung mit ihr hergestellt werden kann, da dies für die Kamera-, Druckverlaufs- und Zeitrafferunterstützung erforderlich ist. Wenn Ihr Home Assistant nicht auf Ihren Drucker zugreifen kann, können Sie diese Prüfung deaktivieren, diese Funktionen gehen dann jedoch verloren.",
         "data": {
           "local_mqtt": "Direkte Verbindung zum Drucker mqtt herstellen:",
           "host": "IP-Adresse des lokalen Druckers:",
@@ -104,7 +103,6 @@
       },
       "Lan": {
         "title": "LAN-Modus-Verbindung",
-        "description": "Bitte geben Sie Ihren lokalen Druckertyp, Ihre IP-Adresse, die Seriennummer und den Zugangscode an. Den Zugangscode finden Sie auf dem Druckerbildschirm in den Netzwerkeinstellungen. Die Seriennummer finden Sie in den Geräteeinstellungen.",
         "data": {
           "serial": "Seriennummer:",
           "host": "IP-Adresse des lokalen Druckers:",
@@ -179,7 +177,6 @@
     },
     "step": {
       "init": {
-        "title": "Verbindungseinstellungen anpassen",
         "description": "Die Konfiguration über die Bambu Lab Cloud ist am einfachsten und schnellsten. Social-Media-Konten ohne Passwort werden nicht unterstützt.\n\rSie können auch funktionierende Authentifizierungsdaten von anderen Druckern wiederverwenden. Wenn diese gefunden werden, werden sie nach der E-Mail-Adresse aufgelistet.\n\rAlternativ können Sie eine Verbindung herstellen, indem Sie die lokalen Verbindungsdetails des Druckers manuell angeben. Dies ist für einen Drucker im LAN-Modus erforderlich.",
         "data": {
           "printer_mode": "Drucker-Konfigurationsmodus:"
@@ -202,7 +199,6 @@
       },
       "Bambu_Lan": {
         "title": "Anpassen der Druckerkonfiguration",
-        "description": "Sie können sich auch für eine direkte Verbindung zum Drucker-mqtt statt zur Bambu Lab-Cloud entscheiden. Dies erhöht die Ausfallsicherheit bei Cloud-Ausfällen von Bambu Lab, allerdings hat Bambu Lab in diesem Hybridmodus nur eine eingeschränkte Kontrolle über den Drucker, sodass einige Steuerungen nicht verfügbar sind.\n\rUnabhängig von dieser Wahl erhält die Integration die IP-Adresse des Druckers aus der Bambu Lab-Cloud und bestätigt, dass eine Verbindung mit ihr hergestellt werden kann, da dies für die Kamera-, Druckverlaufs- und Zeitrafferunterstützung erforderlich ist. Wenn Ihr Home Assistant nicht auf Ihren Drucker zugreifen kann, können Sie diese Prüfung deaktivieren, diese Funktionen gehen dann jedoch verloren.",
         "data": {
           "serial": "Passen Sie die Einstellungen an für:",
           "host": "IP-Adresse des lokalen Druckers:",
@@ -1384,12 +1380,10 @@
       "description": "Bei {device} ist die Live-Ansicht in den Druckereinstellungen deaktiviert. Bitte aktivieren Sie dies, um die Kamerafunktionen zu nutzen."
     },
     "mqtt_encryption_enabled": {
-      "title": "MQTT-Verschlüsselung aktiviert",
-      "description": "{device} ist mit der Cloud verbunden und die MQTT-Verschlüsselung ist aktiviert. Durch diese Integration kann lediglich das Licht gesteuert werden. Alle anderen Steuerelemente sind nicht verfügbar. Der Drucker muss auf den Entwickler-LAN-Modus eingestellt sein, um die Steuerung über Home Assistant zu ermöglichen."
+      "title": "MQTT-Verschlüsselung aktiviert"
     },
     "hybrid_mode_blocking": {
-      "title": "Steuerung der Hybridverbindungsblöcke",
-      "description": "{device} ist mit der Cloud verbunden, verfügt jedoch über eine lokale MQTT-Verbindung durch die Integration. Dadurch werden das Einstellen von Temperaturen und das Nachdrucken des Verlaufs blockiert. Stellen Sie die Verbindung auf reine Cloud um, um die vollständige Kontrolle zu ermöglichen."
+      "title": "Steuerung der Hybridverbindungsblöcke"
     },
     "access_code_rejected": {
       "title": "Zugangscode abgelehnt",

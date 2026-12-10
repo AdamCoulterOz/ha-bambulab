@@ -95,7 +95,6 @@
       },
       "Bambu_Lan": {
         "title": "Yerel bağlantıyı yapılandır",
-        "description": "Bambu Lab bulutu yerine doğrudan yazıcının MQTT hizmetine bağlanmayı seçebilirsiniz. Bu, Bambu Lab bulutundaki kesintilere karşı dayanıklılık sağlar. Ancak Bambu Lab bu hibrit modda yazıcı kontrolünü kısıtladığından bazı kontroller kullanılamaz.\n\rBu seçimden bağımsız olarak entegrasyon, yazıcının IP adresini Bambu Lab bulutundan alır ve bağlantıyı doğrular. Kamera, baskı geçmişi ve hızlandırılmış çekim desteği için bu bağlantı gereklidir. Home Assistant yazıcınıza erişemiyorsa bu kontrolü devre dışı bırakabilirsiniz, ancak bu özellikleri kullanamazsınız.",
         "data": {
           "local_mqtt": "Doğrudan yazıcının MQTT hizmetine bağlan:",
           "skip_local_mqtt": "Yerel MQTT bağlantı testini atla (önerilmez):",
@@ -120,7 +119,6 @@
       },
       "Lan": {
         "title": "LAN modu bağlantısı",
-        "description": "Lütfen yazıcınızın yerel IP adresini, seri numarasını ve erişim kodunu girin. Erişim kodunu yazıcının ekranındaki ağ ayarlarında (WLAN) bulabilirsiniz. Seri numarasını (SN) ise cihaz ayarlarında bulabilirsiniz.",
         "data": {
           "serial": "Seri numarası:",
           "host": "Yazıcının yerel IP adresi:",
@@ -183,7 +181,6 @@
         "description": "SUNLU AMS Heater ve EIBOS Series X (Dyas/Tetras) gibi sonradan eklenen AMS ısıtıcıları ve kurutucularının ağ bağlantısı yoktur. Bu nedenle Home Assistant, bu cihazları bağlı oldukları akıllı prizi açıp kapatarak kontrol eder.\n\nIsıtıcı takılı olan her AMS için ilgili prizi seçin veya alanı boş bırakın. Bağlanan her AMS için ısıtıcı kurutma modu, ısıtıcı gücü, nem eşiği, sıcaklık kesme sınırı ve çalışma süresi sınırı varlıkları oluşturulur.\n\nPriz açıldığında kurutmanın başlaması için ısıtıcının veya kurutucunun kendi ayarlarından, elektrik verildiğinde ısıtmaya başlayacak şekilde yapılandırın."
       },
       "init": {
-        "title": "Bağlantı ayarlarını düzenle",
         "description": "Bambu Lab bulutu üzerinden yapılandırma en kolay ve en hızlı yöntemdir. Google, Apple veya Facebook ile giriş yapılan hesaplarda parola yerine doğrulama koduyla oturum açılabilir.\n\rDiğer yazıcılarda kullanılan geçerli kimlik bilgilerini de yeniden kullanabilirsiniz. Bu bilgiler bulunursa e-posta adreslerine göre listelenir.\n\rAlternatif olarak yazıcının yerel bağlantı bilgilerini elle girerek bağlanabilirsiniz. LAN modundaki yazıcılarda bu yöntem gereklidir.",
         "data": {
           "printer_mode": "Yazıcı yapılandırma modu:"
@@ -223,7 +220,6 @@
       },
       "Bambu_Lan": {
         "title": "Yazıcı yapılandırmasını düzenle",
-        "description": "Bambu Lab bulutu yerine doğrudan yazıcının MQTT hizmetine bağlanmayı seçebilirsiniz. Bu, Bambu Lab bulutundaki kesintilere karşı dayanıklılık sağlar. Ancak Bambu Lab bu hibrit modda yazıcı kontrolünü kısıtladığından bazı kontroller kullanılamaz.\n\rBu seçimden bağımsız olarak entegrasyon, yazıcının IP adresini Bambu Lab bulutundan alır ve bağlantıyı doğrular. Kamera, baskı geçmişi ve hızlandırılmış çekim desteği için bu bağlantı gereklidir. Home Assistant yazıcınıza erişemiyorsa bu kontrolü devre dışı bırakabilirsiniz, ancak bu özellikleri kullanamazsınız.",
         "data": {
           "serial": "Ayarları düzenlenecek yazıcı:",
           "host": "Yazıcının yerel IP adresi:",
@@ -1388,12 +1384,10 @@
       "description": "{device} cihazında LAN Only Liveview kapalı olduğundan Home Assistant kameraya erişemiyor. Yazıcının dokunmatik ekranında Ayarlar bölümünü açın ve **LAN Only Liveview** seçeneğini etkinleştirin (modele bağlı olarak Ağ veya LAN Only sayfasında bulunur). LAN Only modunun kendisini açmanız gerekmez; böylece Bambu Handy uygulaması ev dışındayken de çalışmaya devam eder. Yazıcı canlı görüntünün açık olduğunu bildirdiğinde bu mesaj otomatik olarak kaybolur."
     },
     "mqtt_encryption_enabled": {
-      "title": "MQTT şifrelemesi etkin",
-      "description": "{device} cihazında MQTT şifrelemesi etkin. Bu entegrasyonla yalnızca aydınlatma kontrol edilebilir. Diğer tüm kontroller kullanılamaz. Home Assistant üzerinden kontrole izin vermek için yazıcı geliştirici LAN moduna alınmalıdır."
+      "title": "MQTT şifrelemesi etkin"
     },
     "hybrid_mode_blocking": {
-      "title": "Hibrit bağlantı kontrolü engelliyor",
-      "description": "{device} buluta bağlı, ancak entegrasyon yerel MQTT bağlantısı kullanıyor. Bu durum sıcaklık ayarlamayı ve geçmişten yeniden baskı başlatmayı engeller. Tam kontrolü etkinleştirmek için bağlantıyı yalnızca bulut bağlantısı kullanacak şekilde değiştirin."
+      "title": "Hibrit bağlantı kontrolü engelliyor"
     },
     "file_cache_not_persistent": {
       "title": "Medya Klasörü Kalıcı Depolama Alanında Değil",
