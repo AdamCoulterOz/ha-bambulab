@@ -335,7 +335,10 @@ class AccountSession:
         if tracker is not None and tracker.blocked():
             self.pending.add(entry_id)
             return
-        await self.hass.config_entries.async_reload(entry_id)
+        reloaded = await self.hass.config_entries.async_reload(entry_id)
+        if reloaded is False and self.members.get(entry_id) == (entry, coordinator):
+            # The entry stayed loaded with its old monitor: apply the token again later.
+            self.pending.add(entry_id)
 
     def detach(self, entry_id):
         self.members.pop(entry_id, None)

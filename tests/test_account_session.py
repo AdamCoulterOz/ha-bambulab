@@ -686,8 +686,9 @@ def test_expired_refresh_token_never_exchanges(tmp_path, monkeypatch):
     asyncio.run(run())
 
 
+@pytest.mark.parametrize("reloaded", [True, False])
 def test_cloud_monitor_reload_only_current_entry_after_refresh_settles(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, reloaded
 ):
     async def run():
         store = AccountStore(tmp_path, "global", "u_123")
@@ -698,6 +699,7 @@ def test_cloud_monitor_reload_only_current_entry_after_refresh_settles(
 
         async def reload(id):
             reloads.append(id)
+            return reloaded
 
         def update(entry, *, options):
             entry.options = options
@@ -741,6 +743,8 @@ def test_cloud_monitor_reload_only_current_entry_after_refresh_settles(
         if s.reloads:
             await asyncio.gather(*s.reloads)
         assert reloads == ["cloud"] and entry.options["auth_token"] == "new"
+        # A reload that kept the old monitor leaves the token to be applied again.
+        assert ("cloud" in s.pending) is not reloaded
         s.detach("cloud")
 
     asyncio.run(run())
