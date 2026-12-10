@@ -10,7 +10,16 @@ from homeassistant.helpers import device_registry
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import BRAND, DOMAIN, FILAMENT_INVENTORY_DATA, LOGGER
+from .const import (
+    BRAND,
+    DOMAIN,
+    ENTRY_TYPE,
+    ENTRY_TYPE_FILAMENT_INVENTORY,
+    ENTRY_TYPE_MAKERWORLD,
+    FILAMENT_INVENTORY_DATA,
+    LOGGER,
+)
+from .log_redaction import register_auth_token
 from .pybambu.bambu_cloud import BambuCloud
 from .pybambu.models import FilamentInventory
 from .pybambu.utils import normalize_service_target
@@ -80,7 +89,49 @@ class BambuFilamentCoordinator(DataUpdateCoordinator):
     def unique_id_prefix(self) -> str:
         return f"filament_inventory_{self.username}"
 
+    def _follow_account_token(self) -> None:
+        """Use the newest token of a printer signed in to the same account.
+
+        The inventory keeps its own copy of the token, but printers that share the
+        account renew theirs, so the copy would otherwise expire."""
+        entries = sorted(
+            self.hass.config_entries.async_entries(DOMAIN),
+            # Printers whose sign-in is managed renew the token, so look at them first.
+            key=lambda entry: not (entry.options or {}).get("account_store_id"),
+        )
+        for entry in entries:
+            if entry.disabled_by is not None or entry.data.get(ENTRY_TYPE) in (
+                ENTRY_TYPE_MAKERWORLD,
+                ENTRY_TYPE_FILAMENT_INVENTORY,
+            ):
+                continue
+            options = entry.options
+            token = options.get("auth_token", "")
+            region = options.get("region", "")
+            email = options.get("email", "")
+            if (
+                options.get("username", "") != self.username
+                or not token
+                or not region
+                or token == self.bambu_cloud.auth_token
+            ):
+                continue
+            register_auth_token(token)
+            self.bambu_cloud = BambuCloud(region, email, self.username, token)
+            self.hass.config_entries.async_update_entry(
+                self.entry,
+                data={
+                    **self.entry.data,
+                    "region": region,
+                    "email": email,
+                    "auth_token": token,
+                },
+            )
+            LOGGER.debug("Filament inventory: using the account's renewed token")
+            return
+
     async def _async_update_data(self):
+        self._follow_account_token()
         if not self.bambu_cloud.bambu_connected:
             LOGGER.debug("Filament inventory: cloud auth not available; skipping fetch.")
             return self.inventory

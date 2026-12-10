@@ -241,6 +241,11 @@ class BambuLabFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         self._makerworld_credentials: dict[str, dict[str, str]] = {}
         self._filament_inventory_credentials: dict[str, dict[str, str]] = {}
 
+    def __del__(self) -> None:
+        # This isn't as immediate as I'd like it takes garbage collection but it'll kick in after a bit.
+        LOGGER.warning("Restoring logging level")
+        LOGGER.setLevel(self.__logging_level)
+
     async def async_step_user(
             self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
@@ -1028,6 +1033,11 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
 
         self._bambu_cloud = BambuCloud("", "", "", "")
         self._explicit_account_login = False
+
+    def __del__(self) -> None:
+        # This isn't as immediate as I'd like it takes garbage collection but it'll kick in after a bit.
+        LOGGER.warning("Restoring logging level")
+        LOGGER.setLevel(self.__logging_level)
 
     async def async_step_init(self, user_input: None = None) -> FlowResult:
         return self.async_show_menu(

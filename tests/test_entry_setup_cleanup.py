@@ -306,3 +306,19 @@ def test_cancelled_setup_preserves_cancellation_and_coordinator_if_cleanup_fails
             coordinators["printer"].shutdown.assert_not_called()
 
     asyncio.run(run())
+
+
+def test_config_flows_restore_the_logging_level():
+    import logging
+
+    from custom_components.bambu_lab import config_flow
+    from custom_components.bambu_lab.const import LOGGER
+
+    LOGGER.setLevel(logging.WARNING)
+    flow = config_flow.BambuLabFlowHandler()
+    assert LOGGER.level == logging.DEBUG
+    del flow
+    import gc
+
+    gc.collect()
+    assert LOGGER.level == logging.WARNING

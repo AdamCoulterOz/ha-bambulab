@@ -736,6 +736,8 @@ async def _async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Unload the platforms
     LOGGER.debug(f"async_unload_entry: {PLATFORMS}")
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        # The entry stays loaded, so its printer has to keep processing updates.
+        coordinator.resume_reinitialize()
         return False
 
     # Halt the mqtt listener thread

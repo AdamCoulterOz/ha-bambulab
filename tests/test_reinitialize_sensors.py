@@ -254,3 +254,26 @@ def test_unloading_the_integration_does_not_wait_forever(make_coordinator, monke
         return entries
 
     assert asyncio.run(run()).loaded == set()
+
+
+def test_a_failed_unload_keeps_the_printer_processing_updates(
+    make_coordinator, monkeypatch
+):
+    async def run():
+        coordinator, entries, settle = make_coordinator()
+
+        async def refuse(entry, platforms):
+            return False
+
+        entries.async_unload_platforms = refuse
+        coordinator.shutdown = MagicMock()
+        hass = coordinator.hass
+        hass.data = {DOMAIN: {"entry": coordinator}}
+        assert not await integration.async_unload_entry(hass, coordinator.config_entry)
+        return coordinator, hass
+
+    coordinator, hass = asyncio.run(run())
+
+    assert coordinator._shutdown is False
+    coordinator.shutdown.assert_not_called()
+    assert hass.data[DOMAIN]["entry"] is coordinator

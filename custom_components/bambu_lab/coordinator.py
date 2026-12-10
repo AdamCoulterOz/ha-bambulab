@@ -1645,6 +1645,10 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             # entry setup lock, which Home Assistant holds during an unload.
             LOGGER.warning("Timed out waiting for sensor reinitialization to stop")
 
+    def resume_reinitialize(self):
+        """Undo async_stop_reinitialize after an unload that failed and kept the entry."""
+        self._shutdown = False
+
     async def _reinitialize_sensors(self):
         LOGGER.debug("_reinitialize_sensors START")
         LOGGER.debug("async_forward_entry_unload")
