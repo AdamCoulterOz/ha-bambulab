@@ -259,3 +259,34 @@ def test_new_login_generation_adopted_by_already_loaded_account(tmp_path,monkeyp
         s.detach('a');s.detach('b')
     asyncio.run(run())
 
+
+@pytest.mark.parametrize('shared',[False,True])
+def test_switching_to_lan_releases_the_saved_account_session(tmp_path,shared):
+    from unittest.mock import MagicMock, patch
+    from custom_components.bambu_lab.config_flow import BambuOptionsFlowHandler
+    async def run():
+        store=AccountStore(tmp_path,'global','u_123');store.establish(AccountCredentials('old','refresh'),time.time()+3600,None)
+        loop=asyncio.get_running_loop()
+        account={'region':'Other','email':'user@example.invalid','username':'u_123','auth_token':'old','account_store_id':store.identity}
+        entry=SimpleNamespace(entry_id='a',data={'serial':'SERIAL','device_type':'X1C'},options={**account,'account_login_reservation':'marker','name':'Printer'})
+        other=SimpleNamespace(entry_id='b',data={'serial':'OTHER'},options=dict(account))
+        updates=[]
+        def update(entry=None,*,options,**kwargs):
+            updates.append(dict(options));entry.options=options
+        hass=MagicMock();hass.data={}
+        hass.config.path=lambda _:str(tmp_path)
+        hass.config_entries.async_entries=lambda _:[entry,other] if shared else [entry]
+        hass.config_entries.async_update_entry=update
+        hass.config_entries.async_reload=AsyncMock()
+        hass.async_add_executor_job=lambda fn,*args:loop.run_in_executor(None,fn,*args)
+        flow=BambuOptionsFlowHandler(entry);flow.hass=hass
+        client=MagicMock(try_connection=AsyncMock(return_value=0))
+        client.get_device.return_value.info.ip_address='192.0.2.1'
+        client.get_device.return_value.info.device_type='X1C'
+        with patch('custom_components.bambu_lab.config_flow.BambuClient',return_value=client):
+            result=await flow.async_step_Lan({'host':'192.0.2.1','access_code':'12345678','print_cache_count':'1','timelapse_cache_count':'1','usage_hours':'0','advanced':{'disable_ssl_verify':False,'enable_firmware_update':False}})
+        assert result['type']=='create_entry'
+        assert 'account_store_id' not in entry.options and 'account_login_reservation' not in entry.options
+        assert entry.options['username']=='' and entry.options['auth_token']==''
+        assert store.path.exists() is shared
+    asyncio.run(run())

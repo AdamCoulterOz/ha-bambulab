@@ -40,6 +40,7 @@ from .const import (
 )
 from .log_redaction import install_logging_filter, register_auth_token, register_serial
 from .signing_flow import SigningFlowMixin
+from .account_session import async_release_account_record
 from .pybambu.account_refresh import AccountCredentials
 from .pybambu import BambuClient, BambuCloud
 from .pybambu.account_store import AccountStore, establish_login
@@ -1438,6 +1439,15 @@ class BambuOptionsFlowHandler(SigningFlowMixin, config_entries.OptionsFlow):
                 LOGGER.debug(f"Options Flow: Writing entry for '{printer_name}'")
                 data = dict(self._config_entry.data)
                 options = dict(self._config_entry.options)
+                # A LAN-only entry keeps no account: drop the saved account session
+                # while its username still identifies the stored record.
+                if options.get('account_store_id'):
+                    previous = dict(options)
+                    options.pop('account_store_id', None)
+                    options.pop('account_login_reservation', None)
+                    self.hass.config_entries.async_update_entry(self._config_entry, options=options)
+                    async with _entry_lifecycle_lock(self.hass):
+                        await async_release_account_record(self.hass, self._config_entry, previous)
                 options["region"] = self._config_entry.options.get('region', '')
                 options["email"] = ''
                 options["username"] = ''
