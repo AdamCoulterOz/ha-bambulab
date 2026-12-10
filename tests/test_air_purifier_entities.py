@@ -10,10 +10,10 @@ pytest.importorskip("homeassistant")
 
 from homeassistant.components.fan import FanEntityFeature
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
-from homeassistant.const import CONCENTRATION_MICROGRAMS_PER_CUBIC_METER
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.entity import DeviceInfo
 
-from custom_components.bambu_lab.const import DOMAIN
+from custom_components.bambu_lab.const import BRAND, DOMAIN
 from custom_components.bambu_lab.coordinator import BambuDataUpdateCoordinator
 from custom_components.bambu_lab.definitions import AIR_PURIFIER_SENSORS
 from custom_components.bambu_lab.fan import BambuLabAirPurifierFan
@@ -44,12 +44,17 @@ def coordinator():
 
 def test_purifier_device_uses_actual_serial_and_parent(coordinator):
     coordinator.config_entry.data = {"serial": "PRINTER", "device_type": "H3C"}
+    coordinator._via_device.return_value = {"via_device_id": "printer-device-id"}
     device = BambuDataUpdateCoordinator.get_air_purifier_device(coordinator)
-    assert device["identifiers"] == {(DOMAIN, "TEST-E1")}
-    assert device["model"] == "E1 Air Purifier"
-    assert device["hw_version"] == "APS04"
-    assert device["sw_version"] == "00.00.25.92"
-    coordinator._set_via_device.assert_called_once_with(device)
+    assert device == DeviceInfo(
+        identifiers={(DOMAIN, "TEST-E1")},
+        name="H3C_PRINTER_AirPurifier",
+        model="E1 Air Purifier",
+        manufacturer=BRAND,
+        hw_version="APS04",
+        sw_version="00.00.25.92",
+        via_device_id="printer-device-id",
+    )
 
 
 def test_sensors_belong_to_purifier_and_follow_availability(coordinator):
@@ -74,7 +79,7 @@ def test_particulate_sensor_is_pm25(coordinator):
     assert sensor.unique_id == "TEST-E1_pm25"
     assert sensor.translation_key == "air_purifier_pm25"
     assert sensor.device_class == SensorDeviceClass.PM25
-    assert sensor.native_unit_of_measurement == CONCENTRATION_MICROGRAMS_PER_CUBIC_METER
+    assert sensor.native_unit_of_measurement == "μg/m³"
     assert sensor.state_class == SensorStateClass.MEASUREMENT
     assert sensor.native_value == 3
 
@@ -189,3 +194,37 @@ def test_platforms_create_child_entities_for_ready_purifier(coordinator):
         asyncio.run(setup_sensors(hass, entry, sensors.extend))
     assert sum(isinstance(fan, BambuLabAirPurifierFan) for fan in fans) == 1
     assert sum(isinstance(sensor, BambuLabAirPurifierSensor) for sensor in sensors) == 2
+
+
+@pytest.mark.parametrize("snapshot", [None, {}])
+def test_restored_inventory_reels_wait_for_the_first_snapshot(coordinator, snapshot):
+    coordinator.config_entry.entry_id = "entry"
+    coordinator.inventory = SimpleNamespace(data=snapshot)
+    coordinator.hass.states.get.return_value = SimpleNamespace(
+        attributes={"restored": True}
+    )
+    reel = SimpleNamespace(
+        config_entry_id="entry",
+        entity_id="sensor.reel",
+        device_id="account",
+        unique_id="filament_inventory_x_reel_1",
+    )
+    entities = MagicMock()
+    entities.entities.values.return_value = [reel]
+    devices = MagicMock()
+    devices.async_get.return_value = SimpleNamespace(model="Filament Manager")
+    with (
+        patch(
+            "custom_components.bambu_lab.coordinator.er.async_get",
+            return_value=entities,
+        ),
+        patch(
+            "custom_components.bambu_lab.coordinator.device_registry.async_get",
+            return_value=devices,
+        ),
+    ):
+        BambuDataUpdateCoordinator._remove_dead_entities(coordinator)
+    if snapshot is None:
+        entities.async_remove.assert_not_called()
+    else:
+        entities.async_remove.assert_called_once_with("sensor.reel")

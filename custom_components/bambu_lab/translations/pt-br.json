@@ -9,7 +9,9 @@
       "event_print_error_cleared": "Erro de impressão eliminado",
       "event_printer_error": "Erro HMS",
       "event_printer_error_cleared": "Erro HMS eliminado",
-      "event_printer_missing_sdcard": "Cartão SD ausente"
+      "event_printer_missing_sdcard": "Cartão SD ausente",
+      "event_timelapse_downloaded": "Lapso de tempo baixado",
+      "event_print_layer_changed": "Camada de impressão alterada"
     }
   },
   "config": {
@@ -20,7 +22,9 @@
       "curl_unavailable": "A biblioteca curl_cffi não está disponível.",
       "no_working_credentials": "Nenhuma credencial de impressora Bambu Cloud funcional está disponível para esta conta.",
       "reconfigure_not_supported": "Somente as entradas da conta MakerWorld podem ser reconfiguradas desta forma.",
-      "reconfigure_successful": "Credenciais do MakerWorld atualizadas."
+      "reconfigure_successful": "Credenciais do MakerWorld atualizadas.",
+      "device_not_found": "Esta impressora não está na conta Bambu Cloud. Tente novamente e faça login com a conta à qual a impressora está vinculada.",
+      "device_list_failed": "Falha ao obter a lista de impressoras do Bambu Cloud. Verifique o registro do Home Assistant e tente novamente."
     },
     "error": {
       "cannot_connect": "Falha ao conectar. Verifique as credenciais.",
@@ -42,7 +46,8 @@
       "cannot_connect_cloud_address_unreachable": "Endereço da nuvem do Bambu Lab inacessível.",
       "cannot_connect_cloud_unknown": "Erro desconhecido ao conectar-se à nuvem do Bambu Lab.",
       "cannot_connect_local_unknown": "Falha ao conectar. Verifique as configurações fornecidas.",
-      "tfa_csrf_fallback": "O endpoint de autenticação de dois fatores do Bambu Lab está atualmente rejeitando solicitações. Um código de verificação foi enviado para seu e-mail ou telefone. Insira-o abaixo."
+      "tfa_csrf_fallback": "O endpoint de autenticação de dois fatores do Bambu Lab está atualmente rejeitando solicitações. Um código de verificação foi enviado para seu e-mail ou telefone. Insira-o abaixo.",
+      "incorrect_password": "Bambu Lab rejeitou a senha. Esta deve ser a senha da sua conta Bambu Lab, que é separada da sua senha do Google, Apple ou Facebook. Se você não tiver uma, deixe a senha em branco para fazer login com um código de verificação."
     },
     "step": {
       "user": {
@@ -61,6 +66,9 @@
           "newCode": "Solicitar novo código",
           "verifyCode": "Código de verificação por e-mail ou telefone",
           "tfaCode": "Código de autenticação de dois fatores"
+        },
+        "data_description": {
+          "password": "Deixe em branco para fazer login com um código de verificação enviado para seu e-mail ou telefone, por exemplo, se você fizer login no Bambu Lab com Google, Apple ou Facebook."
         }
       },
       "Bambu_Choose_Device": {
@@ -71,7 +79,6 @@
       },
       "Bambu_Lan": {
         "title": "Configurar Conexão Local",
-        "description": "Você pode optar por se conectar diretamente à impressora mqtt em vez da nuvem do Bambu Lab. Isso proporciona resiliência às interrupções na nuvem do Bambu Lab, mas o Bambu Lab restringiu o controle da impressora neste modo híbrido, portanto alguns controles estarão indisponíveis.\n\rIndependentemente desta escolha, a integração obterá o endereço IP da impressora da nuvem do Bambu Lab e confirmará se ela pode se conectar a ela, pois isso é necessário para câmera, histórico de impressão e suporte para lapso de tempo. Se a sua impressora estiver inacessível ao Home Assistant, você poderá desativar esta verificação, mas perderá esses recursos.",
         "data": {
           "local_mqtt": "Conecte-se diretamente à impressora mqtt:",
           "host": "Endereço IP Local da Impressora:",
@@ -79,7 +86,8 @@
           "usage_hours": "Horas de utilização atuais (opcional):",
           "print_cache_count": "Número de modelos para armazenar em cache para o assistente doméstico (-1 para ilimitado):",
           "timelapse_cache_count": "Número de vídeos de timelapse para armazenar em cache para o assistente doméstico (-1 para ilimitado):",
-          "skip_local_mqtt": "Ignore o teste de conexão mqtt local (não recomendado):"
+          "skip_local_mqtt": "Ignore o teste de conexão mqtt local (não recomendado):",
+          "print_cache_max_mb": "Tamanho total máximo de modelos em cache em MB (0 sem limite de tamanho):"
         },
         "sections": {
           "advanced": {
@@ -88,22 +96,21 @@
             "data": {
               "disable_ssl_verify": "Desative a verificação SSL",
               "enable_firmware_update": "Ativar suporte de atualização de firmware",
-              "enable_filament_inventory": "Ativar inventário de filamentos (Filament Manager, requer Bambu Cloud)",
-              "filament_inventory_interval": "Intervalo de atualização do inventário de filamentos (minutos):"
+              "register_cards": "Adicione os cartões Bambu Lab aos recursos do painel (eles permanecem enquanto qualquer impressora estiver ligada):"
             }
           }
         }
       },
       "Lan": {
         "title": "Conexão no Modo Lan",
-        "description": "Forneça o endereço IP local, número de série e código de acesso da impressora. O código de acesso pode ser encontrado na tela da impressora, nas definições de rede (WLAN). O número de série (SN) encontra-se nas definições do dispositivo.",
         "data": {
           "serial": "Número de Série:",
           "host": "Endereço IP Local da Impressora:",
           "access_code": "Código de Acesso:",
           "usage_hours": "Horas de utilização atuais (opcional):",
           "print_cache_count": "Número de modelos para armazenar em cache para o assistente doméstico (-1 para ilimitado):",
-          "timelapse_cache_count": "Número de vídeos de timelapse para armazenar em cache para o assistente doméstico (-1 para ilimitado):"
+          "timelapse_cache_count": "Número de vídeos de timelapse para armazenar em cache para o assistente doméstico (-1 para ilimitado):",
+          "print_cache_max_mb": "Tamanho total máximo de modelos em cache em MB (0 sem limite de tamanho):"
         },
         "sections": {
           "advanced": {
@@ -112,8 +119,7 @@
             "data": {
               "disable_ssl_verify": "Desative a verificação SSL",
               "enable_firmware_update": "Ativar suporte de atualização de firmware",
-              "enable_filament_inventory": "Ativar inventário de filamentos (Filament Manager, requer Bambu Cloud)",
-              "filament_inventory_interval": "Intervalo de atualização do inventário de filamentos (minutos):"
+              "register_cards": "Adicione os cartões Bambu Lab aos recursos do painel (eles permanecem enquanto qualquer impressora estiver ligada):"
             }
           }
         }
@@ -124,6 +130,15 @@
         "data": {
           "username": "Conta Bambu:"
         }
+      },
+      "filament_inventory": {
+        "title": "Inventário de Filamentos",
+        "description": "Use credenciais funcionais do Bambu Cloud de uma entrada de impressora existente. Nenhum login adicional é necessário.",
+        "data": {
+          "username": "Conta Bambu:",
+          "credential_source": "Fonte da credencial:",
+          "filament_inventory_interval": "Intervalo de atualização do inventário de filamentos (minutos):"
+        }
       }
     }
   },
@@ -132,7 +147,9 @@
       "cloudflare": "Cloudflare bloqueou a tentativa de conexão.",
       "curl_unavailable": "A biblioteca curl_cffi não está disponível.",
       "no_working_credentials": "Nenhuma credencial de impressora Bambu Cloud funcional está disponível para esta conta.",
-      "no_ams": "Nenhum AMS foi identificado nesta impressora ainda. Aguarde até que a impressora se conecte e relate suas unidades AMS e tente novamente."
+      "no_ams": "Nenhum AMS foi identificado nesta impressora ainda. Aguarde até que a impressora se conecte e relate suas unidades AMS e tente novamente.",
+      "device_not_found": "Esta impressora não está na conta Bambu Cloud. Tente novamente e faça login com a conta à qual a impressora está vinculada.",
+      "device_list_failed": "Falha ao obter a lista de impressoras do Bambu Cloud. Se o seu login salvo expirou, reconfigure novamente e escolha a nuvem Bambu Lab para fazer login. Caso contrário, verifique o log do Home Assistant e tente novamente."
     },
     "error": {
       "cannot_connect": "Falha na conexão",
@@ -154,11 +171,12 @@
       "cannot_connect_cloud_address_unreachable": "Endereço da nuvem do Bambu Lab inacessível.",
       "cannot_connect_cloud_unknown": "Erro desconhecido ao conectar-se à nuvem do Bambu Lab.",
       "cannot_connect_local_unknown": "Falha ao conectar. Verifique as configurações fornecidas.",
-      "tfa_csrf_fallback": "O endpoint de autenticação de dois fatores do Bambu Lab está atualmente rejeitando solicitações. Um código de verificação foi enviado para seu e-mail ou telefone. Insira-o abaixo."
+      "tfa_csrf_fallback": "O endpoint de autenticação de dois fatores do Bambu Lab está atualmente rejeitando solicitações. Um código de verificação foi enviado para seu e-mail ou telefone. Insira-o abaixo.",
+      "incorrect_password": "Bambu Lab rejeitou a senha. Esta deve ser a senha da sua conta Bambu Lab, que é separada da sua senha do Google, Apple ou Facebook. Se você não tiver uma, deixe a senha em branco para fazer login com um código de verificação.",
+      "saved_login_failed": "Bambu Cloud não aceitou o login salvo para esta impressora. Escolha a nuvem Bambu Lab para fazer login novamente ou Modo Lan para manter a impressora apenas em uma conexão local."
     },
     "step": {
       "init": {
-        "title": "Ajustar definições de conexão",
         "description": "A configuração via nuvem Bambu Lab é mais simples e rápida. Contas de redes sociais sem senha não são suportadas.\n\rVocê também pode reutilizar credenciais de autenticação funcionais de outras impressoras. Se encontrados, eles serão listados pelo endereço de e-mail.\n\rOu você pode conectar-se fornecendo manualmente os detalhes da conexão local da impressora. Isso é necessário para uma impressora no modo Lan.",
         "data": {
           "printer_mode": "Modo de configuração da impressora:"
@@ -174,11 +192,13 @@
           "newCode": "Solicitar novo código",
           "verifyCode": "Código de verificação por e-mail ou telefone",
           "tfaCode": "Código de autenticação de dois fatores"
+        },
+        "data_description": {
+          "password": "Deixe em branco para fazer login com um código de verificação enviado para seu e-mail ou telefone, por exemplo, se você fizer login no Bambu Lab com Google, Apple ou Facebook."
         }
       },
       "Bambu_Lan": {
         "title": "Ajustar Configuração da Impressora",
-        "description": "Você pode optar por se conectar diretamente à impressora mqtt em vez da nuvem do Bambu Lab. Isso proporciona resiliência às interrupções na nuvem do Bambu Lab, mas o Bambu Lab restringiu o controle da impressora neste modo híbrido, portanto alguns controles estarão indisponíveis.\n\rIndependentemente desta escolha, a integração obterá o endereço IP da impressora da nuvem do Bambu Lab e confirmará se ela pode se conectar a ela, pois isso é necessário para câmera, histórico de impressão e suporte para lapso de tempo. Se a sua impressora estiver inacessível ao Home Assistant, você poderá desativar esta verificação, mas perderá esses recursos.",
         "data": {
           "serial": "Ajuste as configurações para:",
           "host": "Endereço IP Local da Impressora:",
@@ -187,7 +207,8 @@
           "usage_hours": "Horas de utilização atuais (opcional):",
           "print_cache_count": "Número de modelos para armazenar em cache para o assistente doméstico (-1 para ilimitado):",
           "timelapse_cache_count": "Número de vídeos de timelapse para armazenar em cache para o assistente doméstico (-1 para ilimitado):",
-          "skip_local_mqtt": "Ignore o teste de conexão mqtt local (não recomendado):"
+          "skip_local_mqtt": "Ignore o teste de conexão mqtt local (não recomendado):",
+          "print_cache_max_mb": "Tamanho total máximo de modelos em cache em MB (0 sem limite de tamanho):"
         },
         "sections": {
           "advanced": {
@@ -196,8 +217,7 @@
             "data": {
               "disable_ssl_verify": "Desative a verificação SSL",
               "enable_firmware_update": "Ativar suporte de atualização de firmware",
-              "enable_filament_inventory": "Ativar inventário de filamentos (Filament Manager, requer Bambu Cloud)",
-              "filament_inventory_interval": "Intervalo de atualização do inventário de filamentos (minutos):"
+              "register_cards": "Adicione os cartões Bambu Lab aos recursos do painel (eles permanecem enquanto qualquer impressora estiver ligada):"
             }
           }
         }
@@ -210,7 +230,8 @@
           "access_code": "Código de Acesso:",
           "usage_hours": "Horas de utilização atuais (opcional):",
           "print_cache_count": "Número de modelos para armazenar em cache para o assistente doméstico (-1 para ilimitado):",
-          "timelapse_cache_count": "Número de vídeos de timelapse para armazenar em cache para o assistente doméstico (-1 para ilimitado):"
+          "timelapse_cache_count": "Número de vídeos de timelapse para armazenar em cache para o assistente doméstico (-1 para ilimitado):",
+          "print_cache_max_mb": "Tamanho total máximo de modelos em cache em MB (0 sem limite de tamanho):"
         },
         "sections": {
           "advanced": {
@@ -219,8 +240,7 @@
             "data": {
               "disable_ssl_verify": "Desative a verificação SSL",
               "enable_firmware_update": "Ativar suporte de atualização de firmware",
-              "enable_filament_inventory": "Ativar inventário de filamentos (Filament Manager, requer Bambu Cloud)",
-              "filament_inventory_interval": "Intervalo de atualização do inventário de filamentos (minutos):"
+              "register_cards": "Adicione os cartões Bambu Lab aos recursos do painel (eles permanecem enquanto qualquer impressora estiver ligada):"
             }
           }
         }
@@ -235,6 +255,15 @@
         "data": {
           "username": "Conta Bambu:",
           "credential_source": "Conta Bambu:"
+        }
+      },
+      "filament_inventory": {
+        "title": "Inventário de Filamentos",
+        "description": "Use credenciais funcionais do Bambu Cloud de uma entrada de impressora existente. Nenhum login adicional é necessário.",
+        "data": {
+          "username": "Conta Bambu:",
+          "credential_source": "Fonte da credencial:",
+          "filament_inventory_interval": "Intervalo de atualização do inventário de filamentos (minutos):"
         }
       }
     }
@@ -285,6 +314,9 @@
       },
       "top_cover_open": {
         "name": "Capa superior"
+      },
+      "p1s_upgrade_installed": {
+        "name": "Kit de atualização P1S instalado"
       }
     },
     "button": {
@@ -418,6 +450,13 @@
         "state": {
           "cooling": "Resfriamento",
           "heating": "Aquecimento"
+        }
+      },
+      "liveview_camera": {
+        "name": "Câmera de visualização ao vivo",
+        "state": {
+          "main": "Câmera principal",
+          "birdseye": "Câmera BirdsEye"
         }
       }
     },
@@ -717,6 +756,12 @@
           },
           "dry_time": {
             "name": "Tempo de secagem"
+          },
+          "color_name": {
+            "name": "Nome da cor"
+          },
+          "in_extruder": {
+            "name": "Na extrusora"
           }
         }
       },
@@ -782,6 +827,12 @@
           },
           "dry_time": {
             "name": "Tempo de secagem"
+          },
+          "color_name": {
+            "name": "Nome da cor"
+          },
+          "in_extruder": {
+            "name": "Na extrusora"
           }
         }
       },
@@ -1215,7 +1266,65 @@
         "name": "PrintTool {tool_number} tempo de impressão"
       },
       "filament_inventory": {
-        "name": "Inventário de filamentos"
+        "name": "Inventário de filamentos",
+        "state_attributes": {
+          "spools": {
+            "name": "Carretéis"
+          },
+          "groups": {
+            "name": "Grupos de filamentos"
+          },
+          "total_remaining_g": {
+            "name": "Filamento restante total"
+          }
+        }
+      },
+      "processing_material": {
+        "name": "Material de corte/laser"
+      },
+      "check_in_remaining": {
+        "name": "Check-in a laser restante"
+      },
+      "print_elapsed_time": {
+        "name": "Imprimir o tempo decorrido"
+      },
+      "last_timelapse": {
+        "name": "Último lapso de tempo"
+      },
+      "filament_change_status": {
+        "name": "Status de mudança de filamento",
+        "state": {
+          "idle": "Parado",
+          "changing_filament": "Troca de filamento",
+          "heating_nozzle": "Bocal de aquecimento",
+          "cutting_filament": "Filamento de corte",
+          "pulling_back_filament": "Puxando o filamento atual",
+          "pushing_new_filament": "Empurrando novo filamento",
+          "purging_old_filament": "Purgando filamento antigo",
+          "checking_position": "Verificando a posição do filamento",
+          "rfid_identifying": "Identificando RFID",
+          "filament_loaded": "Filamento carregado",
+          "calibration": "Calibração",
+          "cold_pull": "Puxada a frio",
+          "self_check": "Autoverificação",
+          "debug": "Depurar",
+          "unknown": "Desconhecido"
+        }
+      },
+      "filament_inventory_total_remaining": {
+        "name": "Inventário de filamentos restante"
+      },
+      "left_extruder_tray": {
+        "name": "Bandeja extrusora esquerda",
+        "state": {
+          "none": "Nenhum"
+        }
+      },
+      "right_extruder_tray": {
+        "name": "Bandeja extrusora direita",
+        "state": {
+          "none": "Nenhum"
+        }
       }
     },
     "camera": {
@@ -1232,9 +1341,6 @@
       },
       "prompt_sound": {
         "name": "Permitir som de aviso"
-      },
-      "ftp": {
-        "name": "Carregar dados do modelo de impressora"
       },
       "ams_heater_drying": {
         "name": "Modo de secagem do aquecedor"
@@ -1255,7 +1361,8 @@
         "bambu": "Nuvem Bambu Lab",
         "lan": "Modo LAN",
         "makerworld": "Conta MakerWorld",
-        "ams_heater": "Aquecedor ou secador AMS externo (plugue inteligente)"
+        "ams_heater": "Aquecedor ou secador AMS externo (plugue inteligente)",
+        "filament_inventory": "Inventário de Filamentos"
       }
     }
   },
@@ -1273,16 +1380,18 @@
       "description": "{device} tem a visualização ao vivo desativada nas configurações da impressora. Ative esta opção para usar os recursos da câmera."
     },
     "mqtt_encryption_enabled": {
-      "title": "Criptografia MQTT habilitada",
-      "description": "{device} está conectado à nuvem com criptografia mqtt habilitada. Somente a luz pode ser controlada por esta integração. Todos os outros controles estão indisponíveis. A impressora deve ser configurada para o modo LAN do desenvolvedor para permitir o controle do assistente doméstico."
+      "title": "Criptografia MQTT habilitada"
     },
     "hybrid_mode_blocking": {
-      "title": "Controle de blocos de conexão híbrida",
-      "description": "{device} está conectado à nuvem, mas com conexão mqtt local pela integração. Isso bloqueia a configuração de temperaturas e a reimpressão do histórico. Mude a conexão para nuvem pura para permitir controle total."
+      "title": "Controle de blocos de conexão híbrida"
     },
     "access_code_rejected": {
       "title": "Código de acesso rejeitado",
       "description": "A impressora rejeitou o código de acesso configurado para {device}. Isso geralmente significa que o código foi regenerado, por exemplo, por uma redefinição de fábrica. Leia o novo código de acesso na tela de configurações de rede da impressora e reconfigure a integração com ele."
+    },
+    "file_cache_not_persistent": {
+      "title": "Pasta de mídia não está em armazenamento persistente",
+      "description": "A pasta de mídia do Home Assistant `{media_dir}` não está em um volume montado, então qualquer coisa nela é perdida quando o contêiner é recriado, por exemplo, para atualizar o Home Assistant. O arquivo de impressão do Bambu Lab e o cache de lapso de tempo são, portanto, mantidos em `{cache_dir}`, onde não são mostrados no navegador de mídia e são incluídos nos backups de configuração.\n\nPara manter o cache na pasta de mídia, mapeie `{media_dir}` para uma pasta no host (para Docker, adicione um volume como `-v /path/on/host:{media_dir}`) e reinicie o Home Assistant. O cache é movido para lá automaticamente e esta mensagem é apagada."
     }
   }
 }

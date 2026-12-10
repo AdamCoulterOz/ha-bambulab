@@ -103,7 +103,13 @@ async def async_setup_entry(
         
     LOGGER.debug("NUMBER::async_setup_entry")
 
-    if not coordinator.get_model().info.is_hybrid_mode_blocking and not coordinator.get_model().print_fun.mqtt_signature_required:
+    if (
+        not coordinator.get_model().info.is_hybrid_mode_blocking
+        or coordinator.client.signed_controls_configured
+    ) and (
+        not coordinator.client.command_authorization_required
+        or coordinator.client.signed_controls_configured
+    ):
         for description in NUMBERS:
             if description.exists_fn(coordinator):
                 async_add_entities([BambuLabNumber(coordinator, description, entry)])
@@ -149,8 +155,18 @@ class BambuLabNumber(BambuLabEntity, NumberEntity):
         """Return the value reported by the number."""
         return self.entity_description.value_fn(self)
 
+    @property
+    def available(self) -> bool:
+        if self.coordinator.get_model().info.is_hybrid_mode_blocking:
+            return (
+                self.control_available and self.coordinator.client.signed_controls_ready
+            )
+        return self.control_available
+
     async def async_set_native_value(self, value: float) -> None:
-        self.entity_description.set_value_fn(self, round(value))
+        await self.async_control(
+            self.entity_description.set_value_fn, self, round(value)
+        )
 
 
 @dataclass

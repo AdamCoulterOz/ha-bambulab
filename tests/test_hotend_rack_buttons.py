@@ -54,6 +54,9 @@ def test_no_buttons_for_other_models_signed_commands_or_missing_rack(context, mo
     printer = coordinator.get_model()
     printer.info.device_type = model
     printer.print_fun.mqtt_signature_required = signed
+    # Signed commands need a configured signer, which this printer doesn't have.
+    coordinator.client.command_authorization_required = signed
+    coordinator.client.signed_controls_configured = False
     printer.supports_feature.side_effect = lambda feature: feature == Features.HOTEND_RACK and rack_exists
     entities = []
     asyncio.run(async_setup_entry(hass, entry, entities.extend))

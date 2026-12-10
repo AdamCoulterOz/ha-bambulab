@@ -21,6 +21,7 @@ from custom_components.bambu_lab.sensor import BambuLabSensor
 def fan():
     coordinator = MagicMock()
     coordinator.last_update_success = True
+    coordinator.client.command_authorization_required = False
     coordinator.get_model().fans.set_fan_speed.return_value = True
     return BambuLabFan(coordinator, FANS[2], SimpleNamespace(data={"serial": "TESTSERIAL"}))
 
@@ -45,6 +46,46 @@ def test_failed_publish_raises_service_error(fan):
 def test_turn_off_requests_zero(fan):
     fan.turn_off()
     fan.coordinator.get_model().fans.set_fan_speed.assert_called_once_with(FansEnum.CHAMBER, 0)
+
+
+def test_signed_fan_requires_session_authorization(fan):
+    fan.coordinator.client.command_authorization_required = True
+    fan.coordinator.client.signed_fans_ready = False
+    assert not fan.available
+    with pytest.raises(HomeAssistantError, match="authorization is not ready"):
+        fan.set_percentage(20)
+    fan.coordinator.get_model().fans.set_fan_speed.assert_not_called()
+    fan.coordinator.client.signed_fans_ready = True
+    assert fan.available
+    fan.coordinator.last_update_success = False
+    assert not fan.available
+
+
+def test_signed_secondary_auxiliary_is_unavailable(fan):
+    fan.entity_description = FANS[3]
+    fan.coordinator.client.signed_controls_configured = False
+    fan.coordinator.client.command_authorization_required = True
+    fan.coordinator.client.signed_fans_ready = True
+    assert not fan.available
+    with pytest.raises(HomeAssistantError):
+        fan.set_percentage(20)
+    fan.coordinator.get_model().fans.set_fan_speed.assert_not_called()
+    fan.coordinator.client.command_authorization_required = False
+    assert fan.available
+
+
+def test_broad_scope_gates_fan_even_without_firmware_flag(fan):
+    fan.coordinator.get_model().print_fun.mqtt_signature_required = False
+    fan.coordinator.client.command_authorization_required = True
+    fan.coordinator.client.signed_fans_ready = False
+    assert not fan.available
+    with pytest.raises(HomeAssistantError):
+        fan.set_percentage(20)
+    fan.coordinator.client.signed_fans_ready = True
+    assert fan.available
+    fan.coordinator.client.command_authorization_required = False
+    fan.coordinator.client.signed_fans_ready = False
+    assert fan.available
 
 
 def test_h3c_has_separate_exhaust_and_chamber_entities():
@@ -80,6 +121,7 @@ def test_h3c_fan_names_and_commands_match_printer(key, expected_key, fan_type):
     coordinator = MagicMock()
     coordinator.get_model().info.device_type = Printers.H3C
     coordinator.get_model().fans.h3c_chamber_fan_controllable = True
+    coordinator.get_model().fans.secondary_aux_fan_locked_off = False
     coordinator.get_model().fans.set_fan_speed.return_value = True
     description = next(description for description in FANS if description.key == key)
     fan = BambuLabFan(coordinator, description, SimpleNamespace(data={"serial": "TESTSERIAL"}))
@@ -134,3 +176,31 @@ def test_h3c_fan_entities_are_not_exposed_on_other_models(model):
     assert descriptions["chamber_fan"].exists_fn(coordinator)
     assert not descriptions["exhaust_fan"].exists_fn(coordinator)
     assert not descriptions["h3c_chamber_fan"].exists_fn(coordinator)
+
+
+def secondary_aux_fan(locked_off):
+    coordinator = MagicMock()
+    coordinator.get_model().info.device_type = Printers.P2S
+    coordinator.get_model().fans.secondary_aux_fan_locked_off = locked_off
+    coordinator.get_model().fans.set_fan_speed.return_value = True
+    description = next(description for description in FANS if description.key == "secondary_aux_fan")
+    return BambuLabFan(coordinator, description, SimpleNamespace(data={"serial": "TESTSERIAL"}))
+
+
+def test_secondary_aux_fan_locked_off_by_airduct_mode_raises():
+    fan = secondary_aux_fan(locked_off=True)
+    with pytest.raises(HomeAssistantError, match="airduct mode"):
+        fan.turn_on()
+    fan.coordinator.get_model().fans.set_fan_speed.assert_not_called()
+
+
+def test_secondary_aux_fan_locked_off_can_still_be_turned_off():
+    fan = secondary_aux_fan(locked_off=True)
+    fan.turn_off()
+    fan.coordinator.get_model().fans.set_fan_speed.assert_called_once_with(FansEnum.SECONDARY_AUXILIARY, 0)
+
+
+def test_secondary_aux_fan_can_be_turned_on_when_not_locked():
+    fan = secondary_aux_fan(locked_off=False)
+    fan.turn_on(percentage=50)
+    fan.coordinator.get_model().fans.set_fan_speed.assert_called_once_with(FansEnum.SECONDARY_AUXILIARY, 50)

@@ -1,15 +1,32 @@
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, LOGGER, BRAND
-from .coordinator import BambuDataUpdateCoordinator, BambuFilamentCoordinator
+from .coordinator import BambuDataUpdateCoordinator
+from .filamentinventory import BambuFilamentCoordinator
 
 
 class BambuLabEntity(CoordinatorEntity[BambuDataUpdateCoordinator]):
     """Defines a base Bambu entity."""
 
     _attr_has_entity_name = True
+
+    @property
+    def control_available(self) -> bool:
+        """Whether print-command controls may currently be used."""
+        if not super().available:
+            return False
+        if self.coordinator.client.command_authorization_required:
+            return self.coordinator.client.signed_controls_ready
+        return True
+
+    async def async_control(self, function, *args):
+        """Run signing and durable sequence writes off the event loop."""
+        if not self.control_available:
+            raise HomeAssistantError("Command authorization is not ready")
+        result = await self.coordinator.hass.async_add_executor_job(function, *args)
+        if result is False:
+            raise HomeAssistantError("Printer command could not be published")
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -71,12 +88,10 @@ class AirPurifierEntity(CoordinatorEntity[BambuDataUpdateCoordinator]):
 
 
 class FilamentInventoryEntity(CoordinatorEntity[BambuFilamentCoordinator]):
-    """Defines a filament inventory entity. Subscribes to the filament
-    coordinator but attaches to the printer device."""
+    """Base entity for the standalone Filament Inventory device."""
 
     _attr_has_entity_name = True
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Attach to the printer device via the printer coordinator."""
-        return self.coordinator.printer_coordinator.get_printer_device()
+        return self.coordinator.device_info

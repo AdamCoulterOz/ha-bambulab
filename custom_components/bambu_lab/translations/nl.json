@@ -9,7 +9,9 @@
       "event_print_error_cleared": "Printfout gewist",
       "event_printer_error": "HMS-fout",
       "event_printer_error_cleared": "HMS-fout gewist",
-      "event_printer_missing_sdcard": "Ontbrekende SD-kaart"
+      "event_printer_missing_sdcard": "Ontbrekende SD-kaart",
+      "event_timelapse_downloaded": "Time-lapse gedownload",
+      "event_print_layer_changed": "Printlaag gewijzigd"
     }
   },
   "config": {
@@ -20,7 +22,9 @@
       "curl_unavailable": "curl_cffi-library is niet beschikbaar.",
       "no_working_credentials": "Er zijn geen werkende Bambu Cloud-printergegevens beschikbaar voor dit account.",
       "reconfigure_not_supported": "Alleen MakerWorld-accountgegevens kunnen op deze manier opnieuw worden geconfigureerd.",
-      "reconfigure_successful": "MakerWorld-inloggegevens bijgewerkt."
+      "reconfigure_successful": "MakerWorld-inloggegevens bijgewerkt.",
+      "device_not_found": "Deze printer staat niet in het Bambu Cloud-account. Probeer het opnieuw en log in met het account waaraan de printer is gekoppeld.",
+      "device_list_failed": "Kan de printerlijst niet ophalen van Bambu Cloud. Controleer het Home Assistant-logboek en probeer het opnieuw."
     },
     "error": {
       "cannot_connect": "Verbinding mislukt. Controleer de logingegevens.",
@@ -42,7 +46,8 @@
       "cannot_connect_cloud_address_unreachable": "Bambu Lab-cloudadres onbereikbaar.",
       "cannot_connect_cloud_unknown": "Onbekende fout bij het verbinden met de Bambu Lab-cloud.",
       "cannot_connect_local_unknown": "Kan geen verbinding maken. Controleer de opgegeven instellingen.",
-      "tfa_csrf_fallback": "Het tweefactorauthenticatie-eindpunt van Bambu Lab wijst momenteel verzoeken af. Er is in plaats daarvan een verificatiecode naar uw e-mailadres of telefoon verzonden. Voer deze hieronder in."
+      "tfa_csrf_fallback": "Het tweefactorauthenticatie-eindpunt van Bambu Lab wijst momenteel verzoeken af. Er is in plaats daarvan een verificatiecode naar uw e-mailadres of telefoon verzonden. Voer deze hieronder in.",
+      "incorrect_password": "Bambu Lab heeft het wachtwoord afgewezen. Dit moet het wachtwoord van uw Bambu Lab-account zijn, dat gescheiden is van uw Google-, Apple- of Facebook-wachtwoord. Als u er geen heeft, laat u het wachtwoord leeg om in te loggen met een verificatiecode."
     },
     "step": {
       "user": {
@@ -61,6 +66,9 @@
           "newCode": "Vraag nieuwe code aan",
           "verifyCode": "Verificatiecode vanuit e-mail of telefoon",
           "tfaCode": "Twee-factor-authenticatiecode"
+        },
+        "data_description": {
+          "password": "Laat dit veld leeg om in te loggen met een verificatiecode die naar uw e-mail of telefoon wordt verzonden, bijvoorbeeld als u zich aanmeldt bij Bambu Lab met Google, Apple of Facebook."
         }
       },
       "Bambu_Choose_Device": {
@@ -71,7 +79,6 @@
       },
       "Bambu_Lan": {
         "title": "Opzetten lokale verbinding",
-        "description": "U kunt ervoor kiezen om rechtstreeks verbinding te maken met de printer mqtt in plaats van met de Bambu Lab-cloud. Dit geeft veerkracht bij cloudstoringen van Bambu Lab, maar Bambu Lab heeft de controle over de printer beperkt in deze hybride modus, zodat sommige bedieningselementen niet beschikbaar zullen zijn.\n\rOngeacht deze keuze haalt de integratie het IP-adres van de printer uit de Bambu Lab-cloud en bevestigt dat er verbinding mee kan worden gemaakt, aangezien dit vereist is voor camera-, printgeschiedenis en timelapse-ondersteuning. Als uw printer niet toegankelijk is voor uw Home Assistant, kunt u deze controle uitschakelen, maar deze functies gaan verloren.",
         "data": {
           "local_mqtt": "Rechtstreeks verbinding maken met printer mqtt:",
           "host": "Lokaal IP-adres van printer:",
@@ -79,7 +86,8 @@
           "usage_hours": "Huidige gebruiksduur in uren (optioneel):",
           "print_cache_count": "Aantal modellen om te cache naar Home Assistant (-1 voor onbeperkt):",
           "timelapse_cache_count": "Aantal Timelapse-video's om te cache naar Home Assistant (-1 voor onbeperkt):",
-          "skip_local_mqtt": "Sla de lokale mqtt-verbindingstest over (niet aanbevolen):"
+          "skip_local_mqtt": "Sla de lokale mqtt-verbindingstest over (niet aanbevolen):",
+          "print_cache_max_mb": "Maximale totale grootte van gecachte modellen in MB (0 voor geen groottelimiet):"
         },
         "sections": {
           "advanced": {
@@ -88,22 +96,21 @@
             "data": {
               "disable_ssl_verify": "Schakel SSL -verificatie uit",
               "enable_firmware_update": "Ondersteuning van firmware -updates inschakelen",
-              "enable_filament_inventory": "Schakel filamentinventaris in (Filament Manager, vereist Bambu Cloud)",
-              "filament_inventory_interval": "Vernieuwingsinterval voor filamentinventaris (minuten):"
+              "register_cards": "Voeg de Bambu Lab-kaarten toe aan de dashboardbronnen (ze blijven staan ​​zolang een printer dit aan heeft):"
             }
           }
         }
       },
       "Lan": {
         "title": "Verbinding via lan",
-        "description": "Geef het IP-adres, serienummer en de toegangscode van uw lokale printer op. De toegangscode vindt u op het printerscherm, in de netwerkinstellingen (WLAN). Het serienummer (SN) vindt u in de apparaatinstellingen.",
         "data": {
           "serial": "Serienummer:",
           "host": "Lokaal IP-adres van printer:",
           "access_code": "Toegangscode:",
           "usage_hours": "Huidige gebruiksduur in uren (optioneel):",
           "print_cache_count": "Aantal modellen om te cache naar Home Assistant (-1 voor onbeperkt):",
-          "timelapse_cache_count": "Aantal Timelapse-video's om te cache naar Home Assistant (-1 voor onbeperkt):"
+          "timelapse_cache_count": "Aantal Timelapse-video's om te cache naar Home Assistant (-1 voor onbeperkt):",
+          "print_cache_max_mb": "Maximale totale grootte van gecachte modellen in MB (0 voor geen groottelimiet):"
         },
         "sections": {
           "advanced": {
@@ -112,8 +119,7 @@
             "data": {
               "disable_ssl_verify": "Schakel SSL -verificatie uit",
               "enable_firmware_update": "Ondersteuning van firmware -updates inschakelen",
-              "enable_filament_inventory": "Schakel filamentinventaris in (Filament Manager, vereist Bambu Cloud)",
-              "filament_inventory_interval": "Vernieuwingsinterval voor filamentinventaris (minuten):"
+              "register_cards": "Voeg de Bambu Lab-kaarten toe aan de dashboardbronnen (ze blijven staan ​​zolang een printer dit aan heeft):"
             }
           }
         }
@@ -124,6 +130,15 @@
         "data": {
           "username": "Bambu-account:"
         }
+      },
+      "filament_inventory": {
+        "title": "Filamentinventaris",
+        "description": "Gebruik werkende Bambu Cloud-inloggegevens van een bestaand printeritem. Er is geen extra login vereist.",
+        "data": {
+          "username": "Bambu-account:",
+          "credential_source": "Referentiebron:",
+          "filament_inventory_interval": "Vernieuwingsinterval voor filamentinventaris (minuten):"
+        }
       }
     }
   },
@@ -132,7 +147,9 @@
       "cloudflare": "Cloudflare heeft de verbindingspoging geblokkeerd.",
       "curl_unavailable": "curl_cffi-library is niet beschikbaar.",
       "no_working_credentials": "Er zijn geen werkende Bambu Cloud-printergegevens beschikbaar voor dit account.",
-      "no_ams": "Er is nog geen AMS geïdentificeerd op deze printer. Wacht tot de printer verbinding heeft gemaakt en de AMS-eenheden heeft gerapporteerd en probeer het vervolgens opnieuw."
+      "no_ams": "Er is nog geen AMS geïdentificeerd op deze printer. Wacht tot de printer verbinding heeft gemaakt en de AMS-eenheden heeft gerapporteerd en probeer het vervolgens opnieuw.",
+      "device_not_found": "Deze printer staat niet in het Bambu Cloud-account. Probeer het opnieuw en log in met het account waaraan de printer is gekoppeld.",
+      "device_list_failed": "Kan de printerlijst niet ophalen van Bambu Cloud. Als uw opgeslagen login is verlopen, configureer dan opnieuw en kies Bambu Lab cloud om in te loggen. Controleer anders het Home Assistant-logboek en probeer het opnieuw."
     },
     "error": {
       "cannot_connect": "Verbinden mislukt",
@@ -154,11 +171,12 @@
       "cannot_connect_cloud_address_unreachable": "Bambu Lab-cloudadres onbereikbaar.",
       "cannot_connect_cloud_unknown": "Onbekende fout bij het verbinden met de Bambu Lab-cloud.",
       "cannot_connect_local_unknown": "Kan geen verbinding maken. Controleer de opgegeven instellingen.",
-      "tfa_csrf_fallback": "Het tweefactorauthenticatie-eindpunt van Bambu Lab wijst momenteel verzoeken af. Er is in plaats daarvan een verificatiecode naar uw e-mailadres of telefoon verzonden. Voer deze hieronder in."
+      "tfa_csrf_fallback": "Het tweefactorauthenticatie-eindpunt van Bambu Lab wijst momenteel verzoeken af. Er is in plaats daarvan een verificatiecode naar uw e-mailadres of telefoon verzonden. Voer deze hieronder in.",
+      "incorrect_password": "Bambu Lab heeft het wachtwoord afgewezen. Dit moet het wachtwoord van uw Bambu Lab-account zijn, dat gescheiden is van uw Google-, Apple- of Facebook-wachtwoord. Als u er geen heeft, laat u het wachtwoord leeg om in te loggen met een verificatiecode.",
+      "saved_login_failed": "Bambu Cloud heeft de opgeslagen login voor deze printer niet geaccepteerd. Kies Bambu Lab cloud om opnieuw in te loggen, of Lan Mode om de printer alleen op een lokale verbinding te houden."
     },
     "step": {
       "init": {
-        "title": "Verbindingsinstellingen aanpassen",
         "description": "Configuratie via Bambu Lab Cloud is het eenvoudigst en snelst. Social media accounts zonder wachtwoord worden niet ondersteund.\n\rU kunt ook werkende authenticatiegegevens van andere printers hergebruiken. Als deze worden gevonden, worden ze weergegeven op basis van het e-mailadres.\n\rOf u kunt verbinding maken door handmatig de lokale verbindingsgegevens van de printer op te geven. Dit is vereist voor een printer in lan-modus.",
         "data": {
           "printer_mode": "Printerconfiguratiemodus:"
@@ -174,11 +192,13 @@
           "newCode": "Vraag nieuwe code aan",
           "verifyCode": "Verificatiecode vanuit e-mail of telefoon",
           "tfaCode": "Twee-factor-authenticatiecode"
+        },
+        "data_description": {
+          "password": "Laat dit veld leeg om in te loggen met een verificatiecode die naar uw e-mail of telefoon wordt verzonden, bijvoorbeeld als u zich aanmeldt bij Bambu Lab met Google, Apple of Facebook."
         }
       },
       "Bambu_Lan": {
         "title": "Opzetten lokale verbinding",
-        "description": "U kunt ervoor kiezen om rechtstreeks verbinding te maken met de printer mqtt in plaats van met de Bambu Lab-cloud. Dit geeft veerkracht bij cloudstoringen van Bambu Lab, maar Bambu Lab heeft de controle over de printer beperkt in deze hybride modus, zodat sommige bedieningselementen niet beschikbaar zullen zijn.\n\rOngeacht deze keuze haalt de integratie het IP-adres van de printer uit de Bambu Lab-cloud en bevestigt dat er verbinding mee kan worden gemaakt, aangezien dit vereist is voor camera-, printgeschiedenis en timelapse-ondersteuning. Als uw printer niet toegankelijk is voor uw Home Assistant, kunt u deze controle uitschakelen, maar deze functies gaan verloren.",
         "data": {
           "serial": "Instellingen aanpassen voor:",
           "host": "Lokaal IP-adres van printer:",
@@ -187,7 +207,8 @@
           "usage_hours": "Huidige gebruiksduur in uren (optioneel):",
           "print_cache_count": "Aantal modellen om te cache naar Home Assistant (-1 voor onbeperkt):",
           "timelapse_cache_count": "Aantal Timelapse-video's om te cache naar Home Assistant (-1 voor onbeperkt):",
-          "skip_local_mqtt": "Sla de lokale mqtt-verbindingstest over (niet aanbevolen):"
+          "skip_local_mqtt": "Sla de lokale mqtt-verbindingstest over (niet aanbevolen):",
+          "print_cache_max_mb": "Maximale totale grootte van gecachte modellen in MB (0 voor geen groottelimiet):"
         },
         "sections": {
           "advanced": {
@@ -196,8 +217,7 @@
             "data": {
               "disable_ssl_verify": "Schakel SSL -verificatie uit",
               "enable_firmware_update": "Ondersteuning van firmware -updates inschakelen",
-              "enable_filament_inventory": "Schakel filamentinventaris in (Filament Manager, vereist Bambu Cloud)",
-              "filament_inventory_interval": "Vernieuwingsinterval voor filamentinventaris (minuten):"
+              "register_cards": "Voeg de Bambu Lab-kaarten toe aan de dashboardbronnen (ze blijven staan ​​zolang een printer dit aan heeft):"
             }
           }
         }
@@ -210,7 +230,8 @@
           "access_code": "Toegangscode:",
           "usage_hours": "Huidige gebruiksduur in uren (optioneel):",
           "print_cache_count": "Aantal modellen om te cache naar Home Assistant (-1 voor onbeperkt):",
-          "timelapse_cache_count": "Aantal Timelapse-video's om te cache naar Home Assistant (-1 voor onbeperkt):"
+          "timelapse_cache_count": "Aantal Timelapse-video's om te cache naar Home Assistant (-1 voor onbeperkt):",
+          "print_cache_max_mb": "Maximale totale grootte van gecachte modellen in MB (0 voor geen groottelimiet):"
         },
         "sections": {
           "advanced": {
@@ -219,8 +240,7 @@
             "data": {
               "disable_ssl_verify": "Schakel SSL -verificatie uit",
               "enable_firmware_update": "Ondersteuning van firmware -updates inschakelen",
-              "enable_filament_inventory": "Schakel filamentinventaris in (Filament Manager, vereist Bambu Cloud)",
-              "filament_inventory_interval": "Vernieuwingsinterval voor filamentinventaris (minuten):"
+              "register_cards": "Voeg de Bambu Lab-kaarten toe aan de dashboardbronnen (ze blijven staan ​​zolang een printer dit aan heeft):"
             }
           }
         }
@@ -235,6 +255,15 @@
         "data": {
           "username": "Bambu-account:",
           "credential_source": "Bambu-account:"
+        }
+      },
+      "filament_inventory": {
+        "title": "Filamentinventaris",
+        "description": "Gebruik werkende Bambu Cloud-inloggegevens van een bestaand printeritem. Er is geen extra login vereist.",
+        "data": {
+          "username": "Bambu-account:",
+          "credential_source": "Referentiebron:",
+          "filament_inventory_interval": "Vernieuwingsinterval voor filamentinventaris (minuten):"
         }
       }
     }
@@ -285,6 +314,9 @@
       },
       "top_cover_open": {
         "name": "Bovenklep"
+      },
+      "p1s_upgrade_installed": {
+        "name": "P1S-upgradekit geïnstalleerd"
       }
     },
     "button": {
@@ -418,6 +450,13 @@
         "state": {
           "cooling": "Koeling",
           "heating": "Verwarming"
+        }
+      },
+      "liveview_camera": {
+        "name": "Liveview-camera",
+        "state": {
+          "main": "Hoofdcamera",
+          "birdseye": "BirdsEye-camera"
         }
       }
     },
@@ -723,6 +762,12 @@
           },
           "dry_time": {
             "name": "Droogtijd"
+          },
+          "color_name": {
+            "name": "Kleur naam"
+          },
+          "in_extruder": {
+            "name": "In extruder"
           }
         }
       },
@@ -788,6 +833,12 @@
           },
           "tray_weight": {
             "name": "Maximaal gewicht van de gloeidraad"
+          },
+          "color_name": {
+            "name": "Kleur naam"
+          },
+          "in_extruder": {
+            "name": "In extruder"
           }
         }
       },
@@ -1215,7 +1266,65 @@
         "name": "PrintTool {tool_number} afdruktijd"
       },
       "filament_inventory": {
-        "name": "Filamentinventaris"
+        "name": "Filamentinventaris",
+        "state_attributes": {
+          "spools": {
+            "name": "Spoelen"
+          },
+          "groups": {
+            "name": "Gloeidraadgroepen"
+          },
+          "total_remaining_g": {
+            "name": "Totaal resterend filament"
+          }
+        }
+      },
+      "processing_material": {
+        "name": "Laser-/snijdermateriaal"
+      },
+      "check_in_remaining": {
+        "name": "Laser check-in resterend"
+      },
+      "print_elapsed_time": {
+        "name": "Verstreken tijd afdrukken"
+      },
+      "last_timelapse": {
+        "name": "Laatste timelapse"
+      },
+      "filament_change_status": {
+        "name": "Status van filamentwijziging",
+        "state": {
+          "idle": "Inactief",
+          "changing_filament": "Wisselend filament",
+          "heating_nozzle": "Verwarmingsmondstuk",
+          "cutting_filament": "Filament snijden",
+          "pulling_back_filament": "Het terugtrekken van de huidige gloeidraad",
+          "pushing_new_filament": "Nieuw filament duwen",
+          "purging_old_filament": "Oud filament verwijderen",
+          "checking_position": "Positie van filament controleren",
+          "rfid_identifying": "RFID identificeren",
+          "filament_loaded": "Filament geladen",
+          "calibration": "Kalibratie",
+          "cold_pull": "Koude trek",
+          "self_check": "Zelfcontrole",
+          "debug": "Foutopsporing",
+          "unknown": "Onbekend"
+        }
+      },
+      "filament_inventory_total_remaining": {
+        "name": "Resterende filamentvoorraad"
+      },
+      "left_extruder_tray": {
+        "name": "Linker extruderlade",
+        "state": {
+          "none": "Geen"
+        }
+      },
+      "right_extruder_tray": {
+        "name": "Rechter extruderlade",
+        "state": {
+          "none": "Geen"
+        }
       }
     },
     "camera": {
@@ -1229,9 +1338,6 @@
       },
       "imagecamera": {
         "name": "Camera als afbeeldingssensor ontsluiten"
-      },
-      "ftp": {
-        "name": "Model-data vanuit printer inladen"
       },
       "prompt_sound": {
         "name": "Toestaan van bevestigingsgeluiden"
@@ -1255,7 +1361,8 @@
         "bambu": "Bambu Lab-cloud",
         "lan": "Lan-modus",
         "makerworld": "MakerWorld-account",
-        "ams_heater": "Externe AMS verwarming of droger (smart plug)"
+        "ams_heater": "Externe AMS verwarming of droger (smart plug)",
+        "filament_inventory": "Filamentinventaris"
       }
     }
   },
@@ -1273,16 +1380,18 @@
       "description": "Voor {device} is liveweergave uitgeschakeld in de printerinstellingen. Schakel dit in om de camerafuncties te gebruiken."
     },
     "mqtt_encryption_enabled": {
-      "title": "MQTT-codering ingeschakeld",
-      "description": "{device} is met de cloud verbonden en mqtt-codering is ingeschakeld. Alleen het licht kan door deze integratie worden aangestuurd. Alle andere bedieningselementen zijn niet beschikbaar. De printer moet worden ingesteld op de Developer LAN-modus om bediening vanuit de thuisassistent mogelijk te maken."
+      "title": "MQTT-codering ingeschakeld"
     },
     "hybrid_mode_blocking": {
-      "title": "Hybride verbinding blokkeert controle",
-      "description": "{device} is verbonden met de cloud maar met lokale mqtt-verbinding door de integratie. Dit blokkeert het instellen van temperaturen en het opnieuw afdrukken van de geschiedenis. Schakel de verbinding over naar pure cloud om volledige controle mogelijk te maken."
+      "title": "Hybride verbinding blokkeert controle"
     },
     "access_code_rejected": {
       "title": "Toegangscode afgewezen",
       "description": "De printer heeft de geconfigureerde toegangscode voor {device} afgewezen. Dit betekent meestal dat de code opnieuw is gegenereerd, bijvoorbeeld door een fabrieksreset. Lees de nieuwe toegangscode op het netwerkinstellingenscherm van de printer en configureer de integratie ermee opnieuw."
+    },
+    "file_cache_not_persistent": {
+      "title": "Mediamap staat niet op permanente opslag",
+      "description": "De mediamap `{media_dir}` van Home Assistant staat niet op een gekoppeld volume, dus alles daarin gaat verloren wanneer de container opnieuw wordt gemaakt, bijvoorbeeld om Home Assistant bij te werken. Het afdrukbestand en de timelapse-cache van Bambu Lab worden daarom in plaats daarvan bewaard in `{cache_dir}`, waar het niet wordt weergegeven in de mediabrowser en wordt opgenomen in configuratieback-ups.\n\nOm de cache in de mediamap te behouden, wijst u `{media_dir}` toe aan een map op de host (voor Docker voegt u een volume toe zoals `-v /path/on/host:{media_dir}`) en start u Home Assistant opnieuw. De cache wordt daar automatisch naartoe verplaatst en dit bericht verdwijnt."
     }
   }
 }

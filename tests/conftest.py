@@ -15,3 +15,38 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "custom_components", "bambu_lab"))
+
+
+import types
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _fake_printer_device_registry(monkeypatch):
+    """Let fake-hass tests target a printer as device "device-<entry id>".
+
+    The account actions turn their device target into a config entry through the
+    device registry, which the lightweight fake hass objects in these tests lack.
+    """
+    try:
+        from custom_components.bambu_lab import service_target
+    except ImportError:
+        yield
+        return
+
+    class _Devices:
+        def async_get(self, device_id):
+            if isinstance(device_id, str) and device_id.startswith("device-"):
+                return types.SimpleNamespace(
+                    config_entries={device_id.removeprefix("device-")}
+                )
+            return None
+
+    class _Entities:
+        def async_get(self, entity_id):
+            return None
+
+    monkeypatch.setattr(service_target, "_device_registry", lambda hass: _Devices())
+    monkeypatch.setattr(service_target, "_entity_registry", lambda hass: _Entities())
+    yield

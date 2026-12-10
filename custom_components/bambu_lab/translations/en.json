@@ -1,21 +1,28 @@
 {
   "device_automation": {
     "trigger_type": {
+      "event_active_tray_changed": "Active tray changed",
       "event_print_canceled": "Print canceled",
       "event_print_failed": "Print failed",
       "event_print_finished": "Print finished",
+      "event_print_paused": "Print paused",
       "event_print_started": "Print started",
       "event_print_error": "Print error",
       "event_print_error_cleared": "Print error cleared",
+      "event_print_layer_changed": "Print layer changed",
       "event_printer_error": "HMS error",
       "event_printer_error_cleared": "HMS error cleared",
-      "event_printer_missing_sdcard": "Missing SD card"
+      "event_printer_missing_sdcard": "Missing SD card",
+      "event_timelapse_downloaded": "Timelapse downloaded"
     }
   },
   "config": {
+    "flow_title": "{name}",
     "abort": {
       "already_configured": "Device is already configured",
-      "no_printers": "No unconfigured printers found in the account.",
+      "no_printers": "Bambu Cloud reports no printers for this account. Check that this is the account the printer is bound to. If the printer is in LAN Only mode, add it using Lan Mode instead.",
+      "device_not_found": "This printer is not in the Bambu Cloud account. Try again and log in with the account the printer is bound to.",
+      "device_list_failed": "Failed to get the printer list from Bambu Cloud. Check the Home Assistant log and try again.",
       "no_working_credentials": "No working Bambu Cloud printer credentials are available for this account.",
       "reconfigure_not_supported": "Only MakerWorld account entries can be reconfigured this way.",
       "reconfigure_successful": "MakerWorld credentials updated.",
@@ -37,6 +44,7 @@
       "cannot_connect_local_unknown": "Failed to connect. Check provided settings.",
       "invalid_auth": "Invalid authentication.",
       "unknown": "Unexpected error.",
+      "incorrect_password": "Bambu Lab rejected the password. This must be your Bambu Lab account password, which is separate from your Google, Apple or Facebook password. If you don't have one, leave the password blank to log in with a verification code.",
       "code_needed": "Verification code must be provided.",
       "verifyCode": "Verification code is required. Check your email or phone.",
       "code_expired": "Verification code expired. New code requested. Check your email or phone.",
@@ -46,7 +54,7 @@
     },
     "step": {
       "user": {
-        "description": "Configuration via Bambu Lab cloud is simplest and fastest. Social media accounts without a password are not supported.\n\rYou can also reuse working authentication credentials from other printers. If found these will be listed by the email address.\n\rOr you can connect by manually providing the printer local connection details. This is required for a printer in Lan Mode.",
+        "description": "Configuration via Bambu Lab cloud is simplest and fastest. Accounts that sign in with Google, Apple or Facebook can log in with a verification code instead of a password.\n\rYou can also reuse working authentication credentials from other printers. If found these will be listed by the email address.\n\rOr you can connect by manually providing the printer local connection details. This is required for a printer in Lan Mode.",
         "data": {
           "printer_mode": "Printer configuration mode:"
         }
@@ -56,6 +64,15 @@
         "description": "Use working Bambu Cloud credentials from an existing printer entry. No additional login is required.",
         "data": {
           "username": "Bambu account:"
+        }
+      },
+      "filament_inventory": {
+        "title": "Filament Inventory",
+        "description": "Use working Bambu Cloud credentials from an existing printer entry. No additional login is required.",
+        "data": {
+          "username": "Bambu account:",
+          "credential_source": "Credential source:",
+          "filament_inventory_interval": "Filament inventory refresh interval (minutes):"
         }
       },
       "Bambu": {
@@ -68,6 +85,9 @@
           "newCode": "Request new code",
           "verifyCode": "Email or phone verification code",
           "tfaCode": "Two factor authentication code"
+        },
+        "data_description": {
+          "password": "Leave blank to log in with a verification code sent to your email or phone, for example if you sign in to Bambu Lab with Google, Apple or Facebook."
         }
       },
       "Bambu_Choose_Device": {
@@ -78,13 +98,14 @@
       },
       "Bambu_Lan": {
         "title": "Setup Local Connection",
-        "description": "You can choose to connect directly to the printer mqtt instead of Bambu Lab cloud. This gives resilience to Bambu Lab cloud outages but Bambu Lab has restricted control of the printer when in this hybrid mode so some controls will be unavailable.\n\rRegardless of this choice, the integration will get the printer IP address from Bambu Lab cloud and confirm that it can connect to it as this is required for camera, print history and timelapse support. If your printer is inaccessible to your Home Assistant then you can disable this check but you will lose those features.",
+        "description": "Choose local printer MQTT or Bambu Lab cloud MQTT for monitoring. Local monitoring can continue during a cloud outage. Some unsigned controls are restricted when local monitoring is combined with a cloud-connected printer. After setup, eligible printers can separately use explicitly configured authenticated local or cloud writes under Configure → Signed controls: setup, renew or repair. Monitoring and write transports are selected independently.\n\nThe integration obtains the printer IP address from Bambu Lab cloud and checks the local connection for camera, print history and timelapse support. You may disable the check if the printer is inaccessible from Home Assistant, but those features will be unavailable.",
         "data": {
           "local_mqtt": "Connect directly to printer mqtt:",
           "skip_local_mqtt": "Skip local mqtt connection test (not recommended):",
           "host": "Local Printer IP Address:",
           "access_code": "Access Code:",
-          "print_cache_count": "Number of models to cache to home assistant (-1 for unlimited):",
+          "print_cache_count": "Number of models to cache to home assistant (-1 for unlimited, 0 for none):",
+          "print_cache_max_mb": "Maximum total size of cached models in MB (0 for no size limit):",
           "timelapse_cache_count": "Number of timelapse videos to cache to home assistant (-1 for unlimited):",
           "usage_hours": "Current usage hours (optional):"
         },
@@ -95,20 +116,20 @@
             "data": {
               "disable_ssl_verify": "Disable SSL verification",
               "enable_firmware_update": "Enable firmware update support",
-              "enable_filament_inventory": "Enable filament inventory (Filament Manager, requires Bambu Cloud)",
-              "filament_inventory_interval": "Filament inventory refresh interval (minutes):"
+              "register_cards": "Add the Bambu Lab cards to the dashboard resources (they stay while any printer has this on):"
             }
           }
         }
       },
       "Lan": {
         "title": "Lan Mode Connection",
-        "description": "Please provide your local printer IP address, serial number and access code. The access code can be found on the printer screen, in the network settings (WLAN). The serial number (SN) can be found in the device settings.",
+        "description": "Please provide your local printer IP address, serial number and access code. The access code can be found on the printer screen, in the network settings (WLAN). The serial number (SN) can be found in the device settings.\n\nAfter adding an X1C, optional signed fan controls have their own setup under Configure → Signed fan controls. Account login alone does not enable them.",
         "data": {
           "serial": "Serial Number:",
           "host": "Local Printer IP Address:",
           "access_code": "Access Code:",
-          "print_cache_count": "Number of models to cache to home assistant (-1 for unlimited):",
+          "print_cache_count": "Number of models to cache to home assistant (-1 for unlimited, 0 for none):",
+          "print_cache_max_mb": "Maximum total size of cached models in MB (0 for no size limit):",
           "timelapse_cache_count": "Number of timelapse videos to cache to home assistant (-1 for unlimited):",
           "usage_hours": "Current usage hours (optional):"
         },
@@ -119,8 +140,7 @@
             "data": {
               "disable_ssl_verify": "Disable SSL verification",
               "enable_firmware_update": "Enable firmware update support",
-              "enable_filament_inventory": "Enable filament inventory (Filament Manager, requires Bambu Cloud)",
-              "filament_inventory_interval": "Filament inventory refresh interval (minutes):"
+              "register_cards": "Add the Bambu Lab cards to the dashboard resources (they stay while any printer has this on):"
             }
           }
         }
@@ -129,8 +149,12 @@
   },
   "options": {
     "abort": {
+      "device_not_found": "This printer is not in the Bambu Cloud account. Try again and log in with the account the printer is bound to.",
+      "device_list_failed": "Failed to get the printer list from Bambu Cloud. If your saved login has expired, reconfigure again and choose Bambu Lab cloud to log in. Otherwise check the Home Assistant log and try again.",
       "cloudflare": "Cloudflare has blocked the connection attempt.",
       "curl_unavailable": "curl_cffi library is not available.",
+      "signing_unsupported": "This scope requires X1C, X2D or A1 for controls, or X1C for the legacy fan scope.",
+      "signing_reload_failed": "Settings were saved, but the printer integration could not reload. Check Home Assistant logs, then retry. Disabled signing stays blocked; no fan command was sent.",
       "no_working_credentials": "No working Bambu Cloud printer credentials are available for this account.",
       "no_ams": "No AMS has been identified on this printer yet. Wait for the printer to connect and report its AMS units, then try again."
     },
@@ -149,12 +173,29 @@
       "cannot_connect_local_unknown": "Failed to connect. Check provided settings.",
       "invalid_auth": "Invalid authentication.",
       "unknown": "Unexpected error.",
+      "incorrect_password": "Bambu Lab rejected the password. This must be your Bambu Lab account password, which is separate from your Google, Apple or Facebook password. If you don't have one, leave the password blank to log in with a verification code.",
       "code_needed": "Verification code must be provided.",
       "verifyCode": "Verification code is required. Check your email or phone.",
       "code_expired": "Verification code expired. New code requested. Check your email or phone.",
       "code_incorrect": "Verification code was incorrect. Please re-enter.",
       "tfaCode": "2FA code is required. Please enter it now.",
-      "tfa_csrf_fallback": "Bambu Lab's two factor authentication endpoint is currently rejecting requests. A verification code has been sent to your email or phone instead - please enter it below."
+      "tfa_csrf_fallback": "Bambu Lab's two factor authentication endpoint is currently rejecting requests. A verification code has been sent to your email or phone instead - please enter it below.",
+      "signing_invalid_archive": "Select a new ZIP with exactly the three named PEM files. Extra files, folders, links, encrypted ZIPs and oversized files are not accepted.",
+      "signing_credentials_rejected": "Credentials were rejected. Check that the key matches, the certificate chains to Bambu, and the certificate and signed revocation data are current and not revoked. Obtain a fresh export; account login cannot refresh these files. Existing credentials were not changed.",
+      "signing_storage_error": "Private signing storage is not writable or has unsafe ownership/permissions. Check the HA storage directory, then upload again.",
+      "signing_consent_required": "Explicit consent is required. Select the file again and confirm, or cancel to keep your current settings.",
+      "signing_transport_required": "Select a local or cloud command transport.",
+      "signing_local_credentials_missing": "Local commands require a printer address and access code in the connection settings. Existing settings have not been changed.",
+      "signing_cloud_credentials_missing": "Cloud commands require an existing cloud username and token in the connection settings. Existing settings have not been changed.",
+      "signing_provision_failed": "The app package or credential request could not be verified. Check the supported package and network access.",
+      "signing_entry_unavailable": "The printer entry is unavailable. Reload it and try again.",
+      "signing_publication_busy": "A signed publication is still settling. Try again when it has finished.",
+      "signing_generation_changed": "The signing credentials changed during this request. Review and try again.",
+      "signing_unrecognized_app": "This app package is not the reviewed supported version.",
+      "signing_path_not_allowed": "The app package must be in a Home Assistant allowed directory.",
+      "signing_package_download_failed": "The verified official package could not be downloaded. Check network access and try again.",
+      "signing_package_invalid": "The downloaded package did not match the reviewed version; no credential was issued.",
+      "saved_login_failed": "Bambu Cloud did not accept the saved login for this printer. Choose Bambu Lab cloud to log in again, or Lan Mode to keep the printer on a local connection only."
     },
     "step": {
       "ams_heater": {
@@ -162,10 +203,11 @@
         "description": "Add-on AMS heaters and dryers such as the SUNLU AMS Heater and EIBOS Series X (Dyas/Tetras) have no network connection, so Home Assistant controls one by switching the smart plug it is powered from.\n\nChoose that plug for each AMS that has a heater fitted, or leave it empty. Each linked AMS gets heater drying mode, heater power, humidity threshold, temperature cutoff and runtime limit entities.\n\nSet the heater or dryer itself to start heating when it is powered on, so switching the plug actually starts drying."
       },
       "init": {
-        "title": "Adjust connection settings",
-        "description": "Configuration via Bambu Lab cloud is simplest and fastest. Social media accounts without a password are not supported.\n\rYou can also reuse working authentication credentials from other printers. If found these will be listed by the email address.\n\rOr you can connect by manually providing the printer local connection details. This is required for a printer in Lan Mode.",
-        "data": {
-          "printer_mode": "Printer configuration mode:"
+        "title": "Bambu Lab settings",
+        "menu_options": {
+          "connection": "Account and printer connection",
+          "signed_fans": "Signed fan controls: setup, renew or repair",
+          "signed_controls": "Signed controls: setup, renew or repair"
         }
       },
       "makerworld": {
@@ -174,6 +216,15 @@
         "data": {
           "username": "Bambu account:",
           "credential_source": "Bambu account:"
+        }
+      },
+      "filament_inventory": {
+        "title": "Filament Inventory",
+        "description": "Use working Bambu Cloud credentials from an existing printer entry. No additional login is required.",
+        "data": {
+          "username": "Bambu account:",
+          "credential_source": "Credential source:",
+          "filament_inventory_interval": "Filament inventory refresh interval (minutes):"
         }
       },
       "Bambu": {
@@ -186,18 +237,22 @@
           "newCode": "Request new code",
           "verifyCode": "Email or phone verification code",
           "tfaCode": "Two factor authentication code"
+        },
+        "data_description": {
+          "password": "Leave blank to log in with a verification code sent to your email or phone, for example if you sign in to Bambu Lab with Google, Apple or Facebook."
         }
       },
       "Bambu_Lan": {
         "title": "Adjust Printer Configuration",
-        "description": "You can choose to connect directly to the printer mqtt instead of Bambu Lab cloud. This gives resilience to Bambu Lab cloud outages but Bambu Lab has restricted control of the printer when in this hybrid mode so some controls will be unavailable.\n\rRegardless of this choice, the integration will get the printer IP address from Bambu Lab cloud and confirm that it can connect to it as this is required for camera, print history and timelapse support. If your printer is inaccessible to your Home Assistant then you can disable this check but you will lose those features.",
+        "description": "Choose local printer MQTT or Bambu Lab cloud MQTT for monitoring. Local monitoring can continue during a cloud outage. Some unsigned controls are restricted when local monitoring is combined with a cloud-connected printer. After setup, eligible printers can separately use explicitly configured authenticated local or cloud writes under Configure → Signed controls: setup, renew or repair. Monitoring and write transports are selected independently.\n\nThe integration obtains the printer IP address from Bambu Lab cloud and checks the local connection for camera, print history and timelapse support. You may disable the check if the printer is inaccessible from Home Assistant, but those features will be unavailable.",
         "data": {
           "serial": "Adjust settings for:",
           "host": "Local Printer IP Address:",
           "access_code": "Access Code:",
           "local_mqtt": "Connect directly to printer mqtt:",
           "skip_local_mqtt": "Skip local mqtt connection test (not recommended):",
-          "print_cache_count": "Number of models to cache to home assistant (-1 for unlimited):",
+          "print_cache_count": "Number of models to cache to home assistant (-1 for unlimited, 0 for none):",
+          "print_cache_max_mb": "Maximum total size of cached models in MB (0 for no size limit):",
           "timelapse_cache_count": "Number of timelapse videos to cache to home assistant (-1 for unlimited):",
           "usage_hours": "Current usage hours (optional):"
         },
@@ -208,8 +263,7 @@
             "data": {
               "disable_ssl_verify": "Disable SSL verification",
               "enable_firmware_update": "Enable firmware update support",
-              "enable_filament_inventory": "Enable filament inventory (Filament Manager, requires Bambu Cloud)",
-              "filament_inventory_interval": "Filament inventory refresh interval (minutes):"
+              "register_cards": "Add the Bambu Lab cards to the dashboard resources (they stay while any printer has this on):"
             }
           }
         }
@@ -220,7 +274,8 @@
         "data": {
           "host": "Local Printer IP Address:",
           "access_code": "Access Code:",
-          "print_cache_count": "Number of models to cache to home assistant (-1 for unlimited):",
+          "print_cache_count": "Number of models to cache to home assistant (-1 for unlimited, 0 for none):",
+          "print_cache_max_mb": "Maximum total size of cached models in MB (0 for no size limit):",
           "timelapse_cache_count": "Number of timelapse videos to cache to home assistant (-1 for unlimited):",
           "usage_hours": "Current usage hours (optional):"
         },
@@ -231,10 +286,78 @@
             "data": {
               "disable_ssl_verify": "Disable SSL verification",
               "enable_firmware_update": "Enable firmware update support",
-              "enable_filament_inventory": "Enable filament inventory (Filament Manager, requires Bambu Cloud)",
-              "filament_inventory_interval": "Filament inventory refresh interval (minutes):"
+              "register_cards": "Add the Bambu Lab cards to the dashboard resources (they stay while any printer has this on):"
             }
           }
+        }
+      },
+      "connection": {
+        "title": "Adjust connection settings",
+        "description": "Configuration via Bambu Lab cloud is simplest and fastest. Accounts that sign in with Google, Apple or Facebook can log in with a verification code instead of a password.\n\rYou can also reuse working authentication credentials from other printers. If found these will be listed by the email address.\n\rOr you can connect by manually providing the printer local connection details. This is required for a printer in Lan Mode.",
+        "data": {
+          "printer_mode": "Printer configuration mode:"
+        }
+      },
+      "signed_fans": {
+        "title": "Signed fan controls",
+        "description": "Enabled: {enabled}. Credentials: {status}. Valid until: {expires}.\n\nAccount login and its verification code do not provide signing credentials. These optional, experimental X1C controls need a separate private export. Telemetry and camera do not need it. Importing or retrying does not test or move a fan.",
+        "menu_options": {
+          "signing_import": "Import or renew credentials",
+          "signing_retry": "Retry with installed credentials",
+          "signing_disable": "Disable signed fan controls",
+          "signing_provision": "Provision from your app package",
+          "signing_automatic": "Set up automatically"
+        }
+      },
+      "signing_import": {
+        "title": "Import or renew signing credentials",
+        "description": "Obtain a fresh export from your own licensed Bambu Studio networking installation using [BambuSlicerKeySaver]({extractor_url}). Your account password or email code does not provide signing credentials. Optional automatic refresh checks public certificate and revocation data for the existing key; availability is not guaranteed.\n\nUpload a ZIP containing only slicer_key.pem, slicer_cert.pem and slicer_crl.pem at its root (maximum 1 MiB ZIP, 256 KiB per file). Do not include account tokens or compatibility receipts. Use a trusted, encrypted HA connection.\n\nAll three files must pass signature, issuer, key-match, expiry and revocation checks. Expired vendor revocation data is refused; if a fresh export is unavailable, keep controls disabled. A rejected import leaves existing credentials unchanged. See [setup and limitations]({docs_url}).",
+        "data": {
+          "credential_bundle": "Private signing export (.zip)",
+          "consent": "I own these credentials and enable the selected experimental signing scope",
+          "signed_write_transport": "Authenticated command transport (local or cloud)",
+          "automatic_signing_refresh": "Automatically refresh the existing certificate and revocation list"
+        }
+      },
+      "signing_retry": {
+        "title": "Retry signing setup",
+        "description": "Reload this printer entry and re-establish its signing session using the installed credentials. No fan command is sent or replayed. Automatic refresh can update public certificate and revocation data for the existing key when available. Use Import or renew if a new key is needed. The printer must be online; successful reload is not proof of device acceptance.",
+        "data": {
+          "consent": "Enable the selected experimental signing scope with these credentials",
+          "signed_write_transport": "Authenticated command transport (local or cloud)",
+          "automatic_signing_refresh": "Automatically refresh the existing certificate and revocation list"
+        }
+      },
+      "signing_disable": {
+        "title": "Disable signed controls",
+        "description": "Disable both signing scopes immediately and reload. Credentials remain privately stored. No printer commands are sent."
+      },
+      "signed_controls": {
+        "title": "Experimental signed controls",
+        "description": "Enabled: {enabled}. Credentials: {status}. Valid until: {expires}.\n\nChoose authenticated local or cloud commands independently of the existing monitoring connection. Local commands require the printer address and access code; cloud commands require the existing account username and token. Setup does not change printer mode or disable Bambu Handy. Supported controls include fans, temperatures, print operations and AMS drying. X2D physical operation is unverified. Account login does not provide signing credentials. Importing or retrying sends no control commands.",
+        "menu_options": {
+          "signing_import": "Import or renew credentials",
+          "signing_retry": "Retry or change write transport",
+          "signing_disable": "Disable all signed controls",
+          "signing_provision": "Provision from your app package",
+          "signing_automatic": "Set up automatically"
+        }
+      },
+      "signing_provision": {
+        "title": "Provision signing credentials",
+        "description": "Provide the absolute path to your own reviewed Bambu Handy Android APK on the Home Assistant host, in an allowed directory. This verifies the exact supported package and requests a signing credential from Bambu; a different version is not accepted. Renewal reuses private bootstrap material stored with the signing credentials. No printer control command is sent. Use a trusted encrypted Home Assistant connection.",
+        "data": {
+          "consent": "I authorize credential issuance and automatic renewal for these experimental controls",
+          "signed_write_transport": "Authenticated command transport (local or cloud)",
+          "app_package_path": "Home Assistant server path to your Bambu Handy Android APK"
+        }
+      },
+      "signing_automatic": {
+        "title": "Set up signing automatically",
+        "description": "Downloads and verifies the reviewed official Bambu Handy package, then requests signing credentials from Bambu. This can take several minutes. No account login or printer command is performed. The downloaded file is removed and private renewal material is retained.",
+        "data": {
+          "consent": "I authorize credential issuance and automatic renewal for these experimental controls",
+          "signed_write_transport": "Authenticated command transport (local or cloud)"
         }
       }
     }
@@ -252,6 +375,9 @@
       },
       "door_open": {
         "name": "Door"
+      },
+      "p1s_upgrade_installed": {
+        "name": "P1S upgrade kit installed"
       },
       "top_cover_open": {
         "name": "Top cover"
@@ -419,6 +545,13 @@
           "cooling": "Cooling",
           "heating": "Heating"
         }
+      },
+      "liveview_camera": {
+        "name": "Live view camera",
+        "state": {
+          "main": "Main camera",
+          "birdseye": "BirdsEye camera"
+        }
       }
     },
     "sensor": {
@@ -489,7 +622,21 @@
         "name": "Level"
       },
       "filament_inventory": {
-        "name": "Filament inventory"
+        "name": "Filament inventory",
+        "state_attributes": {
+          "spools": {
+            "name": "Spools"
+          },
+          "groups": {
+            "name": "Filament groups"
+          },
+          "total_remaining_g": {
+            "name": "Total remaining filament"
+          }
+        }
+      },
+      "filament_inventory_total_remaining": {
+        "name": "Filament inventory remaining"
       },
       "airduct_mode": {
         "name": "Airduct mode",
@@ -507,6 +654,12 @@
           "laser40": "Laser (40W)",
           "cutter": "Cutter"
         }
+      },
+      "processing_material": {
+        "name": "Laser/cutter material"
+      },
+      "check_in_remaining": {
+        "name": "Laser check-in remaining"
       },
       "track_switch_input": {
         "name": "Track switch input {input_number}",
@@ -681,7 +834,7 @@
           "moving_toolhead_to_center_of_heatbed": "Moving toolhead to center of heatbed",
           "active_arc_fitting": "Active arc fitting",
           "hotend_type_detection": "Hotend type detection",
-          "build_plate_alignment_detection" : "Build plate alignment detection",
+          "build_plate_alignment_detection": "Build plate alignment detection",
           "heatbed_surface_foreign_object_detection": "Heatbed surface foreign object detection",
           "heatbed_underside_foreign_object_detection": "Heatbed underside foreign object detection",
           "pre_extrusion_before_printing": "Pre-extrusion before printing",
@@ -754,22 +907,41 @@
       "remaining_drying_time": {
         "name": "Remaining drying time"
       },
+      "ams_drying_telemetry": {
+        "name": "Drying telemetry"
+      },
       "zone_temperature": {
         "name": "Zone {zone_number} temperature",
         "state_attributes": {
-          "zone": { "name": "Zone" },
-          "zone_id": { "name": "Zone ID" },
-          "slots": { "name": "Slots" },
-          "dry_setting": { "name": "Drying setting" }
+          "zone": {
+            "name": "Zone"
+          },
+          "zone_id": {
+            "name": "Zone ID"
+          },
+          "slots": {
+            "name": "Slots"
+          },
+          "dry_setting": {
+            "name": "Drying setting"
+          }
         }
       },
       "zone_humidity": {
         "name": "Zone {zone_number} humidity",
         "state_attributes": {
-          "zone": { "name": "Zone" },
-          "zone_id": { "name": "Zone ID" },
-          "slots": { "name": "Slots" },
-          "dry_setting": { "name": "Drying setting" }
+          "zone": {
+            "name": "Zone"
+          },
+          "zone_id": {
+            "name": "Zone ID"
+          },
+          "slots": {
+            "name": "Slots"
+          },
+          "dry_setting": {
+            "name": "Drying setting"
+          }
         }
       },
       "drying_temperature": {
@@ -821,8 +993,14 @@
       "remaining_time": {
         "name": "Remaining time"
       },
+      "print_elapsed_time": {
+        "name": "Print elapsed time"
+      },
       "end_time": {
         "name": "End time"
+      },
+      "last_timelapse": {
+        "name": "Last timelapse"
       },
       "total_usage_hours": {
         "name": "Total usage"
@@ -837,6 +1015,38 @@
         "name": "Active tray",
         "state": {
           "none": "None"
+        }
+      },
+      "left_extruder_tray": {
+        "name": "Left extruder tray",
+        "state": {
+          "none": "None"
+        }
+      },
+      "right_extruder_tray": {
+        "name": "Right extruder tray",
+        "state": {
+          "none": "None"
+        }
+      },
+      "filament_change_status": {
+        "name": "Filament change status",
+        "state": {
+          "idle": "Idle",
+          "changing_filament": "Changing filament",
+          "heating_nozzle": "Heating nozzle",
+          "cutting_filament": "Cutting filament",
+          "pulling_back_filament": "Pulling back current filament",
+          "pushing_new_filament": "Pushing new filament",
+          "purging_old_filament": "Purging old filament",
+          "checking_position": "Checking filament position",
+          "rfid_identifying": "Identifying RFID",
+          "filament_loaded": "Filament loaded",
+          "calibration": "Calibration",
+          "cold_pull": "Cold pull",
+          "self_check": "Self check",
+          "debug": "Debug",
+          "unknown": "Unknown"
         }
       },
       "nozzle_diameter": {
@@ -931,6 +1141,9 @@
           "color": {
             "name": "Color"
           },
+          "color_name": {
+            "name": "Color name"
+          },
           "cols": {
             "name": "Colors"
           },
@@ -945,6 +1158,9 @@
           },
           "empty": {
             "name": "Empty"
+          },
+          "in_extruder": {
+            "name": "In extruder"
           },
           "k_value": {
             "name": "K value"
@@ -993,6 +1209,9 @@
           "color": {
             "name": "Color"
           },
+          "color_name": {
+            "name": "Color name"
+          },
           "cols": {
             "name": "Colors"
           },
@@ -1007,6 +1226,9 @@
           },
           "empty": {
             "name": "Empty"
+          },
+          "in_extruder": {
+            "name": "In extruder"
           },
           "k_value": {
             "name": "K value"
@@ -1082,7 +1304,9 @@
           "empty": "Empty"
         },
         "state_attributes": {
-          "slot": { "name": "Slot" },
+          "slot": {
+            "name": "Slot"
+          },
           "nozzle_type": {
             "name": "Nozzle type",
             "state": {
@@ -1095,10 +1319,18 @@
               "unknown": "Unknown"
             }
           },
-          "nozzle_diameter": { "name": "Nozzle diameter" },
-          "serial": { "name": "Serial number" },
-          "max_temp": { "name": "Max temperature" },
-          "wear": { "name": "Wear" },
+          "nozzle_diameter": {
+            "name": "Nozzle diameter"
+          },
+          "serial": {
+            "name": "Serial number"
+          },
+          "max_temp": {
+            "name": "Max temperature"
+          },
+          "wear": {
+            "name": "Wear"
+          },
           "status": {
             "name": "Status",
             "state": {
@@ -1107,9 +1339,15 @@
               "unknown": "Unknown"
             }
           },
-          "color": { "name": "Color" },
-          "filament_id": { "name": "Filament ID" },
-          "filament_name": { "name": "Filament name" }
+          "color": {
+            "name": "Color"
+          },
+          "filament_id": {
+            "name": "Filament ID"
+          },
+          "filament_name": {
+            "name": "Filament name"
+          }
         }
       },
       "hotend_rack_hotend_used_time": {
@@ -1123,23 +1361,57 @@
           "empty": "Empty"
         },
         "state_attributes": {
-          "tool": { "name": "Tool" },
-          "filament_diameter": { "name": "Filament diameter" },
-          "filament_name": { "name": "Filament name" },
-          "filament_type": { "name": "Filament type" },
-          "remaining_weight_g": { "name": "Remaining filament weight" },
-          "remaining_percent": { "name": "Remaining filament" },
-          "ams_id": { "name": "AMS ID" },
-          "ams_slot": { "name": "AMS slot" },
-          "nozzle_diameter": { "name": "Nozzle diameter" },
-          "nozzle_type": { "name": "Nozzle type" },
-          "nozzle_type_code": { "name": "Nozzle type code" },
-          "max_temperature": { "name": "Max temperature" },
-          "serial": { "name": "Serial number" },
-          "filament_id": { "name": "Filament ID" },
-          "color": { "name": "Color" },
-          "wear": { "name": "Wear" },
-          "status_raw": { "name": "Status (raw)" }
+          "tool": {
+            "name": "Tool"
+          },
+          "filament_diameter": {
+            "name": "Filament diameter"
+          },
+          "filament_name": {
+            "name": "Filament name"
+          },
+          "filament_type": {
+            "name": "Filament type"
+          },
+          "remaining_weight_g": {
+            "name": "Remaining filament weight"
+          },
+          "remaining_percent": {
+            "name": "Remaining filament"
+          },
+          "ams_id": {
+            "name": "AMS ID"
+          },
+          "ams_slot": {
+            "name": "AMS slot"
+          },
+          "nozzle_diameter": {
+            "name": "Nozzle diameter"
+          },
+          "nozzle_type": {
+            "name": "Nozzle type"
+          },
+          "nozzle_type_code": {
+            "name": "Nozzle type code"
+          },
+          "max_temperature": {
+            "name": "Max temperature"
+          },
+          "serial": {
+            "name": "Serial number"
+          },
+          "filament_id": {
+            "name": "Filament ID"
+          },
+          "color": {
+            "name": "Color"
+          },
+          "wear": {
+            "name": "Wear"
+          },
+          "status_raw": {
+            "name": "Status (raw)"
+          }
         }
       },
       "hotend_rack_printtool_temperature": {
@@ -1150,6 +1422,12 @@
       },
       "hotend_rack_printtool_used_time": {
         "name": "PrintTool {tool_number} print time"
+      },
+      "account_filament_reels": {
+        "name": "Filament reels"
+      },
+      "account_filament_reel": {
+        "name": "Reel {reel_id} remaining"
       }
     },
     "camera": {
@@ -1163,9 +1441,6 @@
       },
       "imagecamera": {
         "name": "Image sensor camera"
-      },
-      "ftp": {
-        "name": "Model data loading"
       },
       "prompt_sound": {
         "name": "Prompt sound"
@@ -1188,12 +1463,21 @@
       "options": {
         "bambu": "Bambu Lab cloud",
         "lan": "Lan Mode",
-        "makerworld": "MakerWorld account",
-        "ams_heater": "External AMS heater or dryer (smart plug)"
+        "makerworld": "MakerWorld Account Statistics",
+        "ams_heater": "External AMS heater or dryer (smart plug)",
+        "filament_inventory": "Filament Inventory"
       }
     }
   },
   "issues": {
+    "printer_not_on_account": {
+      "title": "{name} is no longer on your Bambu account",
+      "description": "The printer {name} ({serial}) was not in your Bambu account's printer list. If you removed it from the account, delete its entry from the Bambu Lab integration. If it is still yours, check it is bound to the same account."
+    },
+    "file_cache_not_persistent": {
+      "title": "Media Folder Not On Persistent Storage",
+      "description": "Home Assistant's media folder `{media_dir}` is not on a mounted volume, so anything in it is lost when the container is recreated, for example to update Home Assistant. The Bambu Lab print file and timelapse cache is therefore kept in `{cache_dir}` instead, where it is not shown in the media browser and is included in configuration backups.\n\nTo keep the cache in the media folder, map `{media_dir}` to a folder on the host (for Docker, add a volume such as `-v /path/on/host:{media_dir}`) and restart Home Assistant. The cache is moved there automatically and this message clears."
+    },
     "authentication_failed": {
       "title": "Authentication Failed",
       "description": "Attempting to connect to Bambu Lab failed for {device}. Please reconfigure the integration and provide fresh credentials."
@@ -1208,15 +1492,105 @@
     },
     "live_view_disabled": {
       "title": "Live View Disabled",
-      "description": "{device} has live view disabled in the printer settings. Please enable this to use the camera features."
+      "description": "{device} has LAN Only Liveview turned off, so Home Assistant cannot reach the camera. On the printer's touchscreen, open Settings and turn on **LAN Only Liveview** (on the Network or LAN Only page, depending on the model). You do not need to turn on LAN Only mode itself, so the Bambu Handy app keeps working away from home. This message clears automatically once the printer reports live view is on."
     },
     "mqtt_encryption_enabled": {
       "title": "MQTT Encryption Enabled",
-      "description": "{device} has mqtt encryption enabled. Only the light can be controlled by this integration. All other controls are unavailable. The printer must be set to developer lan mode in order to allow control from home assistant."
+      "description": "{device} requires authenticated MQTT commands, so unsigned print controls are unavailable; telemetry and the chamber light remain available. For supported X1C, X2D and A1 printers, configure experimental Signed controls and explicitly select local or cloud writes. Your monitoring connection and Bambu Handy can remain in use. Device compatibility is unverified. For other models, see the [integration documentation]({docs_url})."
     },
     "hybrid_mode_blocking": {
       "title": "Hybrid Connection Blocks Control",
-      "description": "{device} is cloud connected but with local mqtt connection by the integration. This blocks setting temperatures and reprinting from history. Switch the connection to pure cloud to enable full control."
+      "description": "{device} uses local MQTT monitoring while connected to the cloud. In this mode, unsigned controls such as temperature settings and reprinting from history can be restricted. For supported X1C, X2D and A1 printers, configure experimental Signed controls and explicitly select local or cloud writes while retaining local monitoring and Bambu Handy. Device compatibility is unverified. For other models, see the [integration documentation]({docs_url})."
+    },
+    "signing_credentials": {
+      "title": "Signed controls need attention",
+      "fix_flow": {
+        "step": {
+          "signed_fans": {
+            "title": "Signed fan controls",
+            "description": "Enabled: {enabled}. Credentials: {status}. Valid until: {expires}.\n\nAccount login and its verification code do not provide signing credentials. These optional, experimental X1C controls need a separate private export. Telemetry and camera do not need it. Importing or retrying does not test or move a fan.",
+            "menu_options": {
+              "signing_import": "Import or renew credentials",
+              "signing_retry": "Retry with installed credentials",
+              "signing_disable": "Disable signed fan controls",
+              "signing_provision": "Provision from your app package",
+              "signing_automatic": "Set up automatically"
+            }
+          },
+          "signing_import": {
+            "title": "Import or renew signing credentials",
+            "description": "Obtain a fresh export from your own licensed Bambu Studio networking installation using [BambuSlicerKeySaver]({extractor_url}). Your account password or email code does not provide signing credentials. Optional automatic refresh checks public certificate and revocation data for the existing key; availability is not guaranteed.\n\nUpload a ZIP containing only slicer_key.pem, slicer_cert.pem and slicer_crl.pem at its root (maximum 1 MiB ZIP, 256 KiB per file). Do not include account tokens or compatibility receipts. Use a trusted, encrypted HA connection.\n\nAll three files must pass signature, issuer, key-match, expiry and revocation checks. Expired vendor revocation data is refused; if a fresh export is unavailable, keep controls disabled. A rejected import leaves existing credentials unchanged. See [setup and limitations]({docs_url}).",
+            "data": {
+              "credential_bundle": "Private signing export (.zip)",
+              "consent": "I own these credentials and enable the selected experimental signing scope",
+              "signed_write_transport": "Authenticated command transport (local or cloud)",
+              "automatic_signing_refresh": "Automatically refresh the existing certificate and revocation list"
+            }
+          },
+          "signing_retry": {
+            "title": "Retry signing setup",
+            "description": "Reload this printer entry and re-establish its signing session using the installed credentials. No fan command is sent or replayed. Automatic refresh can update public certificate and revocation data for the existing key when available. Use Import or renew if a new key is needed. The printer must be online; successful reload is not proof of device acceptance.",
+            "data": {
+              "consent": "Enable the selected experimental signing scope with these credentials",
+              "signed_write_transport": "Authenticated command transport (local or cloud)",
+              "automatic_signing_refresh": "Automatically refresh the existing certificate and revocation list"
+            }
+          },
+          "signing_disable": {
+            "title": "Disable signed controls",
+            "description": "Disable both signing scopes immediately and reload. Credentials remain privately stored. No printer commands are sent."
+          },
+          "signed_controls": {
+            "title": "Experimental signed controls",
+            "description": "Enabled: {enabled}. Credentials: {status}. Valid until: {expires}.\n\nChoose authenticated local or cloud commands independently of the existing monitoring connection. Local commands require the printer address and access code; cloud commands require the existing account username and token. Setup does not change printer mode or disable Bambu Handy. Supported controls include fans, temperatures, print operations and AMS drying. X2D physical operation is unverified. Account login does not provide signing credentials. Importing or retrying sends no control commands.",
+            "menu_options": {
+              "signing_import": "Import or renew credentials",
+              "signing_retry": "Retry or change write transport",
+              "signing_disable": "Disable all signed controls",
+              "signing_provision": "Provision from your app package",
+              "signing_automatic": "Set up automatically"
+            }
+          },
+          "signing_provision": {
+            "title": "Provision signing credentials",
+            "description": "Provide the absolute path to your own reviewed Bambu Handy Android APK on the Home Assistant host, in an allowed directory. This verifies the exact supported package and requests a signing credential from Bambu; a different version is not accepted. Renewal reuses private bootstrap material stored with the signing credentials. No printer control command is sent. Use a trusted encrypted Home Assistant connection.",
+            "data": {
+              "consent": "I authorize credential issuance and automatic renewal for these experimental controls",
+              "signed_write_transport": "Authenticated command transport (local or cloud)",
+              "app_package_path": "Home Assistant server path to your Bambu Handy Android APK"
+            }
+          },
+          "signing_automatic": {
+            "title": "Set up signing automatically",
+            "description": "Downloads and verifies the reviewed official Bambu Handy package, then requests signing credentials from Bambu. This can take several minutes. No account login or printer command is performed. The downloaded file is removed and private renewal material is retained.",
+            "data": {
+              "consent": "I authorize credential issuance and automatic renewal for these experimental controls",
+              "signed_write_transport": "Authenticated command transport (local or cloud)"
+            }
+          }
+        },
+        "error": {
+          "signing_invalid_archive": "Select a new ZIP with exactly the three named PEM files. Extra files, folders, links, encrypted ZIPs and oversized files are not accepted.",
+          "signing_credentials_rejected": "Credentials were rejected. Check that the key matches, the certificate chains to Bambu, and the certificate and signed revocation data are current and not revoked. Obtain a fresh export; account login cannot refresh these files. Existing credentials were not changed.",
+          "signing_storage_error": "Private signing storage is not writable or has unsafe ownership/permissions. Check the HA storage directory, then upload again.",
+          "signing_consent_required": "Explicit consent is required. Select the file again and confirm, or cancel to keep your current settings.",
+          "signing_transport_required": "Select a local or cloud command transport.",
+          "signing_local_credentials_missing": "Local commands require a printer address and access code in the connection settings. Existing settings have not been changed.",
+          "signing_cloud_credentials_missing": "Cloud commands require an existing cloud username and token in the connection settings. Existing settings have not been changed.",
+          "signing_provision_failed": "The app package or credential request could not be verified. Check the supported package and network access.",
+          "signing_entry_unavailable": "The printer entry is unavailable. Reload it and try again.",
+          "signing_publication_busy": "A signed publication is still settling. Try again when it has finished.",
+          "signing_generation_changed": "The signing credentials changed during this request. Review and try again.",
+          "signing_unrecognized_app": "This app package is not the reviewed supported version.",
+          "signing_path_not_allowed": "The app package must be in a Home Assistant allowed directory.",
+          "signing_package_download_failed": "The verified official package could not be downloaded. Check network access and try again.",
+          "signing_package_invalid": "The downloaded package did not match the reviewed version; no credential was issued."
+        },
+        "abort": {
+          "signing_unsupported": "This scope requires X1C, X2D or A1 for controls, or X1C for the legacy fan scope.",
+          "signing_reload_failed": "Settings were saved, but the printer integration could not reload. Check Home Assistant logs, then retry. Disabled signing stays blocked; no fan command was sent."
+        }
+      }
     }
   }
 }

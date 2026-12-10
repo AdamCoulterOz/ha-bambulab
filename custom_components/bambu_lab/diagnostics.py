@@ -19,9 +19,39 @@ from .pybambu.utils import async_wait_until
 # How long to wait for the printer to answer the refresh requested when diagnostics are downloaded.
 DIAGNOSTICS_REFRESH_TIMEOUT = 5
 
+def account_refresh_diagnostics(coordinator):
+    """Return only non-secret state from the account rotation lifecycle."""
+    session = getattr(coordinator, "account_session", None)
+    record = getattr(session, "record", None) or {}
+    status = getattr(
+        coordinator,
+        "account_refresh_status",
+        getattr(session, "status", "reauth_required_for_refresh"),
+    )
+    return {
+        "status": status,
+        "refresh_available": bool(record.get("refresh_token"))
+        and not record.get("refresh_pending", False),
+        "reauth_needed": status
+        in (
+            "reauth_required",
+            "reauth_required_for_refresh",
+            "session_unavailable",
+            "human_recovery_required",
+        ),
+        "generation": record.get("generation")
+        if type(record.get("generation")) is int
+        else None,
+    }
+
+
 TO_REDACT = [
     "access_code",
     "auth_token",
+    "refresh_token",
+    "access_token",
+    "account_store_id",
+    "account_login_reservation",
     "email",
     "serial",
     "sn",
@@ -29,7 +59,8 @@ TO_REDACT = [
     "username",
     "cover",
     "deviceId",
-    "modelId"
+    "modelId",
+    "signing_path",
 ]
 
 
@@ -53,7 +84,7 @@ def serialize_pybambu_object(obj: Any) -> Any:
     
     # Handle dictionaries
     if isinstance(obj, dict):
-        return {key: serialize_pybambu_object(value) for key, value in obj.items()}
+        return {str(key): serialize_pybambu_object(value) for key, value in obj.items()}
     
     # Handle binary data types
     if isinstance(obj, (bytes, bytearray)):
@@ -146,4 +177,6 @@ async def async_get_config_entry_diagnostics(
         },
         "device_state": async_redact_data(device_state, TO_REDACT),
         "feature_support": feature_support,
+        "signed_controls": coordinator.client.signing_status(),
+        "account_refresh": account_refresh_diagnostics(coordinator),
     }

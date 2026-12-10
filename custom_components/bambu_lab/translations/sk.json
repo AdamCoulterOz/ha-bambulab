@@ -9,7 +9,9 @@
       "event_print_error_cleared": "Odstránená chyba tlače",
       "event_printer_error": "Chyba HMS",
       "event_printer_error_cleared": "Chyba HMS odstránená",
-      "event_printer_missing_sdcard": "Chýba SD karta"
+      "event_printer_missing_sdcard": "Chýba SD karta",
+      "event_timelapse_downloaded": "Časozber bol stiahnutý",
+      "event_print_layer_changed": "Vrstva tlače zmenená"
     }
   },
   "config": {
@@ -20,7 +22,9 @@
       "curl_unavailable": "curl_cffi knižnica nie je k dispozícii.",
       "no_working_credentials": "Pre tento účet nie sú k dispozícii žiadne funkčné poverenia tlačiarne Bambu Cloud.",
       "reconfigure_not_supported": "Týmto spôsobom je možné prekonfigurovať iba položky účtu MakerWorld.",
-      "reconfigure_successful": "Poverenia MakerWorld boli aktualizované."
+      "reconfigure_successful": "Poverenia MakerWorld boli aktualizované.",
+      "device_not_found": "Táto tlačiareň nie je v účte Bambu Cloud. Skúste to znova a prihláste sa pomocou účtu, ku ktorému je tlačiareň viazaná.",
+      "device_list_failed": "Nepodarilo sa získať zoznam tlačiarní z Bambu Cloud. Skontrolujte denník Home Assistant a skúste to znova."
     },
     "error": {
       "cannot_connect": "Nepodarilo sa pripojiť. Skontrolujte poverenia.",
@@ -42,7 +46,8 @@
       "cannot_connect_cloud_address_unreachable": "Cloudová adresa Bambu Lab je nedostupná.",
       "cannot_connect_cloud_unknown": "Neznáma chyba pri pripájaní k cloudu Bambu Lab.",
       "cannot_connect_local_unknown": "Nepodarilo sa pripojiť. Skontrolujte poskytnuté nastavenia.",
-      "tfa_csrf_fallback": "Koncový bod dvojfaktorovej autentifikácie Bambu Lab momentálne odmieta žiadosti. Namiesto toho bol na váš e-mail alebo telefón odoslaný overovací kód – zadajte ho nižšie."
+      "tfa_csrf_fallback": "Koncový bod dvojfaktorovej autentifikácie Bambu Lab momentálne odmieta žiadosti. Namiesto toho bol na váš e-mail alebo telefón odoslaný overovací kód – zadajte ho nižšie.",
+      "incorrect_password": "Bambu Lab odmietlo heslo. Toto musí byť heslo vášho účtu Bambu Lab, ktoré je oddelené od vášho hesla Google, Apple alebo Facebook. Ak ho nemáte, nechajte heslo prázdne, aby ste sa mohli prihlásiť pomocou overovacieho kódu."
     },
     "step": {
       "user": {
@@ -61,6 +66,9 @@
           "newCode": "Požiadať o nový kód",
           "verifyCode": "E-mailový alebo telefónny overovací kód",
           "tfaCode": "Dvoj-faktorový overovací kód"
+        },
+        "data_description": {
+          "password": "Nechajte prázdne, ak sa chcete prihlásiť pomocou overovacieho kódu zaslaného na váš e-mail alebo telefón, napríklad ak sa prihlásite do Bambu Lab cez Google, Apple alebo Facebook."
         }
       },
       "Bambu_Choose_Device": {
@@ -71,7 +79,6 @@
       },
       "Bambu_Lan": {
         "title": "Nastavenie lokálneho pripojenia",
-        "description": "Môžete sa rozhodnúť pripojiť priamo k tlačiarni mqtt namiesto cloudu Bambu Lab. To poskytuje odolnosť voči výpadkom cloudu Bambu Lab, ale Bambu Lab obmedzilo ovládanie tlačiarne v tomto hybridnom režime, takže niektoré ovládacie prvky budú nedostupné.\n\rBez ohľadu na túto voľbu získa integrácia IP adresu tlačiarne z cloudu Bambu Lab a potvrdí, že sa k nej môže pripojiť, pretože je to potrebné pre fotoaparát, históriu tlače a podporu časozberu. Ak je vaša tlačiareň nedostupná pre domáceho asistenta, môžete túto kontrolu zakázať, ale tieto funkcie stratíte.",
         "data": {
           "local_mqtt": "Priame pripojenie k tlačiarni mqtt:",
           "host": "Lokálna IP adresa tlačiarne:",
@@ -79,7 +86,8 @@
           "usage_hours": "Aktuálne hodiny používania (voliteľné):",
           "print_cache_count": "Počet modelov na vyrovnávaciu pamäť na domáceho asistenta (-1 pre Unlimited):",
           "timelapse_cache_count": "Počet videí Timelapse na vyrovnávaciu pamäť na domáceho asistenta (-1 pre Unlimited):",
-          "skip_local_mqtt": "Preskočiť test miestneho pripojenia mqtt (neodporúča sa):"
+          "skip_local_mqtt": "Preskočiť test miestneho pripojenia mqtt (neodporúča sa):",
+          "print_cache_max_mb": "Maximálna celková veľkosť modelov uložených vo vyrovnávacej pamäti v MB (0 bez obmedzenia veľkosti):"
         },
         "sections": {
           "advanced": {
@@ -88,22 +96,21 @@
             "data": {
               "disable_ssl_verify": "Zakázať overenie SSL",
               "enable_firmware_update": "Povoľte podporu aktualizácie firmvéru",
-              "enable_filament_inventory": "Povoliť inventár filamentov (Filament Manager, vyžaduje Bambu Cloud)",
-              "filament_inventory_interval": "Interval obnovy zásob vlákna (minúty):"
+              "register_cards": "Pridajte karty Bambu Lab do zdrojov dashboardu (zostanú, kým je zapnutá akákoľvek tlačiareň):"
             }
           }
         }
       },
       "Lan": {
         "title": "Pripojenie v režime LAN",
-        "description": "Zadajte lokálnu IP adresu tlačiarne, sériové číslo a prístupový kód. Prístupový kód nájdete na obrazovke tlačiarne v nastaveniach siete (WLAN). Sériové číslo (SN) nájdete v nastaveniach zariadenia.",
         "data": {
           "serial": "Sériové čislo:",
           "host": "Lokálna IP adresa tlačiarne:",
           "access_code": "Prístupový kód:",
           "usage_hours": "Aktuálne hodiny používania (voliteľné):",
           "print_cache_count": "Počet modelov na vyrovnávaciu pamäť na domáceho asistenta (-1 pre Unlimited):",
-          "timelapse_cache_count": "Počet videí Timelapse na vyrovnávaciu pamäť na domáceho asistenta (-1 pre Unlimited):"
+          "timelapse_cache_count": "Počet videí Timelapse na vyrovnávaciu pamäť na domáceho asistenta (-1 pre Unlimited):",
+          "print_cache_max_mb": "Maximálna celková veľkosť modelov uložených vo vyrovnávacej pamäti v MB (0 bez obmedzenia veľkosti):"
         },
         "sections": {
           "advanced": {
@@ -112,8 +119,7 @@
             "data": {
               "disable_ssl_verify": "Zakázať overenie SSL",
               "enable_firmware_update": "Povoľte podporu aktualizácie firmvéru",
-              "enable_filament_inventory": "Povoliť inventár filamentov (Filament Manager, vyžaduje Bambu Cloud)",
-              "filament_inventory_interval": "Interval obnovy zásob vlákna (minúty):"
+              "register_cards": "Pridajte karty Bambu Lab do zdrojov dashboardu (zostanú, kým je zapnutá akákoľvek tlačiareň):"
             }
           }
         }
@@ -124,6 +130,15 @@
         "data": {
           "username": "Účet Bambu:"
         }
+      },
+      "filament_inventory": {
+        "title": "Inventár vlákien",
+        "description": "Použite funkčné poverenia Bambu Cloud z existujúcej položky tlačiarne. Nevyžaduje sa žiadne ďalšie prihlásenie.",
+        "data": {
+          "username": "Účet Bambu:",
+          "credential_source": "Zdroj poverení:",
+          "filament_inventory_interval": "Interval obnovy zásob vlákna (minúty):"
+        }
       }
     }
   },
@@ -132,7 +147,9 @@
       "cloudflare": "Cloudflare zablokoval pokus o pripojenie.",
       "curl_unavailable": "curl_cffi knižnica nie je k dispozícii.",
       "no_working_credentials": "Pre tento účet nie sú k dispozícii žiadne funkčné poverenia tlačiarne Bambu Cloud.",
-      "no_ams": "Na tejto tlačiarni zatiaľ nebol identifikovaný žiadny AMS. Počkajte, kým sa tlačiareň pripojí a nahlási svoje jednotky AMS, potom skúste znova."
+      "no_ams": "Na tejto tlačiarni zatiaľ nebol identifikovaný žiadny AMS. Počkajte, kým sa tlačiareň pripojí a nahlási svoje jednotky AMS, potom skúste znova.",
+      "device_not_found": "Táto tlačiareň nie je v účte Bambu Cloud. Skúste to znova a prihláste sa pomocou účtu, ku ktorému je tlačiareň viazaná.",
+      "device_list_failed": "Nepodarilo sa získať zoznam tlačiarní z Bambu Cloud. Ak platnosť vášho uloženého prihlasovacieho mena vypršala, znova ho prekonfigurujte a na prihlásenie vyberte cloud Bambu Lab. V opačnom prípade skontrolujte protokol Home Assistant a skúste to znova."
     },
     "error": {
       "cannot_connect": "Nepodarilo sa pripojiť",
@@ -154,11 +171,12 @@
       "cannot_connect_cloud_address_unreachable": "Cloudová adresa Bambu Lab je nedostupná.",
       "cannot_connect_cloud_unknown": "Neznáma chyba pri pripájaní k cloudu Bambu Lab.",
       "cannot_connect_local_unknown": "Nepodarilo sa pripojiť. Skontrolujte poskytnuté nastavenia.",
-      "tfa_csrf_fallback": "Koncový bod dvojfaktorovej autentifikácie Bambu Lab momentálne odmieta žiadosti. Namiesto toho bol na váš e-mail alebo telefón odoslaný overovací kód – zadajte ho nižšie."
+      "tfa_csrf_fallback": "Koncový bod dvojfaktorovej autentifikácie Bambu Lab momentálne odmieta žiadosti. Namiesto toho bol na váš e-mail alebo telefón odoslaný overovací kód – zadajte ho nižšie.",
+      "incorrect_password": "Bambu Lab odmietlo heslo. Toto musí byť heslo vášho účtu Bambu Lab, ktoré je oddelené od vášho hesla Google, Apple alebo Facebook. Ak ho nemáte, nechajte heslo prázdne, aby ste sa mohli prihlásiť pomocou overovacieho kódu.",
+      "saved_login_failed": "Bambu Cloud neprijal uložené prihlasovacie údaje pre túto tlačiareň. Ak sa chcete znova prihlásiť, vyberte cloud Bambu Lab alebo režim LAN, ak chcete tlačiareň ponechať iba na lokálnom pripojení."
     },
     "step": {
       "init": {
-        "title": "Úprava nastavenia pripojenia",
         "description": "Konfigurácia cez cloud Bambu Lab je najjednoduchšia a najrýchlejšia. Účty sociálnych médií bez hesla nie sú podporované.\n\rMôžete tiež znova použiť funkčné overovacie poverenia z iných tlačiarní. Ak sa nájdu, budú uvedené podľa e-mailovej adresy.\n\rAlebo sa môžete pripojiť manuálnym zadaním podrobností o lokálnom pripojení tlačiarne. Vyžaduje sa to pre tlačiareň v režime LAN.",
         "data": {
           "printer_mode": "Režim konfigurácie tlačiarne:"
@@ -174,11 +192,13 @@
           "newCode": "Požiadať o nový kód",
           "verifyCode": "E-mailový alebo telefónny overovací kód",
           "tfaCode": "Dvoj-faktorový overovací kód"
+        },
+        "data_description": {
+          "password": "Nechajte prázdne, ak sa chcete prihlásiť pomocou overovacieho kódu zaslaného na váš e-mail alebo telefón, napríklad ak sa prihlásite do Bambu Lab cez Google, Apple alebo Facebook."
         }
       },
       "Bambu_Lan": {
         "title": "Úprava nastavenia tlačiarne",
-        "description": "Môžete sa rozhodnúť pripojiť priamo k tlačiarni mqtt namiesto cloudu Bambu Lab. To poskytuje odolnosť voči výpadkom cloudu Bambu Lab, ale Bambu Lab obmedzilo ovládanie tlačiarne v tomto hybridnom režime, takže niektoré ovládacie prvky budú nedostupné.\n\rBez ohľadu na túto voľbu získa integrácia IP adresu tlačiarne z cloudu Bambu Lab a potvrdí, že sa k nej môže pripojiť, pretože je to potrebné pre fotoaparát, históriu tlače a podporu časozberu. Ak je vaša tlačiareň nedostupná pre domáceho asistenta, môžete túto kontrolu zakázať, ale tieto funkcie stratíte.",
         "data": {
           "serial": "Upravte nastavenia pre:",
           "host": "Lokálna IP adresa tlačiarne:",
@@ -187,7 +207,8 @@
           "usage_hours": "Aktuálne hodiny používania (voliteľné):",
           "print_cache_count": "Počet modelov na vyrovnávaciu pamäť na domáceho asistenta (-1 pre Unlimited):",
           "timelapse_cache_count": "Počet videí Timelapse na vyrovnávaciu pamäť na domáceho asistenta (-1 pre Unlimited):",
-          "skip_local_mqtt": "Preskočiť test miestneho pripojenia mqtt (neodporúča sa):"
+          "skip_local_mqtt": "Preskočiť test miestneho pripojenia mqtt (neodporúča sa):",
+          "print_cache_max_mb": "Maximálna celková veľkosť modelov uložených vo vyrovnávacej pamäti v MB (0 bez obmedzenia veľkosti):"
         },
         "sections": {
           "advanced": {
@@ -196,8 +217,7 @@
             "data": {
               "disable_ssl_verify": "Zakázať overenie SSL",
               "enable_firmware_update": "Povoľte podporu aktualizácie firmvéru",
-              "enable_filament_inventory": "Povoliť inventár filamentov (Filament Manager, vyžaduje Bambu Cloud)",
-              "filament_inventory_interval": "Interval obnovy zásob vlákna (minúty):"
+              "register_cards": "Pridajte karty Bambu Lab do zdrojov dashboardu (zostanú, kým je zapnutá akákoľvek tlačiareň):"
             }
           }
         }
@@ -210,7 +230,8 @@
           "access_code": "Prístupový kód:",
           "usage_hours": "Aktuálne hodiny používania (voliteľné):",
           "print_cache_count": "Počet modelov na vyrovnávaciu pamäť na domáceho asistenta (-1 pre Unlimited):",
-          "timelapse_cache_count": "Počet videí Timelapse na vyrovnávaciu pamäť na domáceho asistenta (-1 pre Unlimited):"
+          "timelapse_cache_count": "Počet videí Timelapse na vyrovnávaciu pamäť na domáceho asistenta (-1 pre Unlimited):",
+          "print_cache_max_mb": "Maximálna celková veľkosť modelov uložených vo vyrovnávacej pamäti v MB (0 bez obmedzenia veľkosti):"
         },
         "sections": {
           "advanced": {
@@ -219,8 +240,7 @@
             "data": {
               "disable_ssl_verify": "Zakázať overenie SSL",
               "enable_firmware_update": "Povoľte podporu aktualizácie firmvéru",
-              "enable_filament_inventory": "Povoliť inventár filamentov (Filament Manager, vyžaduje Bambu Cloud)",
-              "filament_inventory_interval": "Interval obnovy zásob vlákna (minúty):"
+              "register_cards": "Pridajte karty Bambu Lab do zdrojov dashboardu (zostanú, kým je zapnutá akákoľvek tlačiareň):"
             }
           }
         }
@@ -235,6 +255,15 @@
         "data": {
           "username": "Účet Bambu:",
           "credential_source": "Účet Bambu:"
+        }
+      },
+      "filament_inventory": {
+        "title": "Inventár vlákien",
+        "description": "Použite funkčné poverenia Bambu Cloud z existujúcej položky tlačiarne. Nevyžaduje sa žiadne ďalšie prihlásenie.",
+        "data": {
+          "username": "Účet Bambu:",
+          "credential_source": "Zdroj poverení:",
+          "filament_inventory_interval": "Interval obnovy zásob vlákna (minúty):"
         }
       }
     }
@@ -285,6 +314,9 @@
       },
       "top_cover_open": {
         "name": "Vrchný kryt"
+      },
+      "p1s_upgrade_installed": {
+        "name": "Nainštalovaná súprava na aktualizáciu P1S"
       }
     },
     "button": {
@@ -418,6 +450,13 @@
         "state": {
           "cooling": "Chladenie",
           "heating": "Kúrenie"
+        }
+      },
+      "liveview_camera": {
+        "name": "Kamera so živým náhľadom",
+        "state": {
+          "main": "Hlavný fotoaparát",
+          "birdseye": "Kamera BirdsEye"
         }
       }
     },
@@ -717,6 +756,12 @@
           },
           "dry_time": {
             "name": "Doba schnutia"
+          },
+          "color_name": {
+            "name": "Názov farby"
+          },
+          "in_extruder": {
+            "name": "V extrudéri"
           }
         }
       },
@@ -782,6 +827,12 @@
           },
           "dry_time": {
             "name": "Doba schnutia"
+          },
+          "color_name": {
+            "name": "Názov farby"
+          },
+          "in_extruder": {
+            "name": "V extrudéri"
           }
         }
       },
@@ -1215,7 +1266,65 @@
         "name": "Čas tlače PrintTool {tool_number}"
       },
       "filament_inventory": {
-        "name": "Súpis vlákien"
+        "name": "Súpis vlákien",
+        "state_attributes": {
+          "spools": {
+            "name": "Cievky"
+          },
+          "groups": {
+            "name": "Skupiny vlákien"
+          },
+          "total_remaining_g": {
+            "name": "Celkové zostávajúce vlákno"
+          }
+        }
+      },
+      "processing_material": {
+        "name": "Laserový/rezací materiál"
+      },
+      "check_in_remaining": {
+        "name": "Zostáva laserová registrácia"
+      },
+      "print_elapsed_time": {
+        "name": "Vytlačte uplynulý čas"
+      },
+      "last_timelapse": {
+        "name": "Posledný časozber"
+      },
+      "filament_change_status": {
+        "name": "Stav zmeny vlákna",
+        "state": {
+          "idle": "Nečinný",
+          "changing_filament": "Výmena vlákna",
+          "heating_nozzle": "Vyhrievacia tryska",
+          "cutting_filament": "Rezacie vlákno",
+          "pulling_back_filament": "Sťahovanie vlákna prúdu",
+          "pushing_new_filament": "Zatlačenie nového vlákna",
+          "purging_old_filament": "Čistenie starého vlákna",
+          "checking_position": "Kontrola polohy vlákna",
+          "rfid_identifying": "Identifikácia RFID",
+          "filament_loaded": "Nabité vlákno",
+          "calibration": "Kalibrácia",
+          "cold_pull": "Studený ťah",
+          "self_check": "Samokontrola",
+          "debug": "Debug",
+          "unknown": "Neznámy"
+        }
+      },
+      "filament_inventory_total_remaining": {
+        "name": "Zostávajúci inventár vlákna"
+      },
+      "left_extruder_tray": {
+        "name": "Ľavý zásobník extrudéra",
+        "state": {
+          "none": "žiadne"
+        }
+      },
+      "right_extruder_tray": {
+        "name": "Pravý zásobník extrudéra",
+        "state": {
+          "none": "žiadne"
+        }
       }
     },
     "camera": {
@@ -1232,9 +1341,6 @@
       },
       "prompt_sound": {
         "name": "Povoliť zvuk výzvy"
-      },
-      "ftp": {
-        "name": "Načítať údaje o modeli z tlačiarne"
       },
       "ams_heater_drying": {
         "name": "Režim sušenia ohrievača"
@@ -1255,7 +1361,8 @@
         "bambu": "Bambu Lab cloud",
         "lan": "Režim LAN",
         "makerworld": "Účet MakerWorld",
-        "ams_heater": "Externý ohrievač alebo sušička AMS (inteligentná zástrčka)"
+        "ams_heater": "Externý ohrievač alebo sušička AMS (inteligentná zástrčka)",
+        "filament_inventory": "Inventár vlákien"
       }
     }
   },
@@ -1273,16 +1380,18 @@
       "description": "{device} má v nastaveniach tlačiarne zakázaný živý náhľad. Ak chcete používať funkcie fotoaparátu, povoľte to."
     },
     "mqtt_encryption_enabled": {
-      "title": "Šifrovanie MQTT je povolené",
-      "description": "{device} je pripojené ku cloudu s povoleným šifrovaním mqtt. Touto integráciou je možné ovládať iba svetlo. Všetky ostatné ovládacie prvky sú nedostupné. Tlačiareň musí byť nastavená na režim vývojárskej siete, aby bolo možné ovládať z domáceho asistenta."
+      "title": "Šifrovanie MQTT je povolené"
     },
     "hybrid_mode_blocking": {
-      "title": "Hybridné riadenie blokov pripojenia",
-      "description": "{device} je pripojené ku cloudu, ale s lokálnym pripojením mqtt integráciou. Toto blokuje nastavenie teplôt a opätovnú tlač z histórie. Ak chcete získať plnú kontrolu, prepnite pripojenie na čistý cloud."
+      "title": "Hybridné riadenie blokov pripojenia"
     },
     "access_code_rejected": {
       "title": "Prístupový kód zamietnutý",
       "description": "Tlačiareň odmietla nakonfigurovaný prístupový kód pre {device}. Zvyčajne to znamená, že kód bol vygenerovaný, napríklad obnovením továrenského nastavenia. Prečítajte si nový prístupový kód na obrazovke sieťových nastavení tlačiarne a prekonfigurujte s ním integráciu."
+    },
+    "file_cache_not_persistent": {
+      "title": "Priečinok médií nie je na trvalom úložisku",
+      "description": "Priečinok médií `{media_dir}` v aplikácii Home Assistant nie je na pripojenom zväzku, takže pri opätovnom vytvorení kontajnera sa všetko v ňom stratí, napríklad pri aktualizácii aplikácie Home Assistant. Tlačový súbor Bambu Lab a časozberná vyrovnávacia pamäť sú preto namiesto toho uchovávané v `{cache_dir}`, kde sa nezobrazujú v prehliadači médií a sú zahrnuté v zálohách konfigurácie.\n\nAk chcete ponechať vyrovnávaciu pamäť v priečinku médií, namapujte `{media_dir}` do priečinka na hostiteľovi (pre Docker pridajte zväzok, ako je `-v /path/on/host:{media_dir}`) a reštartujte Home Assistant. Cache sa tam presunie automaticky a táto správa sa vymaže."
     }
   }
 }
