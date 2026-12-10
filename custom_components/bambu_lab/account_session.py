@@ -195,3 +195,29 @@ async def attach_account_session(hass,entry,coordinator):
         session.detach(entry.entry_id)
         raise
     return session
+
+
+async def async_release_account_record(hass, entry, options) -> None:
+    """Remove the saved account record named by ``options`` once no other entry uses it.
+
+    Call it while ``options`` still holds the account's region and username: the record
+    can only be found from them, so it must run before an entry forgets the account
+    (when it is deleted, or switched to a LAN-only connection).
+    """
+    from .pybambu.account_store import AccountStoreError
+
+    ref = options.get('account_store_id')
+    if not ref:
+        return
+    region = 'china' if options.get('region') == 'China' else 'global'
+    try:
+        store = AccountStore(hass.config.path('.storage'), region, options.get('username', ''))
+        if store.identity != ref:
+            raise AccountStoreError('account session identity changed')
+        refs = {e.options.get('account_store_id') for e in hass.config_entries.async_entries(DOMAIN)
+                if e.entry_id != entry.entry_id}
+        if hass.data.get(_FLOW_KEY, {}).get(ref):
+            refs.add(ref)
+        await hass.async_add_executor_job(store.remove_if_unreferenced, refs)
+    except (OSError, AccountStoreError) as error:
+        LOGGERFORHA.warning('Account credential cleanup was not completed (%s)', type(error).__name__)

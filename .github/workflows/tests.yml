@@ -6,35 +6,37 @@ on:
 
 jobs:
   pytest:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-
-      - name: Install test dependencies
-        run: pip install -r tests/requirements.txt
-
-      - name: Run pybambu unit tests
-        run: python -m pytest tests/pybambu -v
-
-  home-assistant:
+    name: pytest (Home Assistant ${{ matrix.homeassistant }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        include:
-          - python: "3.13"
-            home-assistant: "2025.1.1"
-          - python: "3.14"
-            home-assistant: "2026.10.1"
+        # minimum: the version in hacs.json, so the floor we advertise is tested.
+        # latest: the newest release on PyPI.
+        homeassistant: [minimum, latest]
     steps:
       - uses: actions/checkout@v7
+
+      # Works out the Home Assistant version and the oldest Python it supports
+      # (from PyPI's requires_python), so neither is hard-coded here.
+      - name: Resolve Home Assistant and Python versions
+        id: ha
+        run: python3 scripts/ha_min_version.py ci-env ${{ matrix.homeassistant }}
+
       - uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python }}
-      - name: Install Home Assistant and test dependencies
-        run: pip install "homeassistant==${{ matrix.home-assistant }}" -r tests/requirements.txt aiofiles async-upnp-client
-      - name: Run real HA entity, consent, options and repair contracts
-        run: python -m pytest tests/test_fan_entity.py tests/test_signing_opt_in.py tests/test_signing_flow.py tests/test_signing_repairs.py tests/test_signed_control_entities.py tests/test_signed_control_services.py tests/test_signed_service_registration.py tests/test_a1_account_reconfigure.py tests/test_ams_drying_telemetry_entity.py tests/test_project_upload_service.py -v
+          python-version: ${{ steps.ha.outputs.python }}
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: tests/requirements*.txt
+
+      - name: Install test dependencies
+        run: >-
+          uv pip install --system
+          -r tests/requirements_ha.txt
+          "homeassistant==${{ steps.ha.outputs.version }}"
+
+      - name: Run unit tests
+        run: python -m pytest tests -v

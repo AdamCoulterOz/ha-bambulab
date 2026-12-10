@@ -22,7 +22,7 @@ from homeassistant.helpers import (
 )
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.const import (
     EVENT_HOMEASSISTANT_STOP,
@@ -43,13 +43,22 @@ from .const import (
     SERVICE_CALL_EVENT,
     SERVICE_CALL_FUTURES,
     SERVICE_CALL_ID,
+    CLEAR_FILE_CACHE_ALL,
+    CLEAR_FILE_CACHE_PRINTS,
+    CLEAR_FILE_CACHE_TIMELAPSE,
+    CLEAR_FILE_CACHE_TYPES,
     FILAMENT_DATA,
+    OPTION_FILAMENT_INVENTORY_INTERVAL,
+    DEFAULT_FILAMENT_INVENTORY_INTERVAL,
+    FILAMENT_INVENTORY_DATA,
 )
 
-from .makerworld import create_makerworld_coordinator
+from .file_cache import cache_root, legacy_cache_dir, migrate_legacy_cache
 from .pybambu import BambuClient
 from .pybambu.bambu_cloud import BambuCloud
-from .pybambu.utils import build_print_project_file_command
+from .makerworld import remove_legacy_makerworld_device
+from .pybambu.utils import ams_tray_number_from_unique_id, build_print_project_file_command
+from .pybambu.models import FilamentInventory
 from .pybambu.project_jobs import PROJECT_AUTHORITIES, ProjectAuthority, ProjectDispatchTracker, run_project_job
 from .pybambu.project_inspection import validate_idle_preflight
 from .pybambu.signing_store import signing_directory
@@ -63,6 +72,7 @@ from .pybambu.const import (
     AMS_MODELS,
     AMS_DRYING_MODELS,
     AMS_MODELS_AND_EXTERNAL_SPOOL,
+    AMS_PLACEHOLDER_SERIALS,
     Features,
 )
 from .pybambu.commands import (
@@ -88,12 +98,99 @@ class _PendingServicePublish:
     authority: Any = None
 
 
+# How long unloading the integration waits for a reinitialization pass to stop, in seconds.
+REINITIALIZE_STOP_TIMEOUT = 30
+
+# hass.data key for the file cache root chosen at setup, shared by all printers.
+FILE_CACHE_ROOT_DATA = f"{DOMAIN}_file_cache_root"
+FILE_CACHE_NOT_PERSISTENT_ISSUE = "file_cache_not_persistent"
+
+
+def file_cache_dir(hass: HomeAssistant, serial: str) -> Path:
+    """The file cache directory for a printer, as chosen by prepare_file_cache at setup."""
+    root = hass.data.get(FILE_CACHE_ROOT_DATA)
+    if root is None:
+        root = cache_root(hass.config.media_dirs.get("local"), hass.config.config_dir)
+    return root / serial
+
+
+def prepare_file_cache(hass: HomeAssistant, serial: str) -> tuple[Path, bool]:
+    """Pick the cache root and move a printer's cache there. Blocking: run in the executor.
+
+    The cache goes in the local media dir unless that is not on persistent storage (a
+    container whose media folder is not a mounted volume), in which case it stays under
+    <config>/media. Returns the cache root and whether the media dir is persistent.
+    """
+    from .file_cache import (
+        fallback_cache_root,
+        media_dir_is_persistent,
+        move_cache_dir,
+        resolve_cache_root,
+    )
+
+    media_dir = hass.config.media_dirs.get("local")
+    config_dir = hass.config.config_dir
+    persistent = media_dir_is_persistent(media_dir, config_dir)
+    root = resolve_cache_root(media_dir, config_dir, persistent)
+    migrate_legacy_cache(legacy_cache_dir(config_dir, serial), root / serial)
+    if persistent:
+        # The media dir has been mounted since the cache was put in the fallback.
+        move_cache_dir(fallback_cache_root(config_dir) / serial, root / serial)
+    else:
+        # Earlier 3.0 betas put it in the non-persistent media dir; keep it before it is lost.
+        move_cache_dir(cache_root(media_dir, config_dir) / serial, root / serial)
+    return root, persistent
+
+
+def report_file_cache_storage(
+    hass: HomeAssistant, root: Path, media_is_persistent: bool
+) -> None:
+    """Raise a repair issue while the media dir is not persistent, and clear it once it is."""
+    if media_is_persistent:
+        issue_registry.async_delete_issue(hass, DOMAIN, FILE_CACHE_NOT_PERSISTENT_ISSUE)
+        return
+    media_dir = hass.config.media_dirs.get("local") or str(
+        Path(hass.config.config_dir) / "media"
+    )
+    LOGGER.warning(
+        f"The media folder '{media_dir}' is not on persistent storage and would be lost when "
+        f"the container is updated, so the Bambu Lab file cache is kept in '{root}' instead."
+    )
+    issue_registry.async_create_issue(
+        hass,
+        DOMAIN,
+        FILE_CACHE_NOT_PERSISTENT_ISSUE,
+        is_fixable=False,
+        severity=issue_registry.IssueSeverity.WARNING,
+        translation_key=FILE_CACHE_NOT_PERSISTENT_ISSUE,
+        translation_placeholders={"media_dir": media_dir, "cache_dir": str(root)},
+    )
+
+
+def migrate_other_legacy_file_caches(
+    hass: HomeAssistant, root: Path, skip: set[str]
+) -> None:
+    """Move caches of printers that are not set up out of www/ into root.
+
+    Blocking: run in the executor.
+    """
+    from .file_cache import legacy_cache_root, migrate_other_legacy_caches
+
+    migrate_other_legacy_caches(legacy_cache_root(hass.config.config_dir), root, skip)
+
+
 class BambuDataUpdateCoordinator(DataUpdateCoordinator):
     hass: HomeAssistant
     _updatedDevice: bool
     latest_usage_hours: float
 
-    def __init__(self, hass, *, entry: ConfigEntry) -> None:
+    def __init__(
+        self,
+        hass,
+        *,
+        entry: ConfigEntry,
+        slicer_settings_startup_delay: float = 0,
+    ) -> None:
         self._hass = hass
         self._entry = entry
         LOGGER.debug(f"ConfigEntry.Id: {entry.entry_id}")
@@ -107,12 +204,11 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         config['signing_path'] = (str(signing_directory(
             hass.config.path(".storage"), config['serial']
         )) if signing_scope(config) != 'disabled' else None)
+        config["slicer_settings_startup_delay"] = slicer_settings_startup_delay
         self.client = BambuClient(config)
+        remove_legacy_makerworld_device(hass, entry)
+        remove_legacy_filament_inventory_entity(hass, entry)
 
-        # Account level MakerWorld stats. None when the entry has no cloud
-        # connection, or when another entry on the same account already owns them.
-        self.makerworld = create_makerworld_coordinator(hass, entry, self.client.bambu_cloud)
-            
         self._updatedDevice = False
         self._shutdown = False
         self._project_job_lock = threading.Lock()
@@ -127,6 +223,11 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         self.account_session = None
         self.account_refresh_status = 'reauth_required_for_refresh'
         self._last_signing_issue = None
+        # Whether the control entities have been set up from the printer's data.
+        self._controls_set_up = False
+        # Reinitialization passes must not overlap, see _request_reinitialize.
+        self._reinitialize_requested = False
+        self._reinitialize_lock = asyncio.Lock()
         # Guards the access denied recovery so one failure episode triggers at most one
         # cloud lookup. Reset once the printer connects successfully again.
         self._access_denied_handled = False
@@ -165,6 +266,13 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         if event == "event_printer_bambu_authentication_failed":
             self._report_authentication_issue()
 
+        elif event == "event_printer_bambu_authentication_succeeded":
+            # A later successful cloud call means the token is fine again - clear any stale repair.
+            issue_registry.async_delete_issue(
+                hass=self._hass,
+                domain=DOMAIN,
+                issue_id=f"authentication_failed_{self.get_model().info.serial}")
+
         elif event == "event_printer_access_denied":
             self._hass.async_create_task(self._async_handle_access_denied())
 
@@ -173,10 +281,19 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
 
         elif event == "event_printer_live_view_disabled":
             self._report_live_view_disabled_issue()
+
+        elif event == "event_printer_live_view_enabled":
+            self._clear_live_view_disabled_issue()
+            # The image thread keeps retrying while live view is off. This only matters if it
+            # isn't running at all, and is a no-op for RTSP printers.
+            self.client.start_camera()
         
         elif event == "event_printer_mqtt_encryption_enabled":
             if not self.client.command_signer.configured:
-                self._report_encryption_enabled_issue()
+                self._handle_encryption_enabled()
+
+        elif event == "event_printer_mqtt_encryption_disabled":
+            self._handle_encryption_disabled()
 
         elif event == "event_printer_signer_ready":
             # Fan entities already exist; update availability without rebuilding platforms.
@@ -195,6 +312,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         elif event == "event_printer_ready":
             # A successful connection ends any access denied episode.
             self._access_denied_handled = False
+            self._controls_set_up = True
             self._printer_ready()
 
         elif event == "event_light_update":
@@ -218,6 +336,9 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                     data=self.config_entry.data,
                     options=options)
 
+        elif event == "event_printer_name_update":
+            self._update_printer_name()
+
         # Image updates are dispatched directly to the affected image entity instead of
         # refreshing the full entity set - chamber images arrive at up to a couple of
         # frames per second and a full refresh per frame is needlessly expensive.
@@ -239,6 +360,20 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
 
         elif event == "event_print_error":
             self._update_print_error()
+
+        elif event == "event_timelapse_downloaded":
+            self._update_data()
+            self._publish_timelapse_downloaded()
+
+        elif event == "event_active_tray_changed":
+            self._publish_active_tray_changed()
+
+        elif event == "event_print_layer_changed":
+            # Refresh the sensors first so automations see the new layer on them too.
+            self._update_data()
+            print_job = self.get_model().print_job
+            self.PublishDeviceTriggerEvent(
+                event, layer=print_job.current_layer, total_layers=print_job.total_layers)
 
         # event_print_started
         # event_print_finished
@@ -476,6 +611,8 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         return device_entry  # Returns a DeviceEntry object or None
 
     async def _handle_service_call_event(self, event: Event) -> Any:
+        from homeassistant.exceptions import HomeAssistantError
+
         data = event.data
         # handle_service_call waits on this future, so every path that handles the call must
         # resolve it. Otherwise the caller only ever sees "Service call timed out".
@@ -491,7 +628,13 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             return
 
         try:
-            if data.get("service") == "upload_project_file":
+            if data.get("service") in ("clear_file_cache", "delete_cached_file"):
+                # Cache deletion is local and is not blocked by MQTT encryption.
+                if data.get("service") == "clear_file_cache":
+                    result = await self._service_call_clear_file_cache(data)
+                else:
+                    result = await self._service_call_delete_cached_file(data)
+            elif data.get("service") == "upload_project_file":
                 authority = self._hass.data.get(PROJECT_AUTHORITIES, {}).get(data.get(SERVICE_CALL_ID))
                 if not isinstance(authority, ProjectAuthority) or self._shutdown:
                     raise ValueError("project service authority is unavailable")
@@ -522,6 +665,9 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                         result = {**result, **publication}
                     else:
                         result = {**result, "Success": publication}
+        except HomeAssistantError as err:
+            # A reason the user can act on: pass it back so the action shows it in the UI.
+            result = err
         except Exception:
             LOGGER.exception(f"Service call '{data.get('service')}' failed")
             result = False
@@ -532,7 +678,11 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             # The caller already timed out, or the integration was reloaded meanwhile.
             LOGGER.error(f"No pending service call for '{data.get('service')}'")
             return
-        if not future.done():
+        if future.done():
+            return
+        if isinstance(result, HomeAssistantError):
+            future.set_exception(result)
+        else:
             future.set_result(False if result is None else result)
 
     def _run_project_job(self, data: dict, authority: ProjectAuthority) -> dict:
@@ -627,12 +777,12 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             if not isinstance(authority, ProjectAuthority):
                 return False
             return _PendingServicePublish(command, authority=authority)
-        return self.client.publish(command)
+        return bool(self.client.publish(command))
 
     def _run_service_call(self, data: dict) -> Any:
         service_call_name = data['service']
         write_action = True
-        if service_call_name == 'get_filament_data':
+        if service_call_name in ('get_filament_data', 'force_filament_sync'):
             write_action = False
 
         if write_action:
@@ -661,6 +811,8 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                 result = self._service_call_set_filament(data)
             case "get_filament_data":
                 result = self._service_call_get_filament_data(data)
+            case "force_filament_sync":
+                result = self._service_call_force_filament_sync(data)
             case "read_rfid":
                 result = self._service_call_read_rfid(data)
             case "print_project_file":
@@ -675,6 +827,37 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                 LOGGER.error(f"Unknown service call: {data}")
 
         return result
+
+    async def _service_call_clear_file_cache(self, data: dict) -> bool:
+        file_type = data.get('file_type', CLEAR_FILE_CACHE_ALL)
+        if file_type not in CLEAR_FILE_CACHE_TYPES:
+            LOGGER.error(
+                f"clear_file_cache: invalid file_type '{file_type}'. "
+                f"Expected one of {', '.join(CLEAR_FILE_CACHE_TYPES)}."
+            )
+            return False
+
+        print_job = self.get_model().print_job
+        if file_type in (CLEAR_FILE_CACHE_PRINTS, CLEAR_FILE_CACHE_ALL):
+            await print_job.async_clear_print_history_files()
+        if file_type in (CLEAR_FILE_CACHE_TIMELAPSE, CLEAR_FILE_CACHE_ALL):
+            await print_job.async_clear_timelapse_files()
+        return True
+
+    async def _service_call_delete_cached_file(self, data: dict) -> bool:
+        relative_path = data.get("path")
+        if not isinstance(relative_path, str) or not relative_path:
+            LOGGER.error("delete_cached_file: missing required path")
+            return False
+
+        result = await self.delete_cached_file(relative_path)
+        if not result["success"]:
+            LOGGER.warning(
+                "delete_cached_file: could not delete '%s': %s",
+                relative_path,
+                result["error"],
+            )
+        return result["success"]
 
     def _service_call_skip_objects(self, data: dict):
         # All command templates are deep-copied before mutation - filling in the shared
@@ -770,14 +953,11 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         return ams_index
 
     def _get_ams_and_tray_index_from_entity_entry(self, ams_device, entity_entry):
-        match = re.search(r"tray_([1-4])$", entity_entry.unique_id)
-        # Zero-index the tray ID and find the AMS index
-        tray = int(match.group(1)) - 1
+        # Zero-index the tray number and find the AMS index
+        tray = ams_tray_number_from_unique_id(entity_entry.unique_id) - 1
         # identifiers is a set of tuples. We only have one tuple in the set - DOMAIN + serial.
         ams_index = self._get_ams_index_from_device(ams_device)
-
-        full_tray = tray + ams_index * 4
-        LOGGER.debug(f"FINAL TRAY VALUE: {full_tray + 1}/16 = Tray {tray + 1}/4 on AMS {ams_index}")
+        LOGGER.debug(f"Tray {tray + 1} on AMS {ams_index}")
 
         return ams_index, tray
 
@@ -820,19 +1000,38 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         return ams_device, entity_id        
     
     def _service_call_filament_drying(self, data:dict):
-        device_id = data["device_id"]
+        from homeassistant.exceptions import ServiceValidationError
+
+        device_id = data.get("device_id")
         if device_id is None:
             LOGGER.error(f"Invalid data payload, missing device_id: {data}")
             return False
 
         dev_reg = device_registry.async_get(self._hass)
         ams_device = dev_reg.async_get(device_id)
-        model = ams_device.model
+        model = ams_device.model if ams_device is not None else None
         if model not in AMS_DRYING_MODELS:
-            LOGGER.error("Passed device is not an AMS 2 or AMS HT.")
-            return False
-        
+            LOGGER.error("Passed device is not an AMS 2, AMS 3H, or AMS HT.")
+            raise ServiceValidationError(
+                "Select the AMS 2 Pro, AMS 3H or AMS HT device to dry, not the printer or another AMS."
+            )
+
+        if not self.get_model().supports_feature(Features.AMS_REMOTE_DRYING):
+            # The printer acknowledges the command with "success" but ignores it.
+            LOGGER.error(
+                "Printer firmware does not support starting or stopping AMS drying remotely."
+            )
+            raise ServiceValidationError(
+                "This printer's firmware does not support starting or stopping AMS drying remotely "
+                "(Bambu Studio and Bambu Handy don't offer it either). Use the printer screen."
+            )
+
         ams_index = self._get_ams_index_from_device(ams_device)
+        if ams_index is None:
+            LOGGER.error("Unable to locate AMS.")
+            raise ServiceValidationError(
+                "This AMS is not currently reported by the printer."
+            )
         command = copy.deepcopy(AMS_FILAMENT_DRYING_TEMPLATE)
         command['print']['ams_id'] = ams_index
         
@@ -843,7 +1042,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                 LOGGER.error(f"Temperature value of '{temp}' not set or out of range.")
                 return False
             if model != 'AMS HT' and temp > 65:
-                LOGGER.error(f"Temperature value of {temp}C too high for AMS 2.")
+                LOGGER.error(f"Temperature value of {temp}C too high for {model}.")
                 return False
             command['print']['temp'] = temp
             command['print']['cooling_temp'] = 45 # Must be at least 45 or the command is ignored
@@ -885,6 +1084,25 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             command['print']['param'] = gcode
         return self._service_publish(command)
 
+    def _external_spool_filament_setting_ids(self, ams_device) -> tuple[int, int]:
+        """ams_id and tray_id for ams_filament_setting on an external spool.
+
+        tray_id is hardcoded to 254 for both virtual spools. ams_id carries the
+        address: 255 main, 254 deputy. Same devices as extrusion_cali_sel, which
+        uses the real tray id (255 or 254) instead of this hardcoded 254.
+        """
+        tray_id = 254
+        if self.get_model().supports_feature(Features.DUAL_NOZZLES):
+            # ExternalSpool2 is index 0 / vir_slot 255 (main). The unsuffixed
+            # device is index 1 / vir_slot 254 (deputy).
+            suffix_ams = [("2", 255), ("", 254)]
+        else:
+            suffix_ams = [("", 255)]
+        for suffix, ams_id in suffix_ams:
+            if self._virtual_tray_identifiers(suffix) == ams_device.identifiers:
+                return ams_id, tray_id
+        return 255, tray_id
+
     def _service_call_set_filament(self, data: dict):
         ams_device, entity_id = self._get_ams_device_and_tray(data)
         if entity_id is None:
@@ -898,20 +1116,28 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         # entity_entry.unique_id is of the form:
         #   X1C_<PRINTERSERIAL>_AMS_<AMSSERIAL>_tray_1
         # or
-        #   X1C_<PRINTERSERIAL>_ExternalSpool_external_spool
+        #   X1C_<PRINTERSERIAL>_ExternalSpool_external_spool    # main, ams_id 255
+        #   H2C_<PRINTERSERIAL>_ExternalSpool2_external_spool   # main, ams_id 255
+        #   H2C_<PRINTERSERIAL>_ExternalSpool_external_spool    # deputy, ams_id 254
 
-        if entity_unique_id.endswith('_external_spool'):
-            ams_index = 255
-            tray_index = 254
+        external_spool = entity_unique_id.endswith("_external_spool")
+        if external_spool:
+            ams_index, tray_index = self._external_spool_filament_setting_ids(
+                ams_device
+            )
         elif not self.get_model().supports_feature(Features.AMS):
             LOGGER.error(f"AMS not available")
             return False
-        elif re.search(r"tray_([1-4])$", entity_unique_id):
+        elif ams_tray_number_from_unique_id(entity_unique_id) is not None:
             ams_index, tray_index = self._get_ams_and_tray_index_from_entity_entry(ams_device, entity_entry)
             if ams_index is None:
                 LOGGER.error("Unable to locate AMS.")
                 return
-            ams_tray = self.get_model().ams.data[ams_index].tray[tray_index]
+            ams_trays = self.get_model().ams.data[ams_index].tray
+            if tray_index >= len(ams_trays):
+                LOGGER.error(f"AMS {ams_index + 1} has no tray {tray_index + 1}")
+                return
+            ams_tray = ams_trays[tray_index]
             # A spool without an RFID tag carries no filament metadata until
             # set_filament writes it, so on firmware that omits the per-tray
             # `state` field `empty` stays True for it. Trust the AMS presence bit
@@ -936,7 +1162,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         command['print']['ams_id'] = ams_index
         command['print']['tray_info_idx'] = data.get('tray_info_idx', '')
         command['print']['tray_id'] = tray_index
-        if ams_index == 255:
+        if external_spool:
             # Bambu Studio sends slot_id 0 here too, an X2D hangs without it
             command['print']['slot_id'] = 0
         command['print']['tray_color'] = tray_color
@@ -944,19 +1170,39 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         command['print']['nozzle_temp_min'] = data.get('nozzle_temp_min', '200')
         command['print']['nozzle_temp_max'] = data.get('nozzle_temp_max', '240')
 
-        return self._service_publish(command)
+        result = self._service_publish(command)
+        self.get_model().ams.select_default_k_value(
+            ams_index, tray_index, command["print"]["tray_info_idx"]
+        )
+        return result
 
     def _service_call_get_filament_data(self, data: dict):
         # Create a copy of FILAMENT_DATA
         combined_data = FILAMENT_DATA.copy()
-        
+
         # Only add entries from slicer_settings that don't exist in FILAMENT_DATA otherwise named custom settings entries
         # overwrite the default settings. We can only support one entry per filament id.
         for filament_id, filament_data in self.client.slicer_settings.filaments.items():
             if filament_id not in FILAMENT_DATA:
                 combined_data[filament_id] = filament_data
-        
+
         return combined_data
+
+    def _service_call_force_filament_sync(self, data: dict):
+        username = self.config_entry.options.get("username", "")
+        coordinator = next(
+            (
+                inventory
+                for inventory in self._hass.data.get(FILAMENT_INVENTORY_DATA, {}).values()
+                if inventory.username == username
+            ),
+            None,
+        )
+        if coordinator is None:
+            LOGGER.warning("force_filament_sync called but no Filament Inventory entry exists for this account.")
+            return False
+        self._hass.async_create_task(coordinator.async_request_refresh())
+        return True
 
     def _service_call_retry_load_filament(self, data: dict):
         command = RETRY_LOAD_FILAMENT_TEMPLATE
@@ -999,8 +1245,10 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             if len(self.get_model().external_spool) == 2:
                 suffices = ['2', '']
             for i, ext_spool in enumerate(self.get_model().external_spool):
-                vtray = self.get_virtual_tray_device(suffices[i])
-                if vtray['identifiers'] == ams_device.identifiers:
+                if (
+                    self._virtual_tray_identifiers(suffices[i])
+                    == ams_device.identifiers
+                ):
                     ams_index = 255 - i
                     # Unless a target temperature override is set, try and find the
                     # midway temperature of the filament set in the ext spool
@@ -1102,6 +1350,16 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             LOGGER.error(f"Exception type: {type(e)}")
             LOGGER.error(f"Exception data: {e}")
 
+    def _update_printer_name(self):
+        name = self.get_model().info.name
+        if name == self.config_entry.options.get('name'):
+            return
+        LOGGER.debug(f"Printer was renamed to '{name}'")
+        self._hass.config_entries.async_update_entry(
+            self.config_entry,
+            options={**self.config_entry.options, 'name': name})
+        self._update_data()
+
     def _update_printer_error(self):
         hadevice = self.get_ha_printer_device()
         if hadevice is None:
@@ -1168,6 +1426,40 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                 dev_reg.async_update_device(hadevice.id, sw_version=new_sw_ver, hw_version=new_hw_ver, serial_number=self.config_entry.data["serial"])
                 self._updatedDevice = True
 
+    def _request_reinitialize(self):
+        """Reinitialize the sensors, after the pass already in progress if there is one.
+
+        A reconnecting printer can fire event_printer_ready several times in quick succession.
+        Adding and removing an RTSP camera awaits go2rtc, so overlapping passes can remove it
+        while another pass is still adding it. That leaves behind a camera state without a
+        registry entry, and the next pass then registers the camera under a new numbered
+        entity ID (#2337). Requests made during a pass share a single follow-up pass, which is
+        needed as the pass in progress may have already read the model."""
+        self._reinitialize_requested = True
+        self.hass.async_create_task(self._run_requested_reinitializes())
+
+    async def _run_requested_reinitializes(self):
+        async with self._reinitialize_lock:
+            if not self._reinitialize_requested or self._shutdown:
+                # An earlier pass already covered this request.
+                return
+            self._reinitialize_requested = False
+            await self._reinitialize_sensors()
+
+    async def async_stop_reinitialize(self):
+        """Stop reinitializing sensors and wait for a pass in progress to stop.
+
+        Call before unloading the platforms, as a pass must not overlap that either."""
+        self._shutdown = True
+        try:
+            async with asyncio.timeout(REINITIALIZE_STOP_TIMEOUT):
+                async with self._reinitialize_lock:
+                    pass
+        except TimeoutError:
+            # Don't block the unload forever: the pass may itself be waiting for the config
+            # entry setup lock, which Home Assistant holds during an unload.
+            LOGGER.warning("Timed out waiting for sensor reinitialization to stop")
+
     async def _reinitialize_sensors(self):
         LOGGER.debug("_reinitialize_sensors START")
         LOGGER.debug("async_forward_entry_unload")
@@ -1177,8 +1469,14 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         if manager is not None:
             manager.stop()
             self.inventory_manager = None
+        if self._shutdown:
+            LOGGER.debug("_reinitialize_sensors stopped: integration is unloading")
+            return
         LOGGER.debug("async_forward_entry_setups")
         await self.hass.config_entries.async_forward_entry_setups(self.config_entry, PLATFORMS)
+        if self._shutdown:
+            LOGGER.debug("_reinitialize_sensors stopped: integration is unloading")
+            return
         LOGGER.debug("_reinitialize_sensors DONE")
 
         # Versions may have changed so update those now that the device and sensors are ready.
@@ -1197,6 +1495,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         """Remove entities no longer created by the integration."""
 
         entity_registry = er.async_get(self.hass)
+        dev_reg = device_registry.async_get(self.hass)
         config_entry_id = self.config_entry.entry_id
 
         entities = [
@@ -1207,11 +1506,16 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         for entity in entities:
             state = self.hass.states.get(entity.entity_id)
             if state is not None and state.attributes.get("restored") is True:
+                device = dev_reg.async_get(entity.device_id) if entity.device_id else None
+                if device is not None and device.model == "E1 Air Purifier":
+                    # The accessory may simply be unplugged or still awaiting version
+                    # metadata. Preserve its entities and user configuration.
+                    continue
                 LOGGER.debug(f"{entity.entity_id} is DEAD. Removing it.")
                 entity_registry.async_remove(entity.entity_id)
         
     def _printer_ready(self):
-        LOGGER.debug(f"_printer_ready: {self.config_entry.data["serial"]}")
+        LOGGER.debug(f"_printer_ready: {self.config_entry.data['serial']}")
 
         # First clean up orphaned AMS devices such as when an AMS is moved between printers.
         existing_ams_devices = []
@@ -1231,14 +1535,16 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             # This device is associated with this printer.
             is_known_ams = device.model in ('AMS', 'AMS Lite', 'AMS 2 Pro', 'AMS HT')
             is_placeholder_ams = (
-                device.model == 'Unknown'
-                and (DOMAIN, "") in device.identifiers
-                and (device.name or "").startswith(f"{self.config_entry.data['device_type']}_{self.config_entry.data['serial']}_AMS_")
+                device.model in ('Unknown', *AMS_MODELS)
+                and any((DOMAIN, serial) in device.identifiers for serial in AMS_PLACEHOLDER_SERIALS)
             )
             if is_known_ams or is_placeholder_ams:
                 # push_status can create an AMS placeholder before version metadata is
-                # available. Older versions registered that placeholder with an empty
-                # identifier; always discard it so the real serial can own the device.
+                # available. Older versions registered that placeholder with an identifier
+                # that isn't a serial; always discard it so the real serial can own the device.
+                # Every printer used the same identifier, so the device is shown under all of
+                # them, named after whichever registered it last. HA 2026.8 split it into one
+                # device per printer, all with that name, so the name doesn't say whose it is.
                 ams_serial = list(device.identifiers)[0][1]
                 if is_placeholder_ams or (ams_identities_resolved and ams_serial not in existing_ams_devices):
                     LOGGER.debug(f"Found stale attached AMS with serial {ams_serial}")
@@ -1256,9 +1562,52 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                     dev_reg.async_remove_device(device.id)
 
         # And now we can reinitialize the sensors, which will trigger device creation as necessary.
-        self.hass.async_create_task(self._reinitialize_sensors())
+        self._request_reinitialize()
 
-    def PublishDeviceTriggerEvent(self, event: str):
+    def get_local_media_url(self, file_path: str | None) -> str | None:
+        """Return the /local/ URL for a file under the HA www folder, or None if it isn't served."""
+        if file_path is None:
+            return None
+        try:
+            relative = Path(file_path).relative_to(Path(self._hass.config.path("www")))
+        except ValueError:
+            return None
+        return f"/local/{relative.as_posix()}"
+
+    def _publish_timelapse_downloaded(self):
+        hadevice = self.get_ha_printer_device()
+        if hadevice is None:
+            LOGGER.debug("_publish_timelapse_downloaded: device not registered yet, skipping")
+            return
+        path = self.get_model().print_job.last_timelapse_path
+        event_data = {
+            "device_id": hadevice.id,
+            "name": self.config_entry.options.get('name', ''),
+            "type": "event_timelapse_downloaded",
+            "path": path,
+            "url": self.get_local_media_url(path),
+        }
+        LOGGER.debug(f"BUS EVENT: event_timelapse_downloaded: {event_data}")
+        self._hass.bus.async_fire(f"{DOMAIN}_event", event_data)
+
+    def _publish_active_tray_changed(self):
+        model = self.get_model()
+        if model.last_active_tray_change is None:
+            return
+        (previous_ams_index, previous_tray_index), (ams_index, tray_index) = (
+            model.last_active_tray_change
+        )
+        active_tray = model.ams.active_tray
+        self.PublishDeviceTriggerEvent(
+            "event_active_tray_changed",
+            ams_index=ams_index,
+            tray_index=tray_index,
+            previous_ams_index=previous_ams_index,
+            previous_tray_index=previous_tray_index,
+            filament=None if active_tray is None else active_tray.name,
+        )
+
+    def PublishDeviceTriggerEvent(self, event: str, **extra_data):
         hadevice = self.get_ha_printer_device()
         if hadevice is None:
             # Events can arrive during initial connect, before the device entry exists.
@@ -1269,8 +1618,10 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             "device_id": hadevice.id,
             "name": self.config_entry.options.get('name', ''),
             "type": event,
+            **extra_data,
         }
-        LOGGER.debug(f"BUS EVENT: {event}: {event_data}")
+        if event != "event_print_layer_changed":
+            LOGGER.debug(f"BUS EVENT: {event}: {event_data}")
         self._hass.bus.async_fire(f"{DOMAIN}_event", event_data)
 
     def image_update_signal(self, image_type: str) -> str:
@@ -1293,17 +1644,19 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                 return device
         return None
 
-    def _set_via_device(self, device_info: DeviceInfo):
-        """Link a device to its parent printer.
+    def _via_device(self) -> dict:
+        """DeviceInfo arguments that link a device to its parent printer.
 
         HA 2026.8 deprecated the via_device identifier tuple in favor of
-        via_device_id; older versions don't accept via_device_id at all."""
+        via_device_id; older versions don't accept via_device_id at all.
+        Pass these to the DeviceInfo constructor: HA 2026.12 made DeviceInfo
+        a dataclass and deprecated setting its fields by key."""
         if "via_device_id" in DeviceInfo.__annotations__:
             printer_device = self.get_ha_printer_device()
-            if printer_device is not None:
-                device_info["via_device_id"] = printer_device.id
-        else:
-            device_info["via_device"] = (DOMAIN, self.config_entry.data["serial"])
+            if printer_device is None:
+                return {}
+            return {"via_device_id": printer_device.id}
+        return {"via_device": (DOMAIN, self.config_entry.data["serial"])}
 
     def get_printer_device(self):
         printer_serial = self.config_entry.data["serial"]
@@ -1332,10 +1685,13 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             model=model,
             manufacturer=BRAND,
             hw_version=self.get_model().ams.data[index].hw_version,
-            sw_version=self.get_model().ams.data[index].sw_version
+            sw_version=self.get_model().ams.data[index].sw_version,
+            **self._via_device(),
         )
-        self._set_via_device(device_info)
         return device_info
+
+    def _virtual_tray_identifiers(self, suffix: str) -> set:
+        return {(DOMAIN, f"{self.config_entry.data['serial']}_ExternalSpool{suffix}")}
 
     def get_virtual_tray_device(self, suffix: str):
         printer_serial = self.config_entry.data["serial"]
@@ -1343,14 +1699,14 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         device_name=f"{device_type}_{printer_serial}_ExternalSpool{suffix}"
 
         device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{printer_serial}_ExternalSpool{suffix}")},
+            identifiers=self._virtual_tray_identifiers(suffix),
             name=device_name,
             model="External Spool",
             manufacturer=BRAND,
             hw_version="",
-            sw_version=""
+            sw_version="",
+            **self._via_device(),
         )
-        self._set_via_device(device_info)
         return device_info
 
     def get_hotend_rack_device(self):
@@ -1364,9 +1720,24 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             model="Hotend Rack",
             manufacturer=BRAND,
             hw_version="",
-            sw_version=""
+            sw_version="",
+            **self._via_device(),
         )
-        self._set_via_device(device_info)
+        return device_info
+
+    def get_air_purifier_device(self):
+        purifier = self.get_model().air_purifier
+        printer_serial = self.config_entry.data["serial"]
+        device_type = self.config_entry.data["device_type"]
+        device_info = DeviceInfo(
+            identifiers={(DOMAIN, purifier.serial)},
+            name=f"{device_type}_{printer_serial}_AirPurifier",
+            model=purifier.model or "E1 Air Purifier",
+            manufacturer=BRAND,
+            hw_version=purifier.hw_version,
+            sw_version=purifier.sw_version,
+            **self._via_device(),
+        )
         return device_info
 
     def get_option_enabled(self, option: Options):
@@ -1440,7 +1811,10 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             if existing_issue is not None:
                 issue_registry.async_delete_issue(hass=self._hass, domain=DOMAIN, issue_id=issue_id)
         else:
-            if existing_issue is not None:
+            # Home Assistant keeps non-persistent issues across a restart but loads them back
+            # inactive (hidden) until they are created again, so only an active issue counts.
+            # Creating an inactive one again keeps it ignored if the user ignored it.
+            if existing_issue is not None and existing_issue.active:
                 # Issue already exists, no need to create it again
                 return
 
@@ -1457,8 +1831,23 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             is_fixable=False,
             severity=severity,
             translation_key=issue,
-            translation_placeholders = {"device": f"'{self.config_entry.options.get('name', '')}'"},
+            translation_placeholders={"device": f"'{self._printer_display_name()}'"},
         )
+
+    def _printer_display_name(self) -> str:
+        """Name of the printer for repair text.
+
+        LAN setups made before v2.2.17 saved an empty name (#2429), so fall back to
+        the name shown for the printer's device, then to the name a LAN setup gives it now.
+        """
+        name = self.config_entry.options.get("name")
+        if name:
+            return name
+        hadevice = self.get_ha_printer_device()
+        if hadevice is not None and (hadevice.name_by_user or hadevice.name):
+            return hadevice.name_by_user or hadevice.name
+        data = self.config_entry.data
+        return f"{data['device_type']}-{data['serial']}"
 
     async def _async_handle_access_denied(self):
         # The printer refused the MQTT connection with CONNACK code 5. The usual cause is a
@@ -1520,8 +1909,34 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
     def _report_live_view_disabled_issue(self):
         self._report_generic_issue("live_view_disabled")
 
+    def _clear_live_view_disabled_issue(self):
+        issue_id = f"live_view_disabled_{self.get_model().info.serial}"
+        LOGGER.debug("Live view enabled on the printer, clearing repair issue")
+        issue_registry.async_delete_issue(hass=self._hass, domain=DOMAIN, issue_id=issue_id)
+
     def _report_encryption_enabled_issue(self, force: bool = False):
         self._report_generic_issue("mqtt_encryption_enabled", force)
+
+    def _handle_encryption_enabled(self):
+        self._report_encryption_enabled_issue()
+        if not self._controls_set_up:
+            # The requirement was there at startup: the setup that follows skips the controls.
+            return
+        # The printer started requiring signed MQTT commands (developer mode turned off), so the
+        # existing control entities no longer work. Set up the entities again without them.
+        LOGGER.info("Printer now requires signed MQTT commands. Removing the controls.")
+        self._hass.async_create_task(self._reinitialize_sensors())
+
+    def _handle_encryption_disabled(self):
+        # The printer stopped requiring signed MQTT commands (developer mode turned on).
+        # Control entities are only created at setup when signing isn't required, so
+        # clear the repair issue and reload to bring them back.
+        LOGGER.info("Printer no longer requires signed MQTT commands. Reloading to restore controls.")
+        issue_registry.async_delete_issue(
+            hass=self._hass,
+            domain=DOMAIN,
+            issue_id=f"mqtt_encryption_enabled_{self.get_model().info.serial}")
+        self._hass.async_create_task(self.hass.config_entries.async_reload(self.config_entry.entry_id))
 
     def _report_hybrid_mode_blocking_issue(self, force: bool = False):
         self._report_generic_issue("hybrid_mode_blocking", force)
@@ -1531,16 +1946,13 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         """Get the file cache directory for this printer."""
         if serial is None:
             serial = self.get_model().info.serial
-        default_path = Path(self._hass.config.path(f"www/media/ha-bambulab/{serial}"))
+        # Never under www/: Home Assistant serves that at /local/ without authentication (#2167).
+        path = file_cache_dir(self._hass, serial)
         try:
-            default_path.mkdir(parents=True, exist_ok=True)
-            return str(default_path)
-        except (OSError, PermissionError):
-            media_dir = self._hass.config.media_dirs.get("local")
-            LOGGER.debug(f"Default media directory not writable, falling back to local media directory : '{media_dir}'")
-            fallback_path = Path(media_dir) / f"ha-bambulab/{serial}"
-            fallback_path.mkdir(parents=True, exist_ok=True)
-            return str(fallback_path)
+            path.mkdir(parents=True, exist_ok=True)
+        except OSError as err:
+            LOGGER.error(f"Could not create file cache directory '{path}': {err}")
+        return str(path)
 
     async def get_cached_files(self, file_type: str) -> List[Dict[str, Any]]:
         """Get list of cached files with metadata."""
@@ -1654,7 +2066,56 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
     @staticmethod
     def _cache_sidecar_paths(file_path: Path, file_type: str) -> List[Path]:
         return [file_path.with_suffix(extension) for extension in BambuDataUpdateCoordinator._cache_sidecar_extensions(file_type)]
-    
+
+    async def delete_cached_file(self, relative_path: str) -> dict[str, Any]:
+        """Delete one cached print model or timelapse and its sidecars."""
+        if not isinstance(relative_path, str) or not relative_path:
+            return {"success": False, "error": "Invalid file cache path"}
+
+        cache_root = Path(self.get_file_cache_directory()).resolve()
+        requested_path = Path(relative_path)
+        if (
+            requested_path.is_absolute()
+            or ".." in requested_path.parts
+            or not requested_path.parts
+            or requested_path.parts[0] not in ("prints", "timelapse")
+        ):
+            return {"success": False, "error": "Invalid file cache path"}
+
+        file_type = requested_path.parts[0]
+        allowed_extensions = {
+            "prints": {".3mf"},
+            "timelapse": {".mp4", ".avi", ".mov"},
+        }
+        if requested_path.suffix.lower() not in allowed_extensions[file_type]:
+            return {"success": False, "error": "Unsupported cached file type"}
+
+        file_path = cache_root / requested_path
+        try:
+            file_path.resolve().relative_to(cache_root)
+        except ValueError:
+            return {"success": False, "error": "Invalid file cache path"}
+        if not file_path.is_file():
+            return {"success": False, "error": "Cached file not found"}
+
+        paths = [
+            file_path,
+            *self._cache_sidecar_paths(file_path, file_type),
+            Path(f"{file_path}.part"),
+        ]
+        deleted_count = 0
+        try:
+            for path in paths:
+                if path.is_file():
+                    path.unlink()
+                    deleted_count += 1
+        except OSError as err:
+            LOGGER.error("Error deleting cached file %s: %s", file_path, err)
+            return {"success": False, "error": str(err)}
+
+        LOGGER.info("Deleted cached file %s (%d files)", file_path, deleted_count)
+        return {"success": True, "deleted_count": deleted_count}
+
     async def clear_file_cache(self, file_type: str = 'all') -> Dict[str, Any]:
         """Clear the file cache."""
         cache_dir = self.get_file_cache_directory()
@@ -1708,3 +2169,15 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         except Exception as e:
             LOGGER.error(f"Error clearing file cache: {e}")
             return {"success": False, "error": str(e)}
+
+
+def remove_legacy_filament_inventory_entity(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove the former printer-owned Filament Inventory sensor during upgrade."""
+    registry = er.async_get(hass)
+    unique_id = f"{entry.data['serial']}_filament_inventory"
+    entity_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
+    entity = registry.async_get(entity_id) if entity_id else None
+    if entity is not None and entity.config_entry_id == entry.entry_id:
+        registry.async_remove(entity.entity_id)
+
+

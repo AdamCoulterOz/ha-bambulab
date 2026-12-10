@@ -9,7 +9,9 @@
       "event_print_error_cleared": "Chyba tisku vyřešena",
       "event_printer_error": "Chyba HMS",
       "event_printer_error_cleared": "Chyba HMS vyřešena",
-      "event_printer_missing_sdcard": "Chybí SD karta"
+      "event_printer_missing_sdcard": "Chybí SD karta",
+      "event_timelapse_downloaded": "Timelapse stažen",
+      "event_print_layer_changed": "Vrstva tisku změněna"
     }
   },
   "config": {
@@ -17,7 +19,12 @@
       "already_configured": "Zařízení je již nakonfigurováno",
       "no_printers": "Na účtu nebyly nalezeny žádné nenakonfigurované tiskárny.",
       "cloudflare": "Cloudflare zablokoval pokus o připojení.",
-      "curl_unavailable": "Knihovna curl_cffi není k dispozici."
+      "curl_unavailable": "Knihovna curl_cffi není k dispozici.",
+      "no_working_credentials": "Pro tento účet nejsou k dispozici žádné funkční přihlašovací údaje k tiskárně Bambu Cloud.",
+      "reconfigure_not_supported": "Tímto způsobem lze překonfigurovat pouze položky účtu MakerWorld.",
+      "reconfigure_successful": "Přihlašovací údaje MakerWorld byly aktualizovány.",
+      "device_not_found": "Tato tiskárna není v účtu Bambu Cloud. Zkuste to znovu a přihlaste se pomocí účtu, ke kterému je tiskárna vázána.",
+      "device_list_failed": "Nepodařilo se získat seznam tiskáren z Bambu Cloud. Zkontrolujte protokol Home Assistant a zkuste to znovu."
     },
     "error": {
       "cannot_connect": "Nepodařilo se připojit. Zkontrolujte přihlašovací údaje.",
@@ -39,7 +46,8 @@
       "code_expired": "Platnost ověřovacího kódu vypršela. Byl vyžádán nový kód. Zkontrolujte svůj e-mail nebo telefon.",
       "code_incorrect": "Ověřovací kód byl nesprávný. Zadejte jej prosím znovu.",
       "tfaCode": "Je vyžadován 2FA kód. Zadejte jej nyní.",
-      "tfa_csrf_fallback": "Koncový bod dvoufaktorové autentizace společnosti Bambu Lab aktuálně odmítá požadavky. Místo toho byl na váš e-mail nebo telefon odeslán ověřovací kód – zadejte jej níže."
+      "tfa_csrf_fallback": "Koncový bod dvoufaktorové autentizace společnosti Bambu Lab aktuálně odmítá požadavky. Místo toho byl na váš e-mail nebo telefon odeslán ověřovací kód – zadejte jej níže.",
+      "incorrect_password": "Bambu Lab heslo odmítla. Musí to být heslo vašeho účtu Bambu Lab, které je oddělené od vašeho hesla Google, Apple nebo Facebook. Pokud jej nemáte, ponechte heslo prázdné, abyste se mohli přihlásit pomocí ověřovacího kódu."
     },
     "step": {
       "user": {
@@ -58,6 +66,9 @@
           "newCode": "Vyžádat nový kód",
           "verifyCode": "Ověřovací kód z e-mailu nebo telefonu",
           "tfaCode": "Kód dvoufaktorového ověření"
+        },
+        "data_description": {
+          "password": "Ponechte prázdné, chcete-li se přihlásit pomocí ověřovacího kódu zaslaného na váš e-mail nebo telefon, například pokud se přihlásíte do Bambu Lab pomocí Google, Apple nebo Facebooku."
         }
       },
       "Bambu_Choose_Device": {
@@ -76,7 +87,8 @@
           "access_code": "Přístupový kód:",
           "print_cache_count": "Počet modelů k uložení do mezipaměti Home Assistant (-1 pro neomezeně):",
           "timelapse_cache_count": "Počet časosběrných videí k uložení do mezipaměti Home Assistant (-1 pro neomezeně):",
-          "usage_hours": "Aktuální počet provozních hodin (volitelné):"
+          "usage_hours": "Aktuální počet provozních hodin (volitelné):",
+          "print_cache_max_mb": "Maximální celková velikost modelů uložených v mezipaměti v MB (0 bez omezení velikosti):"
         },
         "sections": {
           "advanced": {
@@ -84,7 +96,8 @@
             "description": "Tyto možnosti jsou potřeba pouze v případě, že máte nestandardní nastavení.",
             "data": {
               "disable_ssl_verify": "Zakázat ověřování SSL",
-              "enable_firmware_update": "Povolit podporu aktualizace firmwaru"
+              "enable_firmware_update": "Povolit podporu aktualizace firmwaru",
+              "register_cards": "Přidejte karty Bambu Lab do zdrojů řídicího panelu (zůstanou, dokud je tato tiskárna zapnutá):"
             }
           }
         }
@@ -98,7 +111,8 @@
           "access_code": "Přístupový kód:",
           "print_cache_count": "Počet modelů k uložení do mezipaměti Home Assistant (-1 pro neomezeně):",
           "timelapse_cache_count": "Počet časosběrných videí k uložení do mezipaměti Home Assistant (-1 pro neomezeně):",
-          "usage_hours": "Aktuální počet provozních hodin (volitelné):"
+          "usage_hours": "Aktuální počet provozních hodin (volitelné):",
+          "print_cache_max_mb": "Maximální celková velikost modelů uložených v mezipaměti v MB (0 bez omezení velikosti):"
         },
         "sections": {
           "advanced": {
@@ -106,9 +120,26 @@
             "description": "Tyto možnosti jsou potřeba pouze v případě, že máte nestandardní nastavení.",
             "data": {
               "disable_ssl_verify": "Zakázat ověřování SSL",
-              "enable_firmware_update": "Povolit podporu aktualizace firmwaru"
+              "enable_firmware_update": "Povolit podporu aktualizace firmwaru",
+              "register_cards": "Přidejte karty Bambu Lab do zdrojů řídicího panelu (zůstanou, dokud je tato tiskárna zapnutá):"
             }
           }
+        }
+      },
+      "makerworld": {
+        "title": "Účet MakerWorld",
+        "description": "Použijte funkční přihlašovací údaje Bambu Cloud z existující položky tiskárny. Není vyžadováno žádné další přihlášení.",
+        "data": {
+          "username": "Účet Bambu:"
+        }
+      },
+      "filament_inventory": {
+        "title": "Inventář vláken",
+        "description": "Použijte funkční přihlašovací údaje Bambu Cloud z existující položky tiskárny. Není vyžadováno žádné další přihlášení.",
+        "data": {
+          "username": "Účet Bambu:",
+          "credential_source": "Zdroj pověření:",
+          "filament_inventory_interval": "Interval obnovy inventáře vláken (minuty):"
         }
       }
     }
@@ -116,7 +147,11 @@
   "options": {
     "abort": {
       "cloudflare": "Cloudflare zablokoval pokus o připojení.",
-      "curl_unavailable": "Knihovna curl_cffi není k dispozici."
+      "curl_unavailable": "Knihovna curl_cffi není k dispozici.",
+      "no_working_credentials": "Pro tento účet nejsou k dispozici žádné funkční přihlašovací údaje k tiskárně Bambu Cloud.",
+      "no_ams": "Na této tiskárně nebyl dosud identifikován žádný AMS. Počkejte, až se tiskárna připojí a nahlásí své jednotky AMS, a zkuste to znovu.",
+      "device_not_found": "Tato tiskárna není v účtu Bambu Cloud. Zkuste to znovu a přihlaste se pomocí účtu, ke kterému je tiskárna vázána.",
+      "device_list_failed": "Nepodařilo se získat seznam tiskáren z Bambu Cloud. Pokud platnost vašeho uloženého přihlášení vypršela, proveďte znovu konfiguraci a pro přihlášení zvolte cloud Bambu Lab. Jinak zkontrolujte protokol Home Assistant a zkuste to znovu."
     },
     "error": {
       "cannot_connect": "Nepodařilo se připojit",
@@ -138,7 +173,9 @@
       "code_expired": "Platnost ověřovacího kódu vypršela. Byl vyžádán nový kód. Zkontrolujte svůj e-mail nebo telefon.",
       "code_incorrect": "Ověřovací kód byl nesprávný. Zadejte jej prosím znovu.",
       "tfaCode": "Je vyžadován 2FA kód. Zadejte jej nyní.",
-      "tfa_csrf_fallback": "Koncový bod dvoufaktorové autentizace společnosti Bambu Lab aktuálně odmítá požadavky. Místo toho byl na váš e-mail nebo telefon odeslán ověřovací kód – zadejte jej níže."
+      "tfa_csrf_fallback": "Koncový bod dvoufaktorové autentizace společnosti Bambu Lab aktuálně odmítá požadavky. Místo toho byl na váš e-mail nebo telefon odeslán ověřovací kód – zadejte jej níže.",
+      "incorrect_password": "Bambu Lab heslo odmítla. Musí to být heslo vašeho účtu Bambu Lab, které je oddělené od vašeho hesla Google, Apple nebo Facebook. Pokud jej nemáte, ponechte heslo prázdné, abyste se mohli přihlásit pomocí ověřovacího kódu.",
+      "saved_login_failed": "Bambu Cloud nepřijal uložené přihlášení pro tuto tiskárnu. Chcete-li se znovu přihlásit, vyberte cloud Bambu Lab nebo režim LAN, chcete-li tiskárnu ponechat pouze na místním připojení."
     },
     "step": {
       "init": {
@@ -158,6 +195,9 @@
           "newCode": "Vyžádat nový kód",
           "verifyCode": "Ověřovací kód z e-mailu nebo telefonu",
           "tfaCode": "Kód dvoufaktorového ověření"
+        },
+        "data_description": {
+          "password": "Ponechte prázdné, chcete-li se přihlásit pomocí ověřovacího kódu zaslaného na váš e-mail nebo telefon, například pokud se přihlásíte do Bambu Lab pomocí Google, Apple nebo Facebooku."
         }
       },
       "Bambu_Lan": {
@@ -171,7 +211,8 @@
           "skip_local_mqtt": "Přeskočit test místního připojení MQTT (nedoporučuje se):",
           "print_cache_count": "Počet modelů k uložení do mezipaměti Home Assistant (-1 pro neomezeně):",
           "timelapse_cache_count": "Počet časosběrných videí k uložení do mezipaměti Home Assistant (-1 pro neomezeně):",
-          "usage_hours": "Aktuální počet provozních hodin (volitelné):"
+          "usage_hours": "Aktuální počet provozních hodin (volitelné):",
+          "print_cache_max_mb": "Maximální celková velikost modelů uložených v mezipaměti v MB (0 bez omezení velikosti):"
         },
         "sections": {
           "advanced": {
@@ -179,7 +220,8 @@
             "description": "Tyto pokročilé možnosti jsou rané nebo riskantní funkce. Přečtěte si dokumentaci a používejte je na vlastní nebezpečí.",
             "data": {
               "disable_ssl_verify": "Zakázat ověřování SSL",
-              "enable_firmware_update": "Povolit podporu aktualizace firmwaru"
+              "enable_firmware_update": "Povolit podporu aktualizace firmwaru",
+              "register_cards": "Přidejte karty Bambu Lab do zdrojů řídicího panelu (zůstanou, dokud je tato tiskárna zapnutá):"
             }
           }
         }
@@ -192,7 +234,8 @@
           "access_code": "Přístupový kód:",
           "print_cache_count": "Počet modelů k uložení do mezipaměti Home Assistant (-1 pro neomezeně):",
           "timelapse_cache_count": "Počet časosběrných videí k uložení do mezipaměti Home Assistant (-1 pro neomezeně):",
-          "usage_hours": "Aktuální počet provozních hodin (volitelné):"
+          "usage_hours": "Aktuální počet provozních hodin (volitelné):",
+          "print_cache_max_mb": "Maximální celková velikost modelů uložených v mezipaměti v MB (0 bez omezení velikosti):"
         },
         "sections": {
           "advanced": {
@@ -200,9 +243,31 @@
             "description": "Tyto pokročilé možnosti jsou rané nebo riskantní funkce. Přečtěte si dokumentaci a používejte je na vlastní nebezpečí.",
             "data": {
               "disable_ssl_verify": "Zakázat ověřování SSL",
-              "enable_firmware_update": "Povolit podporu aktualizace firmwaru"
+              "enable_firmware_update": "Povolit podporu aktualizace firmwaru",
+              "register_cards": "Přidejte karty Bambu Lab do zdrojů řídicího panelu (zůstanou, dokud je tato tiskárna zapnutá):"
             }
           }
+        }
+      },
+      "ams_heater": {
+        "title": "Externí ohřívač nebo sušička AMS",
+        "description": "Přídavná ohřívače a sušičky AMS, jako je SUNLU AMS Heater a EIBOS Series X (Dyas/Tetras), nemají připojení k síti, takže Home Assistant je ovládá přepínáním chytré zástrčky, ze které je napájen.\n\nVyberte tuto zástrčku pro každý AMS, který má nainstalovaný ohřívač, nebo ji nechte prázdnou. Každý připojený AMS získá režim sušení ohřívače, výkon ohřívače, prahovou hodnotu vlhkosti, teplotní přerušení a omezení doby provozu.\n\nNastavte ohřívač nebo sušičku tak, aby začala ohřívat, když je zapnutá, takže přepnutím zástrčky skutečně začne sušit."
+      },
+      "makerworld": {
+        "title": "Účet MakerWorld",
+        "description": "Použijte funkční přihlašovací údaje Bambu Cloud z existující položky tiskárny. Není vyžadováno žádné další přihlášení.",
+        "data": {
+          "username": "Účet Bambu:",
+          "credential_source": "Účet Bambu:"
+        }
+      },
+      "filament_inventory": {
+        "title": "Inventář vláken",
+        "description": "Použijte funkční přihlašovací údaje Bambu Cloud z existující položky tiskárny. Není vyžadováno žádné další přihlášení.",
+        "data": {
+          "username": "Účet Bambu:",
+          "credential_source": "Zdroj pověření:",
+          "filament_inventory_interval": "Interval obnovy inventáře vláken (minuty):"
         }
       }
     }
@@ -250,6 +315,12 @@
       },
       "right_extruder_filament_state": {
         "name": "Pravé vlákno extrudéru"
+      },
+      "top_cover_open": {
+        "name": "Horní kryt"
+      },
+      "p1s_upgrade_installed": {
+        "name": "Instalována sada pro upgrade P1S"
       }
     },
     "button": {
@@ -276,6 +347,12 @@
       },
       "buzzer_beeping": {
         "name": "Bzučák - Pípání"
+      },
+      "hotend_rack_raise": {
+        "name": "Zvedněte stojan"
+      },
+      "hotend_rack_lower": {
+        "name": "Spodní stojan"
       }
     },
     "fan": {
@@ -302,6 +379,19 @@
       },
       "exhaust_fan": {
         "name": "Výfukový ventilátor"
+      },
+      "air_purifier": {
+        "name": "Čistička vzduchu",
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "auto": "Auto",
+              "silent": "Tichý",
+              "standard": "Norma",
+              "max": "Max"
+            }
+          }
+        }
       }
     },
     "image": {
@@ -335,6 +425,18 @@
       },
       "target_chamber_temperature": {
         "name": "Cílová teplota komory"
+      },
+      "ams_heater_humidity_on": {
+        "name": "Vlhkost při zapnutí ohřívače"
+      },
+      "ams_heater_humidity_off": {
+        "name": "Vlhkost při vypnutí ohřívače"
+      },
+      "ams_heater_max_temperature": {
+        "name": "Vypnutí teploty ohřívače"
+      },
+      "ams_heater_max_runtime": {
+        "name": "Maximální doba chodu ohřívače"
       }
     },
     "select": {
@@ -352,6 +454,13 @@
         "state": {
           "cooling": "Chlazení",
           "heating": "Topení"
+        }
+      },
+      "liveview_camera": {
+        "name": "Kamera s živým náhledem",
+        "state": {
+          "main": "Hlavní fotoaparát",
+          "birdseye": "Kamera BirdsEye"
         }
       }
     },
@@ -728,6 +837,12 @@
           },
           "dry_time": {
             "name": "Doba schnutí"
+          },
+          "color_name": {
+            "name": "Název barvy"
+          },
+          "in_extruder": {
+            "name": "V extruderu"
           }
         }
       },
@@ -793,6 +908,12 @@
           },
           "tray_weight": {
             "name": "Maximální hmotnost filamentu"
+          },
+          "color_name": {
+            "name": "Název barvy"
+          },
+          "in_extruder": {
+            "name": "V extruderu"
           }
         }
       },
@@ -1065,6 +1186,149 @@
             "name": "Nastavení sušení"
           }
         }
+      },
+      "air_purifier_pm25": {
+        "name": "PM2,5"
+      },
+      "air_purifier_fan_speed": {
+        "name": "Rychlost ventilátoru"
+      },
+      "hotend_rack_swaptek_holder_position": {
+        "name": "Pozice swaptek (raw)"
+      },
+      "hotend_rack_swaptek_holder_state": {
+        "name": "Stav Swaptek (raw)"
+      },
+      "hotend_rack_printtool": {
+        "name": "PrintTool {tool_number}",
+        "state": {
+          "mounted": "Jízdní",
+          "docked": "Ukotveno",
+          "empty": "Prázdný"
+        },
+        "state_attributes": {
+          "tool": {
+            "name": "Nástroj"
+          },
+          "filament_diameter": {
+            "name": "Průměr vlákna"
+          },
+          "filament_name": {
+            "name": "Název vlákna"
+          },
+          "filament_type": {
+            "name": "Typ vlákna"
+          },
+          "remaining_weight_g": {
+            "name": "Zbývající hmotnost vlákna"
+          },
+          "remaining_percent": {
+            "name": "Zbývající vlákno"
+          },
+          "ams_id": {
+            "name": "ID AMS"
+          },
+          "ams_slot": {
+            "name": "Slot AMS"
+          },
+          "nozzle_diameter": {
+            "name": "Průměr trysky"
+          },
+          "nozzle_type": {
+            "name": "Typ trysky"
+          },
+          "nozzle_type_code": {
+            "name": "Kód typu trysky"
+          },
+          "max_temperature": {
+            "name": "Maximální teplota"
+          },
+          "serial": {
+            "name": "Sériové číslo"
+          },
+          "filament_id": {
+            "name": "ID vlákna"
+          },
+          "color": {
+            "name": "Barva"
+          },
+          "wear": {
+            "name": "Nosit"
+          },
+          "status_raw": {
+            "name": "Stav (nezpracovaný)"
+          }
+        }
+      },
+      "hotend_rack_printtool_temperature": {
+        "name": "Teplota PrintTool {tool_number}"
+      },
+      "hotend_rack_printtool_target_temperature": {
+        "name": "Cílová teplota PrintTool {tool_number}"
+      },
+      "hotend_rack_printtool_used_time": {
+        "name": "Čas tisku PrintTool {tool_number}"
+      },
+      "filament_inventory": {
+        "name": "Inventář vláken",
+        "state_attributes": {
+          "spools": {
+            "name": "Cívky"
+          },
+          "groups": {
+            "name": "Skupiny vláken"
+          },
+          "total_remaining_g": {
+            "name": "Celkové zbývající vlákno"
+          }
+        }
+      },
+      "processing_material": {
+        "name": "Laserový/řezací materiál"
+      },
+      "check_in_remaining": {
+        "name": "Zbývá laserové odbavení"
+      },
+      "print_elapsed_time": {
+        "name": "Vytisknout uplynulý čas"
+      },
+      "last_timelapse": {
+        "name": "Poslední časosběr"
+      },
+      "filament_change_status": {
+        "name": "Stav změny vlákna",
+        "state": {
+          "idle": "Líný",
+          "changing_filament": "Výměna vlákna",
+          "heating_nozzle": "Ohřívací tryska",
+          "cutting_filament": "Řezací vlákno",
+          "pulling_back_filament": "Vytažení vlákna proudu zpět",
+          "pushing_new_filament": "Zatlačení nového vlákna",
+          "purging_old_filament": "Čištění starého vlákna",
+          "checking_position": "Kontrola polohy vlákna",
+          "rfid_identifying": "Identifikace RFID",
+          "filament_loaded": "Vlákno nabité",
+          "calibration": "Kalibrace",
+          "cold_pull": "Studený tah",
+          "self_check": "Vlastní kontrola",
+          "debug": "Ladit",
+          "unknown": "Neznámý"
+        }
+      },
+      "filament_inventory_total_remaining": {
+        "name": "Zbývající zásoby vláken"
+      },
+      "left_extruder_tray": {
+        "name": "Levý zásobník extrudéru",
+        "state": {
+          "none": "Žádný"
+        }
+      },
+      "right_extruder_tray": {
+        "name": "Pravý zásobník extrudéru",
+        "state": {
+          "none": "Žádný"
+        }
       }
     },
     "camera": {
@@ -1079,11 +1343,14 @@
       "imagecamera": {
         "name": "Použít kameru obrazového senzoru"
       },
-      "ftp": {
-        "name": "Načíst data modelu z tiskárny"
-      },
       "prompt_sound": {
         "name": "Povolit zvukové upozornění"
+      },
+      "ams_heater_drying": {
+        "name": "Režim sušení ohřívače"
+      },
+      "ams_heater_power": {
+        "name": "Výkon ohřívače"
       }
     },
     "update": {
@@ -1096,7 +1363,10 @@
     "configuration_type": {
       "options": {
         "bambu": "Bambu Lab cloud",
-        "lan": "LAN Režim"
+        "lan": "LAN Režim",
+        "makerworld": "Účet MakerWorld",
+        "ams_heater": "Externí ohřívač nebo sušička AMS (chytrá zástrčka)",
+        "filament_inventory": "Inventář vláken"
       }
     }
   },
@@ -1124,6 +1394,10 @@
     "access_code_rejected": {
       "title": "Přístupový kód zamítnut",
       "description": "Tiskárna odmítla nakonfigurovaný přístupový kód pro {device}. To obvykle znamená, že kód byl znovu vygenerován, například obnovením továrního nastavení. Přečtěte si nový přístupový kód z obrazovky nastavení sítě tiskárny a překonfigurujte s ním integraci."
+    },
+    "file_cache_not_persistent": {
+      "title": "Složka médií není na trvalém úložišti",
+      "description": "Složka médií `{media_dir}` aplikace Home Assistant není na připojeném svazku, takže při opětovném vytvoření kontejneru je vše v ní ztraceno, například při aktualizaci aplikace Home Assistant. Tiskový soubor Bambu Lab a mezipaměť timelapse jsou proto místo toho uchovávány v `{cache_dir}`, kde se nezobrazují v prohlížeči médií a jsou zahrnuty v zálohách konfigurace.\n\nChcete-li zachovat mezipaměť ve složce médií, namapujte `{media_dir}` na složku na hostiteli (pro Docker přidejte svazek, jako je `-v /cesta/na/hostitel:{media_dir}`) a restartujte Home Assistant. Mezipaměť se tam přesune automaticky a tato zpráva zmizí."
     }
   }
 }

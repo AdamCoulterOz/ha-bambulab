@@ -57,7 +57,7 @@ def test_registered_thumbnail_service_uses_future_and_never_overwrites(tmp_path,
             async_add_executor_job=lambda fn,*args:loop.run_in_executor(None,fn,*args),services=SimpleNamespace(async_register=lambda domain,name,fn,**kw:handlers.update({name:fn})))
         image=b'fixture-image';monkeypatch.setattr('custom_components.bambu_lab.print_history_action.fetch_owned_thumbnail',lambda c,s,i:{'bytes':image,'content_type':'image/png'})
         register_cloud_history_thumbnail(hass);target=tmp_path/'cover.png';call=handlers['cloud_history_thumbnail']
-        payload={'entry_id':'entry','task_id':7,'file_path':str(target)}
+        payload={'device_id':'device-entry','task_id':7,'file_path':str(target)}
         receipt=await call(SimpleNamespace(data=payload))
         assert target.read_bytes()==image and receipt['sha256']==hashlib.sha256(image).hexdigest() and receipt['content_type']=='image/png'
         assert 'PRIVATE-TOKEN' not in repr(receipt)
@@ -92,7 +92,7 @@ def test_cancelled_thumbnail_never_publishes_late_file(tmp_path,monkeypatch):
             started.set();assert release.wait(2);finished.set();return {'bytes':b'image','content_type':'image/png'}
         monkeypatch.setattr('custom_components.bambu_lab.print_history_action.fetch_owned_thumbnail',thumbnail)
         register_cloud_history_thumbnail(hass);target=tmp_path/'cancelled.png'
-        task=asyncio.create_task(handlers['cloud_history_thumbnail'](SimpleNamespace(data={'entry_id':'entry','task_id':7,'file_path':str(target)})))
+        task=asyncio.create_task(handlers['cloud_history_thumbnail'](SimpleNamespace(data={'device_id':'device-entry','task_id':7,'file_path':str(target)})))
         assert await asyncio.to_thread(started.wait,2);task.cancel()
         with pytest.raises(asyncio.CancelledError):await task
         release.set();assert await asyncio.to_thread(finished.wait,2);await asyncio.sleep(.05)

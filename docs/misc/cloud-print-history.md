@@ -1,7 +1,7 @@
 # Cloud print history action
 
 `bambu_lab.cloud_print_history` reads one recent account task page and returns
-only records whose `deviceId` matches the printer selected by `entry_id`.
+only records whose `deviceId` matches the printer chosen as `device_id`.
 Results contain selected task fields, never camera or thumbnail addresses.
 The response includes the page size, reported account-wide total when present,
 retrieval time and cache indicator. The source page is account-wide, so a
@@ -23,7 +23,7 @@ cover-image behavior remains separate.
 
 ## Completed-job reference reprint
 
-`bambu_lab.cloud_reprint_completed_job` is an installed action. Supply the selected cloud-linked `entry_id`, successful owned `task_id`, `handy_os_version` and `confirm_original_job_reference: true`. It requests the original provider job reference for the same printer, without reslicing. It does not inspect the original G-code bytes or establish byte identity; results identify `provider_completed_job_reference`. An unavailable or ambiguous original reference requires the original sliced file.
+`bambu_lab.cloud_reprint_completed_job` is an installed action. Choose the cloud-linked printer as `device_id` and supply a successful owned `task_id`, `handy_os_version` and `confirm_original_job_reference: true`. It requests the original provider job reference for the same printer, without reslicing. It does not inspect the original G-code bytes or establish byte identity; results identify `provider_completed_job_reference`. An unavailable or ambiguous original reference requires the original sliced file.
 
 If historical slot assignments conflict, `current_mapping` can supply one row per used original filament, for example:
 

@@ -16,6 +16,7 @@ class Printers(StrEnum):
     P1P = "P1P"
     P1S = "P1S"
     P2S = "P2S"
+    P3C = "P3C"
     H2C = "H2C"
     H3C = "H3C"
     H2D = "H2D"
@@ -37,6 +38,12 @@ LEGACY_SDCARD_PRINTERS = [
     Printers.A1,
     Printers.A1MINI,
 ]
+
+# Printers with the Swaptek tool changer, and how many PrintTools their rack holds.
+SWAPTEK_TOOL_COUNT = {
+    Printers.H3C: 9,
+    Printers.P3C: 7,
+}
 
 class Features(IntEnum):
     AUX_FAN = 1,
@@ -67,6 +74,8 @@ class Features(IntEnum):
     HOTEND_RACK = 26,
     ACTIVE_CHAMBER_HEATER = 27,
     AMS_DRYING_SETTINGS = 28,
+    TOP_COVER_SENSOR = 29,
+    AMS_REMOTE_DRYING = (30,)
 
 
 class FansEnum(IntEnum):
@@ -75,6 +84,7 @@ class FansEnum(IntEnum):
     CHAMBER = 3,
     HEATBREAK = 4,
     SECONDARY_AUXILIARY = 5,
+    H3C_CHAMBER = 6,
 
 
 class TempEnum(IntEnum):
@@ -238,6 +248,13 @@ AIRDUCT_MODES = {
     2: "laser",
 }
 
+# Cameras the live view can show, by the id in ipcam.current_liveview / support_liveview_cams.
+# Printers with a BirdsEye camera stream one of them at a time (Bambu Studio's LiveviewCameraType).
+LIVEVIEW_CAMERAS = {
+    4: "main",
+    5: "birdseye",
+}
+
 NOZZLE_SIDES = {
     0: "right",
     1: "left",
@@ -255,23 +272,51 @@ PRINT_TYPE_OPTIONS = {
     "unknown"
 }
 
+# The AMS units built into the Swaptek printers, and how many slots they have. They report their
+# humidity and temperature per zone. Their type is in bits 0-3 of the `info` in their status.
+RACK_AMS_SLOT_COUNT = {
+    "AMS 3H": 9,
+    "AMS 3P": 7,
+}
+
+RACK_AMS_TYPES = {
+    6: "AMS 3H",
+    7: "AMS 3P",
+}
+
+# Their version modules. Other AMS units are named ams, ams_f1, n3f and n3s.
+RACK_AMS_MODULES = {
+    "n10a": "AMS 3H",
+    "n11a": "AMS 3P",
+}
+
+# The AMS 3P is not listed: its dryer is a separate accessory.
 AMS_DRYING_MODELS = [
     "AMS 2 Pro",
-    "AMS HT"
+    "AMS HT",
+    "AMS 3H"
 ]
 
 AMS_MODELS = [
     "AMS",
     "AMS Lite",
     "AMS 2 Pro",
-    "AMS HT"
+    "AMS HT",
+    "AMS 3H",
+    "AMS 3P"
 ]
+
+# What a printer reports as the serial of an AMS it has not identified. These are not serials:
+# any number of units, on any number of printers, can report them.
+AMS_PLACEHOLDER_SERIALS = ("", "N/A")
 
 AMS_MODELS_AND_EXTERNAL_SPOOL = [
     "AMS",
     "AMS Lite",
     "AMS 2 Pro",
     "AMS HT",
+    "AMS 3H",
+    "AMS 3P",
     "External Spool"
 ]
 
@@ -315,6 +360,11 @@ HMS_MODULES = {
     0x03: "mc"
 }
 
+# HMS codes the printer uses to report routine progress rather than a problem.
+HMS_STATUS_CODES = frozenset({
+    "0C00_0300_0003_000B",  # Inspecting the first layer: please wait a moment.
+})
+
 class Home_Flag_Values(IntEnum):
     X_AXIS                              = 0x00000001,
     Y_AXIS                              = 0x00000002,
@@ -345,6 +395,14 @@ class Print_Fun_Values(IntEnum):
     # {"print":{"fun":"3EC18FFF9CFF"}} <- dev mode enabled
     MQTT_SIGNATURE_REQUIRED             = 0x20000000
 
+class Print_Fun2_Values(IntEnum):
+    # "fun2" is a hex string of any length, numbered from the lowest bit, as in
+    # Bambu Studio's DevUtil::get_flag_bits_no_border.
+    # Bit 5: the firmware accepts ams_filament_drying from the network. Bambu Studio
+    # (is_support_remote_dry) only offers remote drying when it is set.
+    REMOTE_DRYING = 0x00000020
+
+
 class Print_Flag3_Values(IntEnum):
     # Set in full push_status/pushall frames by firmware that uses the newer
     # authorization control system (MQTT commands must be signed).
@@ -354,6 +412,7 @@ class Print_Flag3_Values(IntEnum):
 class Stat_Flag_Values(IntEnum):
     # Gap
     DOOR_OPEN                           = 0x00800000,
+    TOP_COVER_OPEN                      = 0x01000000,
     # Gap
 
 class BambuUrl(IntEnum):
@@ -372,7 +431,7 @@ class BambuUrl(IntEnum):
     MY_PROFILE = 13,
     POINT_BILL = 14,
     BOOST_RIGHT = 15,
-    FILAMENT_INVENTORY = 16,
+    FILAMENTS = 16,
 
 BAMBU_URL = {
     BambuUrl.LOGIN: 'https://api.bambulab.com/v1/user-service/user/login',
@@ -380,7 +439,7 @@ BAMBU_URL = {
     BambuUrl.EMAIL_CODE: 'https://api.bambulab.com/v1/user-service/user/sendemail/code',
     BambuUrl.SMS_CODE: 'https://bambulab.cn/api/v1/user-service/user/sendsmscode',
     BambuUrl.BIND: 'https://api.bambulab.com/v1/iot-service/api/user/bind',
-    BambuUrl.SLICER_SETTINGS: 'https://api.bambulab.com/v1/iot-service/api/slicer/setting?version=1.10.0.89',
+    BambuUrl.SLICER_SETTINGS: 'https://api.bambulab.com/v1/iot-service/api/slicer/setting?version=1.10.0.89&public=false',
     BambuUrl.TASKS: 'https://api.bambulab.com/v1/user-service/my/tasks',
     BambuUrl.PROJECTS: 'https://api.bambulab.com/v1/iot-service/api/user/project',
     BambuUrl.PREFERENCE: 'https://api.bambulab.com/v1/design-user-service/my/preference',
@@ -393,8 +452,8 @@ BAMBU_URL = {
     # MakerWorld points ledger. The totals in the response header are what we want,
     # so ask for the smallest possible page of transactions.
     BambuUrl.POINT_BILL: 'https://api.bambulab.com/v1/point-service/point-bill/my?offset=0&limit=1&filter=all',
-    BambuUrl.FILAMENT_INVENTORY: 'https://api.bambulab.com/v1/design-user-service/my/filament/v2',
     BambuUrl.BOOST_RIGHT: 'https://api.bambulab.com/v1/point-service/boost/boostingright',
+    BambuUrl.FILAMENTS: 'https://api.bambulab.com/v1/design-user-service/my/filament/v2',
 }
 
 # AMS tray `state` — see docs/merge-request-ams-tray-state.md

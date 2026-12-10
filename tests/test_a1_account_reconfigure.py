@@ -62,7 +62,8 @@ def test_explicit_account_login_preserves_entry_and_local_monitoring():
         assert update['entry'] is entry and update['data'] == original_data
         assert update['options'] == {**original_options, 'region': 'Other', 'email': 'user@example.invalid',
             'username': 'account-user', 'auth_token': 'account-token', 'name': 'A1', 'host': 'new-host',
-            'access_code': 'fresh-code', 'force_ip': False}
+            'access_code': 'fresh-code', 'force_ip': False, 'print_cache_max_mb': 0,
+            'register_cards': True}
         hass.config_entries.async_reload.assert_awaited_once_with('existing-id')
         assert 'password-fixture' not in repr(update)
     asyncio.run(run())
@@ -109,13 +110,15 @@ def test_wrong_account_and_failed_login_leave_entry_untouched(caplog):
         entry, flow, hass, cloud, client = fixture()
         flow._bambu_cloud = cloud
         cloud.get_device_list.return_value = [{'dev_id': 'OTHER', 'name': 'Other', 'dev_access_code': 'other-code'}]
+        # A printer missing from the list is still tried over cloud MQTT; this account can't reach it.
+        client.try_connection.return_value = 5
         with patch('custom_components.bambu_lab.config_flow.BambuClient', return_value=client):
             result = await flow.async_step_Bambu({'region': 'Other', 'email': 'user@example.invalid', 'password': 'password-fixture'})
         assert result['reason'] == 'device_not_found'
         cloud.login.side_effect = RuntimeError('password-fixture')
         result = await flow.async_step_Bambu({'region': 'Other', 'email': 'user@example.invalid', 'password': 'password-fixture'})
         assert result['errors']['base'] == 'cannot_connect'
-        assert default(result, 'password') == ''
+        assert next(m for m in result['data_schema'].schema if str(m) == 'password').description == {'suggested_value': ''}
         assert 'password-fixture' not in caplog.text
         hass.config_entries.async_update_entry.assert_not_called()
         hass.config_entries.async_reload.assert_not_awaited()

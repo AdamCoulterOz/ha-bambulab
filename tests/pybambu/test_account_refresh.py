@@ -62,7 +62,7 @@ def test_login_response_accepts_absent_refresh_and_validates():
 def test_password_login_capture_is_private_and_consumed_once(monkeypatch):
     from pybambu.bambu_cloud import BambuCloud
     client=BambuCloud('Other','user','','');client._password='fixture'
-    monkeypatch.setattr(client,'_post',lambda *_args,**_kwargs:type('Reply',(),{'json':lambda self:{'accessToken':'access','refreshToken':'secret_fixture_token','expiresIn':300}})())
+    monkeypatch.setattr(client,'_post',lambda *_args,**_kwargs:type('Reply',(),{'status_code':200,'json':lambda self:{'accessToken':'access','refreshToken':'secret_fixture_token','expiresIn':300}})())
     assert client._get_authentication_token()=='access'
     material=client.take_login_credentials()
     assert material.refresh_token=='secret_fixture_token' and material.expires_in==300

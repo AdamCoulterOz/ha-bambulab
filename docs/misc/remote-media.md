@@ -6,7 +6,7 @@ See [configuration](#configuration), [actions](#actions), and [operation and evi
 
 ## Configuration
 
-The exact loaded cloud-linked `entry_id` selects the account and printer. Supply `handy_os_version` for the Handy-compatible client profile. The entry must already have validated application signing credentials enabled; account login alone does not create them. Managed signing setup and optional renewal retain their existing behavior; see [native cloud signing](native-cloud-signing.md).
+The cloud-linked printer chosen as `device_id` (or one of its entities as `entity_id`) selects the account and printer. Supply `handy_os_version` for the Handy-compatible client profile. The entry must already have validated application signing credentials enabled; account login alone does not create them. Managed signing setup and optional renewal retain their existing behavior; see [native cloud signing](native-cloud-signing.md).
 
 The operator enables `BAMBU_TUTK_ENABLED=true` and configures `BAMBU_TUTK_OPERATION_LOCK_FILE` as an absolute, pre-created stable regular file shared with cooperating HA and MCP consumers. Grant only required owner/group access. Camera decoding also needs `ffmpeg` in the Home Assistant runtime.
 

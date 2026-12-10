@@ -95,7 +95,8 @@ def acquire(hass, entry, cloud):
 
 
 def release(hass, entry, inventory):
-    if inventory is None:
+    # Only an inventory that acquire() handed out has members to release.
+    if not isinstance(inventory, InventoryCoordinator):
         return
     was_owner = inventory.owner == entry.entry_id
     inventory.members.pop(entry.entry_id, None)

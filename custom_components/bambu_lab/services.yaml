@@ -2,12 +2,13 @@ cloud_print_history:
   name: Cloud print history
   description: Read one bounded account history page and return entries for the selected printer. Each page is cached for 60 seconds.
   fields:
-    entry_id:
-      name: Bambu integration entry ID
-      description: Config entry for the printer whose cloud history is requested.
+    device_id:
+      name: Bambu Printer
+      description: The printer on a Bambu account to use.
       required: true
       selector:
-        text:
+        device:
+          integration: bambu_lab
     offset:
       name: Offset
       description: Starting account-history row, before filtering to this printer.
@@ -31,11 +32,13 @@ cloud_history_thumbnail:
   name: Cloud history thumbnail
   description: Save one selected printer history task's thumbnail to an allowed new local file.
   fields:
-    entry_id:
-      name: Bambu integration entry ID
+    device_id:
+      name: Bambu Printer
+      description: The printer on a Bambu account to use.
       required: true
       selector:
-        text:
+        device:
+          integration: bambu_lab
     task_id:
       name: Task ID
       required: true
@@ -53,11 +56,13 @@ cloud_reprint_completed_job:
   name: Print a completed cloud job reference
   description: Print a verified completed-job reference on the same printer. This does not inspect original G-code bytes.
   fields:
-    entry_id:
-      name: Bambu integration entry ID
+    device_id:
+      name: Bambu Printer
+      description: The printer on a Bambu account to use.
       required: true
       selector:
-        text:
+        device:
+          integration: bambu_lab
     task_id:
       name: Completed task ID
       required: true
@@ -85,12 +90,13 @@ filament_manager:
   name: Filament Manager
   description: Read the account filament configuration or explicitly create, update, delete, bind, unbind, sync or resolve a filament record. Returns the cloud response.
   fields:
-    entry_id:
-      name: Bambu integration entry ID
-      description: The config entry belonging to the Bambu account to update.
+    device_id:
+      name: Bambu Printer
+      description: The printer on a Bambu account to use.
       required: true
       selector:
-        text:
+        device:
+          integration: bambu_lab
     operation:
       name: Operation
       required: true
@@ -385,10 +391,24 @@ extrude_retract:
 retry_load_filament:
   name: Retry loading external filament
   description: Retry loading external filament
+  fields:
+    device_id:
+      name: Bambu Printer
+      required: true
+      selector:
+        device:
+          integration: bambu_lab
 
 done_load_filament:
   name: Finish loading external filament
   description: Once loading external filament is done, use this action to signal that to the printer.
+  fields:
+    device_id:
+      name: Bambu Printer
+      required: true
+      selector:
+        device:
+          integration: bambu_lab
 
 unload_filament:
   name: Unload filament
@@ -491,6 +511,17 @@ get_filament_data:
         device:
           integration: bambu_lab
 
+get_filament_inventory:
+  name: Get filament inventory
+  description: Return the latest full filament inventory response from Bambu Cloud.
+  fields:
+    device_id:
+      name: Filament Inventory
+      required: true
+      selector:
+        device:
+          integration: bambu_lab
+
 read_rfid:
   name: Read the RFID tag on a Bambu spool
   description: Triggers the AMS to attempt to re-read the RFID tag on the current spool.
@@ -507,7 +538,7 @@ start_filament_drying:
   description: Starts AMS filament drying.
   fields:
     device_id:
-      name: AMS 2 Pro or AMS HT
+      name: AMS 2 Pro, AMS 3H, or AMS HT
       required: true
       selector:
         device:
@@ -543,11 +574,13 @@ remote_camera_snapshot:
   name: Remote camera snapshot
   description: Saves one JPEG through direct in-process TUTK networking to an allowed local path without replacing a file. Requires account and application credentials.
   fields:
-    entry_id:
-      name: Bambu integration entry ID
+    device_id:
+      name: Bambu Printer
+      description: The printer on a Bambu account to use.
       required: true
       selector:
-        text:
+        device:
+          integration: bambu_lab
     handy_os_version:
       name: Runtime profile version
       required: true
@@ -564,11 +597,13 @@ remote_list_files:
   name: Browse remote printer files
   description: Returns bounded model, video or timelapse metadata through direct in-process TUTK networking.
   fields:
-    entry_id:
-      name: Bambu integration entry ID
+    device_id:
+      name: Bambu Printer
+      description: The printer on a Bambu account to use.
       required: true
       selector:
-        text:
+        device:
+          integration: bambu_lab
     handy_os_version:
       name: Runtime profile version
       required: true
@@ -601,11 +636,13 @@ remote_download_file:
   name: Download remote printer file
   description: Saves one checksum-verified remote file to an allowed local destination without replacing a file. This does not authorize printing.
   fields:
-    entry_id:
-      name: Bambu integration entry ID
+    device_id:
+      name: Bambu Printer
+      description: The printer on a Bambu account to use.
       required: true
       selector:
-        text:
+        device:
+          integration: bambu_lab
     handy_os_version:
       name: Runtime profile version
       required: true
@@ -627,11 +664,13 @@ remote_upload_file:
   name: Upload remote printer file
   description: Upload an allowed file to internal history without printing; explicit history rotation consent is required.
   fields:
-    entry_id:
-      name: Entry Id
+    device_id:
+      name: Bambu Printer
+      description: The printer on a Bambu account to use.
       required: true
       selector:
-        text:
+        device:
+          integration: bambu_lab
     handy_os_version:
       name: Handy Os Version
       required: true
@@ -657,11 +696,13 @@ remote_delete_file:
   name: Delete remote printer file
   description: Delete one freshly listed exact file after confirmation; the precheck is not atomic.
   fields:
-    entry_id:
-      name: Entry Id
+    device_id:
+      name: Bambu Printer
+      description: The printer on a Bambu account to use.
       required: true
       selector:
-        text:
+        device:
+          integration: bambu_lab
     handy_os_version:
       name: Handy Os Version
       required: true
@@ -697,11 +738,13 @@ remote_archive_members:
   name: List remote archive members
   description: List a bounded page of members from a verified printer archive.
   fields:
-    entry_id:
-      name: Entry Id
+    device_id:
+      name: Bambu Printer
+      description: The printer on a Bambu account to use.
       required: true
       selector:
-        text:
+        device:
+          integration: bambu_lab
     handy_os_version:
       name: Handy Os Version
       required: true
@@ -727,11 +770,13 @@ remote_archive_extract:
   name: Extract remote archive member
   description: Save one exact verified archive member to an allowed new local file.
   fields:
-    entry_id:
-      name: Entry Id
+    device_id:
+      name: Bambu Printer
+      description: The printer on a Bambu account to use.
       required: true
       selector:
-        text:
+        device:
+          integration: bambu_lab
     handy_os_version:
       name: Handy Os Version
       required: true
@@ -759,8 +804,76 @@ stop_filament_drying:
   fields:
     device_id:
       name: AMS Device
-      description: Select the AMS 2 or AMS HT device to stop drying on.
+      description: Select the AMS 2, AMS 3H, or AMS HT device to stop drying on.
       required: true
       selector:
         device:
           integration: bambu_lab
+
+force_filament_sync:
+  name: Force Filament Inventory Sync
+  description: >-
+    Immediately refresh the account-level filament inventory ("Filament
+    Manager") from the Bambu cloud, instead of waiting for the next scheduled
+    poll. No effect if filament inventory is not enabled for the printer.
+  fields:
+    device_id:
+      name: Printer
+      description: The printer whose account filament inventory should be refreshed.
+      required: true
+      selector:
+        device:
+          integration: bambu_lab
+
+clear_file_cache:
+  name: Clear File Cache
+  description: >-
+    Delete the 3MF models, cover images and timelapses this integration has cached
+    in Home Assistant for a printer. This empties the print history and timelapse
+    lists and frees disk space. Nothing on the printer itself is deleted; a model is
+    downloaded again the next time it is printed.
+  fields:
+    device_id:
+      name: Printer
+      description: The printer whose local cache should be cleared.
+      required: true
+      selector:
+        device:
+          integration: bambu_lab
+    file_type:
+      name: What to clear
+      description: Clear the print history, the timelapse videos, or both.
+      required: false
+      default: all
+      selector:
+        select:
+          options:
+            - label: Print history and timelapses
+              value: all
+            - label: Print history only
+              value: prints
+            - label: Timelapses only
+              value: timelapse
+
+delete_cached_file:
+  name: Delete Cached File
+  description: >-
+    Delete one cached print model or timelapse and its related sidecar files from
+    Home Assistant. The path must be relative to the printer cache, such as
+    prints/cache/model.3mf or timelapse/video.mp4. Nothing on the printer is deleted.
+  fields:
+    device_id:
+      name: Printer
+      description: The printer whose local cache contains the file.
+      required: true
+      selector:
+        device:
+          integration: bambu_lab
+    path:
+      name: Cached file path
+      description: >-
+        The file path relative to the printer cache, beginning with prints/ or
+        timelapse/. Do not include the printer serial prefix from the file listing.
+      required: true
+      selector:
+        text:

@@ -18,7 +18,7 @@ def test_action_requires_confirmation_and_runs_one_executor_future(monkeypatch):
         sent=Mock(return_value={'status':'dispatched','dispatch':'unconfirmed','verification':'provider_completed_job_reference'})
         monkeypatch.setattr('custom_components.bambu_lab.cloud_reprint_action.execute_reference',sent)
         register_cloud_reprint(hass);call=handlers['cloud_reprint_completed_job']
-        data={'entry_id':'entry','task_id':'123','handy_os_version':'14','confirm_original_job_reference':True}
+        data={'device_id':'device-entry','task_id':'123','handy_os_version':'14','confirm_original_job_reference':True}
         with pytest.raises(HomeAssistantError):await call(SimpleNamespace(data={**data,'confirm_original_job_reference':False}))
         assert not sent.called
         result=await call(SimpleNamespace(data=data))
@@ -39,7 +39,7 @@ def test_cancellation_revokes_worker_authority_without_late_dispatch(monkeypatch
             if not authority.cancelled():posts.append('POST')
             return {'status':'failed','print_outcome':'not_sent'}
         monkeypatch.setattr('custom_components.bambu_lab.cloud_reprint_action.execute_reference',execute);register_cloud_reprint(hass)
-        data={'entry_id':'entry','task_id':'123','handy_os_version':'14','confirm_original_job_reference':True}
+        data={'device_id':'device-entry','task_id':'123','handy_os_version':'14','confirm_original_job_reference':True}
         task=asyncio.create_task(handlers['cloud_reprint_completed_job'](SimpleNamespace(data=data)))
         assert await asyncio.to_thread(started.wait,2);task.cancel()
         with pytest.raises(asyncio.CancelledError):await task
@@ -87,7 +87,7 @@ def test_registered_service_runs_reference_pipeline_with_one_post(monkeypatch,tm
         original=backend.execute_reference
         monkeypatch.setattr(cloud_reprint_action,'execute_reference',lambda *a:original(*a,session_factory=lambda:session))
         register_cloud_reprint(hass)
-        result=await handlers['cloud_reprint_completed_job'](SimpleNamespace(data={'entry_id':'entry','task_id':'123','handy_os_version':'14','confirm_original_job_reference':True,'current_mapping':[{'filamentId':1,'ams':3,'amsId':0,'slotId':3}]}))
+        result=await handlers['cloud_reprint_completed_job'](SimpleNamespace(data={'device_id':'device-entry','task_id':'123','handy_os_version':'14','confirm_original_job_reference':True,'current_mapping':[{'filamentId':1,'ams':3,'amsId':0,'slotId':3}]}))
         if use_ams:
             assert result['status']=='dispatched' and result['verification']=='provider_completed_job_reference' and result['mapping_source']=='explicit_current_selection'
             assert len([x for x in session.calls if x[0]=='POST'])==1 and coord._project_dispatch_tracker.blocked()
@@ -109,7 +109,7 @@ def test_cancel_after_handoff_keeps_reference_hold_uncertain(monkeypatch):
             with authority.publication_guard(tracker=tracker,expected_name='reference:fixture'):pass
             started.set();release.wait(2);return {'status':'failed','print_outcome':'unknown'}
         monkeypatch.setattr('custom_components.bambu_lab.cloud_reprint_action.execute_reference',execute);register_cloud_reprint(hass)
-        task=asyncio.create_task(handlers['cloud_reprint_completed_job'](SimpleNamespace(data={'entry_id':'entry','task_id':'123','handy_os_version':'14','confirm_original_job_reference':True})))
+        task=asyncio.create_task(handlers['cloud_reprint_completed_job'](SimpleNamespace(data={'device_id':'device-entry','task_id':'123','handy_os_version':'14','confirm_original_job_reference':True})))
         assert await asyncio.to_thread(started.wait,2);task.cancel()
         with pytest.raises(asyncio.CancelledError):await task
         assert tracker.requires_recovery();release.set()

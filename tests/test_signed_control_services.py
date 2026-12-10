@@ -12,7 +12,7 @@ def setup(model='AMS 2 Pro', ready=True, publish=True):
     obj._hass = MagicMock()
     obj.client = MagicMock(signed_controls_ready=ready, command_authorization_required=True)
     obj.client.publish.return_value = publish
-    obj.get_model = MagicMock(return_value=SimpleNamespace(print_fun=SimpleNamespace(mqtt_signature_required=True)))
+    obj.get_model = MagicMock(return_value=SimpleNamespace(print_fun=SimpleNamespace(mqtt_signature_required=True), supports_feature=lambda feature: True))
     obj._get_ams_index_from_device = MagicMock(return_value=3)
     registry = MagicMock()
     registry.async_get.return_value = SimpleNamespace(model=model)

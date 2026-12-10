@@ -5,6 +5,7 @@ from enum import (
 
 import base64
 import json
+import time
 import requests
 
 cloudscraper_available = False
@@ -65,6 +66,11 @@ class CodeIncorrectError(Exception):
         super().__init__("Email code incorrect")
         self.error_code = 400
 
+class IncorrectPasswordError(Exception):
+    def __init__(self):
+        super().__init__("Incorrect password")
+        self.error_code = 400
+
 class TfaCodeRequiredError(Exception):
     def __init__(self):
         super().__init__("Two factor authentication code required")
@@ -85,6 +91,14 @@ class CsrfObtainError(Exception):
         super().__init__("Not able to obtain CSRF cookie")
         self.error_code = 403
 
+class CloudAuthError(Exception):
+    """Bambu Cloud rejected the auth token (HTTP 401/403 that isn't a Cloudflare block)."""
+    def __init__(self, error_code: int):
+        super().__init__(f"Bambu Cloud rejected the auth token ({error_code})")
+        self.error_code = error_code
+
+AUTH_REJECTED_STATUS_CODES = (401, 403)
+
 
 @dataclass
 class BambuCloud:
@@ -96,6 +110,8 @@ class BambuCloud:
         self._auth_token = auth_token
         self._tfaKey = None
         self._last_login_credentials = None
+        # MakerWorld endpoint -> the auth token it refused. See _get_makerworld_private.
+        self._makerworld_rejected: dict[BambuUrl, str] = {}
 
     def _get_headers(self):
         return {
@@ -209,7 +225,12 @@ class BambuCloud:
             "apiError": ""
         }
 
-        response = self._post(BambuUrl.LOGIN, json=data)
+        response = self._post(BambuUrl.LOGIN, json=data, return400=True)
+        if response.status_code == 400:
+            LOGGER.debug(f"Response: '{response.text}'")
+            if 'Incorrect password' in response.text:
+                raise IncorrectPasswordError()
+            raise PermissionError(response.status_code, response.text)
 
         auth_json = response.json()
         accessToken = auth_json.get('accessToken', '')
@@ -417,6 +438,12 @@ class BambuCloud:
         self._email = email
         self._password = password
 
+        if password == '':
+            # Accounts made with Google, Apple or Facebook have no Bambu password. The code
+            # login doesn't need one.
+            self._get_new_code()
+            raise CodeRequiredError()
+
         result = self._get_authentication_token()
         self._auth_token = result
         self._username = self._get_username_from_authentication_token()
@@ -528,16 +555,65 @@ class BambuCloud:
 
     def get_filament_inventory_page(self, offset: int, limit: int, timeout: float = 10) -> dict:
         """Read a page of the account filament inventory."""
-        return self._get(BambuUrl.FILAMENT_INVENTORY, f"?offset={offset}&limit={limit}", timeout=timeout).json()
+        return self._get(BambuUrl.FILAMENTS, f"?offset={offset}&limit={limit}", timeout=timeout).json()
 
-    def get_slicer_settings(self) -> dict:
+    def get_slicer_settings(self) -> dict | None:
+        """Return the account's slicer settings, or None on a transient failure.
+
+        Raises CloudAuthError only when the cloud genuinely rejects the token, so a
+        rate limit (429), server error, Cloudflare block or network failure is never
+        mistaken for an authentication problem (#2304)."""
         LOGGER.debug("Getting slicer settings from Bambu Cloud")
         try:
             response = self._get(BambuUrl.SLICER_SETTINGS)
+            return response.json()
+        except PermissionError as e:
+            status = e.args[0] if e.args else None
+            if status in AUTH_REJECTED_STATUS_CODES:
+                raise CloudAuthError(status) from e
+            LOGGER.debug(f"Transient failure getting slicer settings: {status}")
+            return None
+        except Exception as e:
+            LOGGER.debug(f"Transient failure getting slicer settings: {e}")
+            return None
+
+    # The filament inventory ("Filament Manager") is of the following form:
+    #
+    # {
+    #     "hits": [
+    #         {
+    #             "id": 6915055,
+    #             "createType": "ams",
+    #             "filamentVendor": "Bambu Lab",
+    #             "filamentType": "PLA",
+    #             "filamentName": "PLA Basic",
+    #             "filamentId": "GFA00",
+    #             "RFID": "REDACTED",
+    #             "color": "#FFFFFFFF",
+    #             "colorType": 2,
+    #             "colors": ["#FFFFFFFF"],
+    #             "netWeight": 931,
+    #             "totalNetWeight": 1000,
+    #             "note": "",
+    #             "createdAt": 1780424283,
+    #             "updatedAt": 1780424283,
+    #             "status": 0,
+    #             "isSupport": false,
+    #             "trayIdName": "A00-W01",
+    #             "category": "PLA"
+    #         },
+    #         ...
+    #     ]
+    # }
+
+    def get_filaments(self) -> dict:
+        LOGGER.debug("Getting filament inventory from Bambu Cloud")
+        try:
+            response = self._get(BambuUrl.FILAMENTS)
         except:
             return None
         return response.json()
-    
+
     # The task list is of the following form with a 'hits' array with typical 20 entries.
     #
     # "total": 531,
@@ -615,10 +691,14 @@ class BambuCloud:
             return None
         return response.json()
 
-    def get_latest_task_for_printer(self, deviceId: str) -> dict:
+    def get_latest_task_for_printer(self, deviceId: str, task_ids: frozenset[str] = frozenset()) -> dict:
+        """Return the printer's task that has one of task_ids, or its newest task if none does."""
         LOGGER.debug(f"Getting latest task for printer from Bambu Cloud")
         try:
             data = self.get_tasklist_for_printer(deviceId)
+            for task in data:
+                if str(task.get('id')) in task_ids:
+                    return task
             if len(data) != 0:
                 return data[0]
             LOGGER.debug("No tasks found for printer")
@@ -704,11 +784,28 @@ class BambuCloud:
     def get_makerworld_points(self) -> dict:
         """Retrieve the MakerWorld points ledger totals for the account."""
         LOGGER.debug("Getting MakerWorld points from Bambu Cloud")
+        return self._get_makerworld_private(BambuUrl.POINT_BILL, "MakerWorld points")
+
+    def _get_makerworld_private(self, urlenum: BambuUrl, what: str) -> dict | None:
+        """Best effort GET of an account private MakerWorld endpoint.
+
+        Once the endpoint refuses the current token, it isn't asked again until
+        the token changes: polling it anyway only produces a 401 per poll, which
+        Bambu has flagged as abnormal traffic (#2270)."""
+        if self._makerworld_rejected.get(urlenum) == self._auth_token:
+            return None
         try:
-            response = self._get(BambuUrl.POINT_BILL)
+            response = self._get(urlenum)
             return response.json()
+        except PermissionError as e:
+            if e.args and e.args[0] in (401, 403):
+                LOGGER.debug(f"{what} refused for this token; not polling it again until re-login")
+                self._makerworld_rejected[urlenum] = self._auth_token
+            else:
+                LOGGER.debug(f"Failed to retrieve {what}: {e}")
+            return None
         except Exception as e:
-            LOGGER.debug(f"Failed to retrieve MakerWorld points: {e}")
+            LOGGER.debug(f"Failed to retrieve {what}: {e}")
             return None
 
     # Boost tokens. Verified shape:
@@ -724,12 +821,7 @@ class BambuCloud:
     def get_makerworld_boosts(self) -> dict:
         """Retrieve the account's boost token counts."""
         LOGGER.debug("Getting MakerWorld boost tokens from Bambu Cloud")
-        try:
-            response = self._get(BambuUrl.BOOST_RIGHT)
-            return response.json()
-        except Exception as e:
-            LOGGER.debug(f"Failed to retrieve MakerWorld boost tokens: {e}")
-            return None
+        return self._get_makerworld_private(BambuUrl.BOOST_RIGHT, "MakerWorld boost tokens")
 
     def get_uid(self) -> str | None:
         """The numeric account id, which doubles as the MakerWorld profile id."""
@@ -751,14 +843,56 @@ class BambuCloud:
             return Printers.X1C
         return device_product_name.replace(" ", "").upper()
 
-    def download(self, url: str) -> bytearray:
+    # The cover image is fetched on the MQTT thread, so the download must stay
+    # well inside the 30s MQTT keepalive. requests' timeout only bounds each
+    # socket read, so a body that trickles in also needs an overall deadline.
+    # Worst case is the deadline plus one read timeout.
+    COVER_IMAGE_READ_TIMEOUT = 10
+    COVER_IMAGE_DEADLINE = 15
+    COVER_IMAGE_CHUNK_SIZE = 8192
+
+    def download(self, url: str) -> bytes | None:
         LOGGER.debug(f"Downloading cover image: {url}")
+        deadline = time.monotonic() + self.COVER_IMAGE_DEADLINE
         try:
             # This is just a standard download from an unauthenticated end point.
-            response = requests.get(url, headers={'User-Agent': USER_AGENT})
-        except:
+            # It runs on the MQTT thread while the first push is processed, so it
+            # must never wait indefinitely: a stalled connection would hold back
+            # event_printer_ready and no entities would ever be created (#2171).
+            with requests.get(url,
+                              headers={'User-Agent': USER_AGENT},
+                              timeout=self.COVER_IMAGE_READ_TIMEOUT,
+                              stream=True) as response:
+                if response.status_code != 200:
+                    LOGGER.debug(f"Cover image download failed: HTTP {response.status_code}")
+                    return None
+                chunks = []
+                for chunk in self._iter_available(response):
+                    chunks.append(chunk)
+                    if time.monotonic() > deadline:
+                        LOGGER.debug(f"Cover image download failed: not complete after {self.COVER_IMAGE_DEADLINE}s")
+                        return None
+                return b"".join(chunks)
+        except Exception as e:
+            LOGGER.debug(f"Cover image download failed: {type(e).__name__}: {e}")
             return None
-        return response.content
+
+    def _iter_available(self, response):
+        """Yield the body as bytes arrive, so a caller can check a deadline.
+
+        urllib3's read(amt), which iter_content uses, keeps reading until it has
+        amt bytes, so a slow trickle never returns to the caller. read1 returns
+        whatever is available. Older urllib3 (< 2.3) has no read1.
+        """
+        raw = response.raw
+        if not hasattr(raw, "read1"):
+            yield from response.iter_content(chunk_size=self.COVER_IMAGE_CHUNK_SIZE)
+            return
+        while True:
+            chunk = raw.read1(self.COVER_IMAGE_CHUNK_SIZE, decode_content=True)
+            if not chunk:
+                return
+            yield chunk
 
     @property
     def username(self):

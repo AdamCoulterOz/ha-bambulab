@@ -8,12 +8,13 @@
   "config_flow": true,
   "dependencies": [
     "device_automation",
-    "file_upload",
     "ffmpeg",
+    "file_upload",
     "frontend",
     "http",
     "lovelace",
     "mqtt",
+    "stream",
     "websocket_api"
   ],
   "documentation": "https://github.com/greghesp/ha-bambulab",

@@ -277,7 +277,7 @@ def perform_action(cloud, operation, payload):
     method, suffix, body, params = prepare_action(operation, payload)
     if not cloud._auth_token:
         raise FilamentCloudError("Bambu account login is required", status=401)
-    base = get_Url(BambuUrl.FILAMENT_INVENTORY, cloud._region)
+    base = get_Url(BambuUrl.FILAMENTS, cloud._region)
     url = base.rsplit("/my/filament/v2", 1)[0] + "/filament/config" if suffix == "config" else base + suffix
     headers = cloud._get_headers()
     headers["Authorization"] = f"Bearer {cloud._auth_token}"

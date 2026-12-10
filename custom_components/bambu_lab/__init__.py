@@ -1,16 +1,18 @@
 """The Bambu Lab component."""
 
 import asyncio
+import mimetypes
 import os
 import re
 import uuid
-import mimetypes
 from datetime import datetime
-from typing import Any, Dict, List, Optional
 from pathlib import Path
 
+from aiohttp import web
 from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.components.http import HomeAssistantView
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import (
     HomeAssistant,
     ServiceCall,
@@ -19,32 +21,46 @@ from homeassistant.core import (
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers import issue_registry
-from homeassistant.components.http import HomeAssistantView
-from aiohttp import web
-import aiofiles
 
+from .ams_heater_controller import async_setup_ams_heaters
+from .config_flow import CONFIG_VERSION
 from .const import (
+    DEFAULT_FILAMENT_INVENTORY_INTERVAL,
     DOMAIN,
+    ENTRY_TYPE,
+    ENTRY_TYPE_FILAMENT_INVENTORY,
+    ENTRY_TYPE_MAKERWORLD,
+    FILAMENT_INVENTORY_DATA,
     LOGGER,
+    MAKERWORLD_DATA,
+    OPTION_FILAMENT_INVENTORY_INTERVAL,
     PLATFORMS,
     SERVICE_CALL_EVENT,
     SERVICE_CALL_FUTURES,
     SERVICE_CALL_ID,
 )
-from .coordinator import BambuDataUpdateCoordinator
+from .coordinator import (
+    FILE_CACHE_ROOT_DATA,
+    BambuDataUpdateCoordinator,
+    prepare_file_cache,
+    report_file_cache_storage,
+)
+from .diagnostics import TO_REDACT
+from .filamentinventory import BambuFilamentCoordinator, async_get_filament_inventory
+from .frontend import BambuLabCardRegistration, _entry_lifecycle_lock, _has_entry_coordinators
+from .log_redaction import install_logging_filter, register_auth_token, register_serial
+from .makerworld import create_makerworld_coordinator
+from .pybambu.bambu_cloud import BambuCloud
+from .pybambu.utils import normalize_service_target
 from .filament_inventory import acquire as acquire_inventory, release as release_inventory
 from .filament_actions import register_filament_action
 from .print_history_action import register_cloud_print_history, register_cloud_history_thumbnail
 from .cloud_reprint_action import register_cloud_reprint
 from .remote_actions import register_remote_actions
-from .pybambu.utils import normalize_service_target
 from .pybambu.project_jobs import PROJECT_AUTHORITIES, ProjectAuthority
 from .pybambu.account_store import AccountStore, AccountStoreError
-from .account_session import _FLOW_KEY,release_login_flow
+from .account_session import _FLOW_KEY, async_release_account_record, release_login_flow
 from .account_discovery import account_issue_id, start_account_discovery
-from .diagnostics import TO_REDACT
-from .frontend import BambuLabCardRegistration, _entry_lifecycle_lock, _has_entry_coordinators
-from .config_flow import CONFIG_VERSION
 
 _SIGNING_ISSUE_ID = re.compile(r"signing_([0-7][0-9A-HJKMNP-TV-Z]{25})")
 
@@ -273,29 +289,20 @@ class FileCacheFileView(HomeAssistantView):
             if not full_path.exists() or not full_path.is_file():
                 return web.json_response({"error": "File not found"}, status=404)
 
-            # Get file info
-            stat = full_path.stat()
             content_type, _ = mimetypes.guess_type(str(full_path))
             if not content_type:
                 content_type = 'application/octet-stream'
 
-            # Read and serve the file
-            async with aiofiles.open(full_path, 'rb') as f:
-                content = await f.read()
-
-            # Always set Content-Disposition: attachment
+            # FileResponse streams the file and honours Range requests, so the
+            # cards can play cached timelapses from here (via a signed path)
+            # rather than from the public /local/ URL. The cache is private,
+            # so browsers may cache it but shared caches must not.
             headers = {
                 'Content-Type': content_type,
-                'Content-Length': str(stat.st_size),
-                'Cache-Control': 'public, max-age=3600',  # Cache for 1 hour
-                'Last-Modified': datetime.fromtimestamp(stat.st_mtime).strftime('%a, %d %b %Y %H:%M:%S GMT'),
+                'Cache-Control': 'private, max-age=3600',
                 'Content-Disposition': f'attachment; filename="{os.path.basename(filepath)}"',
             }
-
-            return web.Response(
-                body=content,
-                headers=headers
-            )
+            return web.FileResponse(full_path, headers=headers)
         except Exception as e:
             LOGGER.error(f"Error serving file: {e}")
             return web.json_response({"error": "Internal server error"}, status=500)
@@ -338,8 +345,8 @@ class EnsureCacheFileAPIView(HomeAssistantView):
             base_cache_path = Path(coordinator.get_file_cache_directory()).parent
             local_path = str(base_cache_path / cache_path)
 
-            # local_path is of form '/config/www/media/ha-bambulab/<SERIAL>/prints/<file_size>-Fidgets_v14.3mf'
-            #                    or '/config/www/media/ha-bambulab/<SERIAL>/prints/cache/<file_size>-Fidgets_v14.3mf'
+            # local_path is of form '<media>/ha-bambulab/<SERIAL>/prints/<file_size>-Fidgets_v14.3mf'
+            #                    or '<media>/ha-bambulab/<SERIAL>/prints/cache/<file_size>-Fidgets_v14.3mf'
             # Depending where the print source chose to put the file onto the printer.
             # Orca likes the root. Bambu Studio likes the cache directory.
             remote_path_index = cache_path.find('/prints/')
@@ -433,10 +440,28 @@ async def async_call_service(hass: HomeAssistant, service: str, data: dict, time
             hass.data.get(PROJECT_AUTHORITIES, {}).pop(call_id, None)
 
 
+SLICER_SETTINGS_STARTUP_STAGGER_SECONDS = 5
+
+
+def _slicer_settings_startup_delay(hass: HomeAssistant, entry: ConfigEntry) -> int:
+    """Return this enabled printer's deterministic slicer-settings startup offset."""
+    printer_entries = []
+    for config_entry in hass.config_entries.async_entries(DOMAIN):
+        serial = config_entry.data.get("serial")
+        if config_entry.disabled_by is None and isinstance(serial, str) and serial:
+            printer_entries.append((serial.casefold(), config_entry.entry_id))
+
+    printer_entries.sort()
+    for index, (_, entry_id) in enumerate(printer_entries):
+        if entry_id == entry.entry_id:
+            return index * SLICER_SETTINGS_STARTUP_STAGGER_SECONDS
+    return 0
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up one entry without racing shared resource cleanup."""
     async with _entry_lifecycle_lock(hass):
-        progress = {"coordinator_owned": False, "platforms_started": False, "cards_started": False}
+        progress = {"coordinator_owned": False, "platforms_started": False}
         try:
             return await _async_setup_entry(hass, entry, progress)
         except (Exception, asyncio.CancelledError) as setup_error:
@@ -465,20 +490,76 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 release_inventory(hass, entry, getattr(coordinator, "inventory", None))
                 coordinator.shutdown()
                 del hass.data[DOMAIN][entry.entry_id]
-                if progress["cards_started"] and not _has_entry_coordinators(hass):
-                    try:
-                        await BambuLabCardRegistration(hass).async_unregister()
-                    except Exception:
-                        LOGGER.exception("Failed to clean up cards after entry setup failed")
             raise
 
 
 async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, progress: dict[str, bool]) -> bool:
     """Set up the Bambu Lab integration."""
+    for config_entry in hass.config_entries.async_entries(DOMAIN):
+        register_serial(config_entry.data.get("serial"))
+        register_auth_token(config_entry.data.get("auth_token"))
+        register_auth_token(config_entry.options.get("auth_token"))
+    install_logging_filter()
     LOGGER.debug("async_setup_entry Start")
+
+    if entry.data.get(ENTRY_TYPE) == ENTRY_TYPE_MAKERWORLD:
+        cloud = BambuCloud(
+            entry.data["region"],
+            entry.data["email"],
+            entry.data["username"],
+            entry.data["auth_token"],
+        )
+        coordinator = create_makerworld_coordinator(hass, entry, cloud)
+        hass.data.setdefault(MAKERWORLD_DATA, {})[entry.entry_id] = coordinator
+        await coordinator.async_refresh()
+        await hass.config_entries.async_forward_entry_setups(entry, [Platform.SENSOR])
+        return True
+
+    if entry.data.get(ENTRY_TYPE) == ENTRY_TYPE_FILAMENT_INVENTORY:
+        cloud = BambuCloud(
+            entry.data["region"],
+            entry.data["email"],
+            entry.data["username"],
+            entry.data["auth_token"],
+        )
+        coordinator = BambuFilamentCoordinator(
+            hass,
+            entry=entry,
+            bambu_cloud=cloud,
+            interval_minutes=entry.options.get(
+                OPTION_FILAMENT_INVENTORY_INTERVAL, DEFAULT_FILAMENT_INVENTORY_INTERVAL
+            ),
+        )
+        hass.data.setdefault(FILAMENT_INVENTORY_DATA, {})[entry.entry_id] = coordinator
+        await coordinator.async_refresh()
+        await hass.config_entries.async_forward_entry_setups(entry, [Platform.SENSOR])
+        hass.services.async_register(
+            DOMAIN, "get_filament_inventory", async_get_filament_inventory,
+            supports_response=SupportsResponse.ONLY,
+        )
+        return True
+
+    # Do this before anything slow or that can fail, so that dashboards opened while
+    # Home Assistant is starting can already load the cards.
+    await _async_update_card_registration(hass)
+
+    try:
+        root, media_is_persistent = await hass.async_add_executor_job(
+            prepare_file_cache, hass, entry.data["serial"]
+        )
+        hass.data[FILE_CACHE_ROOT_DATA] = root
+        report_file_cache_storage(hass, root, media_is_persistent)
+    except Exception as err:
+        LOGGER.error(f"Failed to prepare the file cache: {err}")
+    await _async_migrate_other_legacy_file_caches(hass, entry)
+
     if entry.entry_id in hass.data.get(DOMAIN, {}):
         raise HomeAssistantError("Entry coordinator already exists; resolve prior cleanup failure before retry")
-    coordinator = BambuDataUpdateCoordinator(hass, entry=entry)
+    coordinator = BambuDataUpdateCoordinator(
+        hass,
+        entry=entry,
+        slicer_settings_startup_delay=_slicer_settings_startup_delay(hass, entry),
+    )
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     progress["coordinator_owned"] = True
     coordinator.inventory = acquire_inventory(hass, entry, coordinator.client.bambu_cloud)
@@ -488,12 +569,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, progress: 
     await coordinator.async_config_entry_first_refresh()
     # Every other printer on this entry's Bambu account is added by itself.
     start_account_discovery(hass, entry, coordinator)
-
-    if coordinator.makerworld is not None:
-        # Deliberately not async_config_entry_first_refresh(): MakerWorld is a
-        # bonus, so a failure here must not hold up the printer. The sensors are
-        # created either way and report unavailable until a poll succeeds.
-        await coordinator.makerworld.async_refresh()
+    coordinator.ams_heaters = async_setup_ams_heaters(hass, entry, coordinator)
 
     # Register file cache API endpoints
     hass.http.register_view(PrintHistoryAPIView(hass))
@@ -539,6 +615,9 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, progress: 
         "read_rfid": SupportsResponse.NONE,
         "start_filament_drying": SupportsResponse.NONE,
         "stop_filament_drying": SupportsResponse.NONE,
+        "force_filament_sync": SupportsResponse.NONE,
+        "clear_file_cache": SupportsResponse.NONE,
+        "delete_cached_file": SupportsResponse.NONE,
     }
     for command in services:
         hass.services.async_register(
@@ -565,10 +644,6 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, progress: 
     # sensor reinitialization happens entirely after the initial setup.
     await coordinator.start_mqtt()
 
-    cards = BambuLabCardRegistration(hass)
-    progress["cards_started"] = True
-    await cards.async_register()
-
     LOGGER.debug("async_setup_entry Complete")
 
     return True
@@ -583,13 +658,35 @@ async def _async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload one entry and release cards only after the last owner."""
     LOGGER.debug("async_unload_entry")
 
+    if entry.data.get(ENTRY_TYPE) == ENTRY_TYPE_MAKERWORLD:
+        unloaded = await hass.config_entries.async_unload_platforms(entry, [Platform.SENSOR])
+        coordinator = hass.data.get(MAKERWORLD_DATA, {}).pop(entry.entry_id, None)
+        if coordinator is not None:
+            await coordinator.async_shutdown()
+        return unloaded
+
+    if entry.data.get(ENTRY_TYPE) == ENTRY_TYPE_FILAMENT_INVENTORY:
+        unloaded = await hass.config_entries.async_unload_platforms(entry, [Platform.SENSOR])
+        if not unloaded:
+            return False
+        coordinator = hass.data.get(FILAMENT_INVENTORY_DATA, {}).pop(entry.entry_id, None)
+        if coordinator is not None:
+            await coordinator.async_shutdown()
+        if not hass.data.get(FILAMENT_INVENTORY_DATA):
+            hass.services.async_remove(DOMAIN, "get_filament_inventory")
+        return unloaded
+
+    coordinator: BambuDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+
+    # Stop reinitializing sensors so that it can't overlap with unloading the platforms.
+    await coordinator.async_stop_reinitialize()
+
     # Unload the platforms
     LOGGER.debug(f"async_unload_entry: {PLATFORMS}")
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
 
     # Halt the mqtt listener thread
-    coordinator: BambuDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     manager = getattr(coordinator, "inventory_manager", None)
     if manager is not None:
         manager.stop()
@@ -599,12 +696,79 @@ async def _async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Delete existing config entry
     del hass.data[DOMAIN][entry.entry_id]
 
-    if not _has_entry_coordinators(hass):
-        cards = BambuLabCardRegistration(hass)
-        await cards.async_unregister()
+    # The cards are shared by all printers and have to survive a reload.
+    if entry.disabled_by:
+        await _async_unregister_unused_cards(hass, entry)
 
     LOGGER.debug("async_unload_entry Done")
     return True
+
+async def _async_migrate_other_legacy_file_caches(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> None:
+    """Move caches of printers that aren't set up out of www/ (#2432).
+
+    Printers that are set up move their own cache, so they are skipped here. Only the
+    enabled printer with the lowest serial does this, so that with several printers it
+    runs once rather than from every printer's setup at the same time.
+    """
+    from .coordinator import migrate_other_legacy_file_caches
+
+    root = hass.data.get(FILE_CACHE_ROOT_DATA)
+    if root is None:
+        return  # Preparing the file cache failed and was already logged.
+    active = sorted(
+        serial
+        for other in hass.config_entries.async_entries(
+            DOMAIN, include_ignore=False, include_disabled=False
+        )
+        if _is_printer_entry(other) and (serial := other.data.get("serial"))
+    )
+    if not active or entry.data.get("serial") != active[0]:
+        return
+    try:
+        await hass.async_add_executor_job(
+            migrate_other_legacy_file_caches, hass, root, set(active)
+        )
+    except Exception as err:
+        LOGGER.error(f"Failed to move old file caches out of www/: {err}")
+
+
+def _is_printer_entry(entry: ConfigEntry) -> bool:
+    return entry.data.get(ENTRY_TYPE) not in (ENTRY_TYPE_MAKERWORLD, ENTRY_TYPE_FILAMENT_INVENTORY)
+
+def _wants_cards(entry: ConfigEntry) -> bool:
+    """Whether this entry asks for the cards. They are shared by all printers."""
+    return _is_printer_entry(entry) and entry.options.get("register_cards", True)
+
+
+async def _async_update_card_registration(hass: HomeAssistant) -> None:
+    """Register the cards while any enabled printer wants them, otherwise remove them.
+
+    Without the removal, turning the option off would leave the resource behind and
+    every dashboard would keep downloading the cards (#2174).
+    """
+    entries = hass.config_entries.async_entries(
+        DOMAIN, include_ignore=False, include_disabled=False
+    )
+    if any(_wants_cards(other) for other in entries):
+        await BambuLabCardRegistration(hass).async_register()
+        return
+    try:
+        await BambuLabCardRegistration(hass).async_unregister()
+    except Exception:
+        # The printer works without the cards, so don't fail its setup over this.
+        LOGGER.exception("Failed to remove the Bambu Lab cards")
+
+
+async def _async_unregister_unused_cards(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove the cards unless another enabled printer still wants them."""
+    entries = hass.config_entries.async_entries(DOMAIN, include_ignore=False, include_disabled=False)
+    if any(
+        other.entry_id != entry.entry_id and _wants_cards(other) for other in entries
+    ):
+        return
+    await BambuLabCardRegistration(hass).async_unregister()
 
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload the config entry when it changed."""
@@ -614,23 +778,20 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Remove entry-owned repair and an unreferenced local account record."""
+    """Clean up after a removed config entry.
+
+    Removes the cards unless another printer still wants them, the entry's repairs,
+    and its saved account record once no other entry uses it.
+    """
+    LOGGER.debug("async_remove_entry")
+    if _is_printer_entry(entry):
+        await _async_unregister_unused_cards(hass, entry)
     issue_registry.async_delete_issue(hass, DOMAIN, f"signing_{entry.entry_id}")
     serial = getattr(entry, "data", {}).get("serial")
     if serial:
         issue_registry.async_delete_issue(hass, DOMAIN, account_issue_id(serial))
-    ref=entry.options.get('account_store_id')
-    if not ref:return
     async with _entry_lifecycle_lock(hass):
-        region='china' if entry.options.get('region')=='China' else 'global'
-        try:
-            store=AccountStore(hass.config.path('.storage'),region,entry.options.get('username',''))
-            if store.identity!=ref:raise AccountStoreError('account session identity changed')
-            refs={e.options.get('account_store_id') for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id!=entry.entry_id}
-            if hass.data.get(_FLOW_KEY,{}).get(ref):refs.add(ref)
-            await hass.async_add_executor_job(store.remove_if_unreferenced,refs)
-        except (OSError,AccountStoreError) as error:
-            LOGGER.warning('Account credential cleanup was not completed (%s)',type(error).__name__)
+        await async_release_account_record(hass, entry, entry.options)
 
 
 async def async_migrate_entry(hass, config_entry: ConfigEntry):

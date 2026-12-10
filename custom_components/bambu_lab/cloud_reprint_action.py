@@ -5,6 +5,7 @@ from copy import deepcopy
 from homeassistant.core import SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 from .const import DOMAIN
+from .service_target import entry_data_from_target
 from .pybambu.project_jobs import ProjectAuthority
 from .pybambu.cloud_reprint_dispatch import execute_reference
 
@@ -57,5 +58,5 @@ async def async_handle_cloud_reprint(hass,data):
         raise
 
 def register_cloud_reprint(hass):
-    async def handle(call):return await async_handle_cloud_reprint(hass,call.data)
+    async def handle(call):return await async_handle_cloud_reprint(hass,entry_data_from_target(hass,call.data))
     hass.services.async_register(DOMAIN,'cloud_reprint_completed_job',handle,supports_response=SupportsResponse.ONLY)

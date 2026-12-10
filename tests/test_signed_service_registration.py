@@ -14,13 +14,19 @@ async def registered_handler():
     hass = MagicMock()
     hass.data = {}
     hass.config_entries.async_forward_entry_setups = AsyncMock()
-    entry = SimpleNamespace(entry_id='fixture')
+    hass.async_add_executor_job = AsyncMock(return_value=('/cache', True))
+    entry = SimpleNamespace(entry_id='fixture', data={'serial': 'fixture'}, options={}, disabled_by=None)
     coordinator = MagicMock(makerworld=None)
     coordinator.async_config_entry_first_refresh = AsyncMock()
     coordinator.start_mqtt = AsyncMock()
     cards = MagicMock()
     cards.async_register = AsyncMock()
-    with patch('custom_components.bambu_lab.BambuDataUpdateCoordinator', return_value=coordinator), patch('custom_components.bambu_lab.BambuLabCardRegistration', return_value=cards):
+    with patch('custom_components.bambu_lab.BambuDataUpdateCoordinator', return_value=coordinator), patch('custom_components.bambu_lab.BambuLabCardRegistration', return_value=cards), \
+            patch('custom_components.bambu_lab.report_file_cache_storage'), \
+            patch('custom_components.bambu_lab._async_migrate_other_legacy_file_caches', AsyncMock()), \
+            patch('custom_components.bambu_lab.acquire_inventory', return_value=None), \
+            patch('custom_components.bambu_lab.start_account_discovery'), \
+            patch('custom_components.bambu_lab.async_setup_ams_heaters', return_value=[]):
         await async_setup_entry(hass, entry)
     handlers = {call.args[1]: (call.args[2], call.kwargs['supports_response']) for call in hass.services.async_register.call_args_list}
     return hass, handlers

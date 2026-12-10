@@ -2,7 +2,7 @@
 """Entry-scoped lifecycle repairs, including expired credentials while offline."""
 import asyncio
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 pytest.importorskip('homeassistant')
@@ -62,8 +62,9 @@ def test_completed_but_unresolved_repair_reappears():
 def test_remove_entry_deletes_only_its_owned_signing_issue():
     async def run():
         hass = MagicMock()
-        entry = SimpleNamespace(entry_id="01H00000000000000000000001", options={})
-        with patch("custom_components.bambu_lab.issue_registry.async_delete_issue") as delete:
+        entry = SimpleNamespace(entry_id="01H00000000000000000000001", data={}, options={})
+        with patch("custom_components.bambu_lab.issue_registry.async_delete_issue") as delete, \
+                patch("custom_components.bambu_lab._async_unregister_unused_cards", AsyncMock()):
             await async_remove_entry(hass, entry)
             delete.assert_called_once_with(hass, "bambu_lab", f"signing_{entry.entry_id}")
 

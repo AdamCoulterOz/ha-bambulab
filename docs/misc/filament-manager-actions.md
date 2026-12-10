@@ -1,7 +1,7 @@
 # Filament Manager actions
 
-The `bambu_lab.filament_manager` action uses the Bambu account attached to the
-specified Home Assistant `entry_id`. It returns an operation, status and a
+The `bambu_lab.filament_manager` action uses the Bambu account of the
+printer chosen as `device_id`. It returns an operation, status and a
 bounded account response. Use the account inventory entities to inspect saved
 reel IDs and quantities. The caller chooses each write explicitly. AMS sync
 does not infer missing spools or slots from incomplete printer telemetry.

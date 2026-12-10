@@ -8,6 +8,7 @@ from homeassistant.core import SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN
+from .service_target import entry_data_from_target
 from .pybambu.filament_actions import FilamentCloudError, perform_action, prepare_action
 
 _SERVICE = "filament_manager"
@@ -85,6 +86,6 @@ async def async_handle_filament_action(hass, data):
 def register_filament_action(hass):
     """Register the account-scoped response action for all integration entries."""
     async def handle(call):
-        return await async_handle_filament_action(hass, call.data)
+        return await async_handle_filament_action(hass, entry_data_from_target(hass, call.data))
 
     hass.services.async_register(DOMAIN, _SERVICE, handle, supports_response=SupportsResponse.ONLY)

@@ -1,7 +1,7 @@
 """Account-shared refresh persistence and entry lifecycle."""
 import asyncio,json,time
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 import pytest
 pytest.importorskip('homeassistant')
 from custom_components.bambu_lab import account_session
@@ -181,7 +181,8 @@ def test_entry_removal_retains_shared_store_then_removes_last(tmp_path,monkeypat
         loop=asyncio.get_running_loop();entries=[]
         hass=SimpleNamespace(data={},config=SimpleNamespace(path=lambda _:str(tmp_path)),config_entries=SimpleNamespace(async_entries=lambda _:entries),async_add_executor_job=lambda fn,*args:loop.run_in_executor(None,fn,*args))
         monkeypatch.setattr('custom_components.bambu_lab.issue_registry.async_delete_issue',lambda *_:None)
-        def entry(id):return SimpleNamespace(entry_id=id,options={'region':'Other','username':'u_123','account_store_id':store.identity})
+        monkeypatch.setattr('custom_components.bambu_lab._async_unregister_unused_cards',AsyncMock())
+        def entry(id):return SimpleNamespace(entry_id=id,data={},options={'region':'Other','username':'u_123','account_store_id':store.identity})
         first,second=entry('a'),entry('b');entries[:]=[first,second]
         await async_remove_entry(hass,first);assert store.path.exists()
         entries[:]=[second]
@@ -257,3 +258,4 @@ def test_new_login_generation_adopted_by_already_loaded_account(tmp_path,monkeyp
         c1.client.apply_cloud_account_token.assert_called_once_with('u_123','new',1)
         s.detach('a');s.detach('b')
     asyncio.run(run())
+

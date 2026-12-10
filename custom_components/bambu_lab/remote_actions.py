@@ -13,6 +13,7 @@ from homeassistant.core import SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN
+from .service_target import entry_data_from_target
 from .pybambu.tutk import RemoteMediaError, run_remote, run_remote_archive
 from .pybambu.tutk_direct.mutations import MutationFailure
 
@@ -153,5 +154,5 @@ def register_remote_actions(hass):
     """Register once for all loaded Bambu entries."""
     for name in _NAMES:
         async def handle(call, action=name):
-            return await async_handle_remote_action(hass, action, call.data)
+            return await async_handle_remote_action(hass, action, entry_data_from_target(hass, call.data))
         hass.services.async_register(DOMAIN, name, handle, supports_response=SupportsResponse.ONLY)

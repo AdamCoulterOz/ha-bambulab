@@ -8,6 +8,7 @@ from homeassistant.core import SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN
+from .service_target import entry_data_from_target
 from .pybambu.cloud_task_history import _project_row, get_task_page
 from .pybambu.cloud_task_detail import fetch_owned_thumbnail,TaskDetailError
 from .file_output import destination,publish
@@ -68,7 +69,7 @@ async def async_handle_cloud_print_history(hass, data):
 
 def register_cloud_print_history(hass):
     async def handle(call):
-        return await async_handle_cloud_print_history(hass, call.data)
+        return await async_handle_cloud_print_history(hass, entry_data_from_target(hass, call.data))
 
     hass.services.async_register(DOMAIN, "cloud_print_history", handle, supports_response=SupportsResponse.ONLY)
 
@@ -104,5 +105,5 @@ async def async_handle_cloud_history_thumbnail(hass,data):
 
 
 def register_cloud_history_thumbnail(hass):
-    async def handle(call):return await async_handle_cloud_history_thumbnail(hass,call.data)
+    async def handle(call):return await async_handle_cloud_history_thumbnail(hass,entry_data_from_target(hass,call.data))
     hass.services.async_register(DOMAIN,'cloud_history_thumbnail',handle,supports_response=SupportsResponse.ONLY)

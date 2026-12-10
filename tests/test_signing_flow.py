@@ -166,10 +166,14 @@ def test_cloud_printer_missing_does_not_select_last_device(entry, tmp_path):
         hass = setup_flow(flow, tmp_path)
         flow._bambu_cloud.get_device_list = MagicMock(return_value=[{'dev_id': 'OTHER', 'name': 'Other', 'dev_access_code': 'fixture'}])
         with patch('custom_components.bambu_lab.config_flow.BambuClient') as client:
+            # The printer is missing from the list, so only its own saved details are
+            # tried over cloud MQTT, never the other printer's.
+            client.return_value.try_connection = AsyncMock(return_value=-1)
             result = await flow.async_step_Bambu_Lan()
         assert result['type'] == FlowResultType.ABORT
         assert result['reason'] == 'device_not_found'
-        client.assert_not_called()
+        client.assert_called_once()
+        assert client.call_args.args[0]['serial'] == entry.data['serial']
         hass.config_entries.async_update_entry.assert_not_called()
     asyncio.run(run())
 
@@ -217,7 +221,7 @@ def test_failed_login_does_not_echo_password_or_exception(entry, tmp_path, flow_
         result = await flow.async_step_Bambu({'region': 'Europe', 'email': 'fixture@example.invalid', 'password': 'SENSITIVE-fixture'})
         assert result['errors']['base'] == 'cannot_connect'
         password_marker = next(k for k in result['data_schema'].schema if str(k) == 'password')
-        assert password_marker.default() == ''
+        assert password_marker.description == {'suggested_value': ''}
         assert 'SENSITIVE-fixture' not in caplog.text
     asyncio.run(run())
 

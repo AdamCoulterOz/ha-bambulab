@@ -16,6 +16,10 @@ from custom_components.bambu_lab.filament_entities import InventoryReel, Invento
 from custom_components.bambu_lab.pybambu.filament_inventory import parse_reel
 
 
+
+async def _initialized():
+    """Newer Home Assistant waits for config entries while loading the entity registry."""
+
 def entry(entry_id, region="Global"):
     return SimpleNamespace(entry_id=entry_id, pref_disable_new_entities=False, pref_disable_polling=False, disabled_by=None, options={"username": "u_123", "auth_token": "private", "region": region})
 
@@ -35,6 +39,7 @@ def test_real_registry_handoff_keeps_unique_id_and_user_name(tmp_path):
         hass = HomeAssistant(str(tmp_path))
         dr.async_setup(hass)
         await dr.async_load(hass, load_empty=True)
+        hass.config_entries = SimpleNamespace(async_wait_initialized=_initialized)
         await er.async_load(hass, load_empty=True)
         reg = er.async_get(hass)
         a, b = entry("a"), entry("b")
@@ -170,6 +175,7 @@ def test_real_platform_states_and_handoff(tmp_path):
         hass = HomeAssistant(str(tmp_path))
         dr.async_setup(hass)
         await dr.async_load(hass, load_empty=True)
+        hass.config_entries = SimpleNamespace(async_wait_initialized=_initialized)
         await er.async_load(hass, load_empty=True)
         a, b = entry("a"), entry("b")
         a.domain = b.domain = DOMAIN
@@ -227,6 +233,7 @@ def test_disabled_new_entities_do_not_disable_account_polling(tmp_path):
         hass = HomeAssistant(str(tmp_path))
         dr.async_setup(hass)
         await dr.async_load(hass, load_empty=True)
+        hass.config_entries = SimpleNamespace(async_wait_initialized=_initialized)
         await er.async_load(hass, load_empty=True)
         a = entry("a")
         a.domain = DOMAIN
