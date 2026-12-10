@@ -1994,8 +1994,15 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
             is_fixable=False,
             severity=severity,
             translation_key=issue,
-            translation_placeholders={"device": f"'{self._printer_display_name()}'"},
+            translation_placeholders=self._issue_placeholders(issue),
         )
+
+    def _issue_placeholders(self, issue: str) -> dict[str, str]:
+        placeholders = {"device": f"'{self._printer_display_name()}'"}
+        if issue in ("hybrid_mode_blocking", "mqtt_encryption_enabled"):
+            # Home Assistant doesn't allow addresses in translated text.
+            placeholders["docs_url"] = "https://docs.page/greghesp/ha-bambulab"
+        return placeholders
 
     def _printer_display_name(self) -> str:
         """Name of the printer for repair text.

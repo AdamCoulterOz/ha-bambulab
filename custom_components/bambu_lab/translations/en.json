@@ -1490,11 +1490,11 @@
     },
     "mqtt_encryption_enabled": {
       "title": "MQTT Encryption Enabled",
-      "description": "{device} requires authenticated MQTT commands, so unsigned print controls are unavailable; telemetry and the chamber light remain available. For supported X1C, X2D and A1 printers, configure experimental Signed controls and explicitly select local or cloud writes. Your monitoring connection and Bambu Handy can remain in use. Device compatibility is unverified. For other models, see the [integration documentation](https://docs.page/greghesp/ha-bambulab)."
+      "description": "{device} requires authenticated MQTT commands, so unsigned print controls are unavailable; telemetry and the chamber light remain available. For supported X1C, X2D and A1 printers, configure experimental Signed controls and explicitly select local or cloud writes. Your monitoring connection and Bambu Handy can remain in use. Device compatibility is unverified. For other models, see the [integration documentation]({docs_url})."
     },
     "hybrid_mode_blocking": {
       "title": "Hybrid Connection Blocks Control",
-      "description": "{device} uses local MQTT monitoring while connected to the cloud. In this mode, unsigned controls such as temperature settings and reprinting from history can be restricted. For supported X1C, X2D and A1 printers, configure experimental Signed controls and explicitly select local or cloud writes while retaining local monitoring and Bambu Handy. Device compatibility is unverified. For other models, see the [integration documentation](https://docs.page/greghesp/ha-bambulab)."
+      "description": "{device} uses local MQTT monitoring while connected to the cloud. In this mode, unsigned controls such as temperature settings and reprinting from history can be restricted. For supported X1C, X2D and A1 printers, configure experimental Signed controls and explicitly select local or cloud writes while retaining local monitoring and Bambu Handy. Device compatibility is unverified. For other models, see the [integration documentation]({docs_url})."
     },
     "signing_credentials": {
       "title": "Signed controls need attention",

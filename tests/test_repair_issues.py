@@ -135,3 +135,15 @@ def test_repair_for_an_entry_saved_without_a_name_before_the_device_exists(
     coordinator._report_encryption_enabled_issue()
 
     assert _created_device_placeholder() == "'A1MINI-TESTSERIAL'"
+
+
+def test_repair_text_gets_its_documentation_link(coordinator):
+    # Home Assistant doesn't allow addresses in translated text, so the link is a placeholder.
+    coordinator._report_encryption_enabled_issue()
+
+    placeholders = (
+        coordinator_module.issue_registry.async_create_issue.call_args.kwargs[
+            "translation_placeholders"
+        ]
+    )
+    assert placeholders["docs_url"].startswith("https://")
