@@ -246,6 +246,8 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         # Guards the access denied recovery so one failure episode triggers at most one
         # cloud lookup. Reset once the printer connects successfully again.
         self._access_denied_handled = False
+        self._hms_error_codes: set[str] = set()
+        self._pending_hms_errors: list[dict[str, str]] = []
         self.data = self.get_model()
         self._eventloop = asyncio.get_running_loop()
         # Pass LOGGERFORHA logger into HA as otherwise it generates a debug output line every single time we tell it we have an update
@@ -1546,33 +1548,69 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         self._update_data()
 
     def _update_printer_error(self):
-        hadevice = self.get_ha_printer_device()
-        if hadevice is None:
-            # Device not in the registry yet (HMS error can arrive during the initial
-            # connect, before the device entry exists). Skip this cycle to avoid
-            # AttributeError on hadevice.id.
-            LOGGER.debug("_update_printer_error: device not registered yet, skipping")
-            return
         device = self.get_model()
+        errors = [
+            {
+                "code": device.hms.errors[f"{number}-Code"],
+                "error": device.hms.errors[f"{number}-Error"],
+                "url": device.hms.errors[f"{number}-Wiki"],
+            }
+            for number in range(1, device.hms.error_count + 1)
+        ]
+        current_codes = {error["code"] for error in errors}
+
         if device.hms.error_count == 0:
+            had_errors = bool(self._hms_error_codes)
+            self._hms_error_codes.clear()
+            self._pending_hms_errors.clear()
+            if not had_errors:
+                return
+            hadevice = self.get_ha_printer_device()
+            if hadevice is None:
+                LOGGER.debug(
+                    "_update_printer_error: device not registered yet, skipping"
+                )
+                return
             event_data = {
                 "device_id": hadevice.id,
-                "name": self.config_entry.options.get('name', ''),
+                "name": self.config_entry.options.get("name", ""),
                 "type": "event_printer_error_cleared",
             }
             LOGGER.debug(f"EVENT: HMS errors cleared: {event_data}")
             self._hass.bus.async_fire(f"{DOMAIN}_event", event_data)
-        else:
+            return
+
+        new_errors = [
+            error for error in errors if error["code"] not in self._hms_error_codes
+        ]
+        self._hms_error_codes = current_codes
+        self._pending_hms_errors = [
+            error
+            for error in self._pending_hms_errors
+            if error["code"] in current_codes
+        ]
+        pending_codes = {error["code"] for error in self._pending_hms_errors}
+        self._pending_hms_errors.extend(
+            error for error in new_errors if error["code"] not in pending_codes
+        )
+
+        hadevice = self.get_ha_printer_device()
+        if hadevice is None:
+            LOGGER.debug(
+                "_update_printer_error: device not registered yet, queuing new errors"
+            )
+            return
+
+        for error in self._pending_hms_errors:
             event_data = {
                 "device_id": hadevice.id,
                 "name": self.config_entry.options.get("name", ""),
                 "type": "event_printer_error",
+                **error,
             }
-            event_data["code"] = device.hms.errors["1-Code"]
-            event_data["error"] = device.hms.errors["1-Error"]
-            event_data["url"] = device.hms.errors["1-Wiki"]
             LOGGER.debug(f"EVENT: HMS errors: {event_data}")
             self._hass.bus.async_fire(f"{DOMAIN}_event", event_data)
+        self._pending_hms_errors.clear()
 
     def _update_print_error(self):
         hadevice = self.get_ha_printer_device()
@@ -1681,6 +1719,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         # Check for dead entities and clean them up
         LOGGER.debug("Checking for dead entities to remove")
         self._remove_dead_entities()
+        self._update_printer_error()
 
     def _remove_dead_entities(self):
         """Remove entities no longer created by the integration."""
@@ -2162,63 +2201,75 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
         return str(path)
 
     async def get_cached_files(self, file_type: str) -> list[dict[str, Any]]:
-        """Get list of cached files with metadata."""
+        """Get cached file metadata without scanning the filesystem on the event loop."""
+        return await self.hass.async_add_executor_job(self._get_cached_files, file_type)
+
+    def _get_cached_files(self, file_type: str) -> list[dict[str, Any]]:
+        """Synchronously scan the selected cache folder for files and thumbnails."""
         cache_dir = self.get_file_cache_directory()
         if not cache_dir:
             return []
-            
+
         cache_dir = os.path.join(cache_dir, file_type)
         if not os.path.exists(cache_dir):
             return []
-        
+
         files = []
         cache_path = Path(cache_dir)
-        cache_root = Path(self.get_file_cache_directory())  # Get the root cache directory
-        
+        cache_root = Path(
+            self.get_file_cache_directory()
+        )  # Get the root cache directory
+
         # Define file type patterns
         type_patterns = {
-            'prints': ['*.3mf'],
-            'gcode': ['*.gcode'],
-            'timelapse': ['*.mp4', '*.avi', '*.mov'],
+            "prints": ["*.3mf"],
+            "gcode": ["*.gcode"],
+            "timelapse": ["*.mp4", "*.avi", "*.mov"],
         }
-        
-        patterns = type_patterns.get(file_type, ['*'])
-        
+
+        patterns = type_patterns.get(file_type, ["*"])
+
         for pattern in patterns:
             for file_path in cache_path.rglob(pattern):
                 if file_path.is_file():
                     # Get file stats
                     stat = file_path.stat()
-                    
+
                     # Determine file type
                     file_ext = file_path.suffix.lower()
-                    if file_ext == '.3mf':
-                        detected_type = 'prints'
-                    elif file_ext == '.gcode':
-                        detected_type = 'gcode'
-                    elif file_ext in ['.mp4', '.avi', '.mov']:
-                        detected_type = 'timelapse'
+                    if file_ext == ".3mf":
+                        detected_type = "prints"
+                    elif file_ext == ".gcode":
+                        detected_type = "gcode"
+                    elif file_ext in [".mp4", ".avi", ".mov"]:
+                        detected_type = "timelapse"
                     else:
-                        detected_type = 'unknown'
-                    
+                        detected_type = "unknown"
+
                     if detected_type != file_type:
                         continue
-                    
+
                     # Look for thumbnail
                     thumbnail_path = None
-                    if detected_type in ['timelapse', 'prints', 'gcode']:
+                    if detected_type in ["timelapse", "prints", "gcode"]:
                         # Create thumbnail candidates relative to cache root
                         file_relative_path = file_path.relative_to(cache_root)
                         thumbnail_candidates = [
-                            cache_root / file_relative_path.parent / (file_path.stem + '.jpg'),
-                            cache_root / file_relative_path.parent / (file_path.stem + '.png'),
-                            cache_root / file_relative_path.parent / (file_path.stem + '.jpeg'),
+                            cache_root
+                            / file_relative_path.parent
+                            / (file_path.stem + ".jpg"),
+                            cache_root
+                            / file_relative_path.parent
+                            / (file_path.stem + ".png"),
+                            cache_root
+                            / file_relative_path.parent
+                            / (file_path.stem + ".jpeg"),
                         ]
                         for thumb_path in thumbnail_candidates:
                             if thumb_path.exists():
                                 thumbnail_path = thumb_path  # Store the real path
                                 break
-                    
+
                     # Format file size
                     size_bytes = stat.st_size
                     if size_bytes < 1024:

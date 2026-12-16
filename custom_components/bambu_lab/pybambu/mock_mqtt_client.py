@@ -53,7 +53,7 @@ class MockMQTTClient:
         """Simulate connecting to an MQTT broker."""
         self._connected = True
         if self._on_connect:
-            self._on_connect(None, None, 0, None)
+            self._on_connect(None, None, {}, 0, None)
 
     def disconnect(self) -> None:
         """Simulate disconnecting from an MQTT broker."""
@@ -93,7 +93,9 @@ class MockMQTTClient:
             response = self._test_payload.get(command)
             if response is not None and self._on_message:
                 LOGGER.debug(f"MQTTMOCK: Found response.")
-                message = _MockMessage(topic, json.dumps(response).encode())
+                # A printer answers on its report topic, not the request topic.
+                report_topic = topic.rsplit("/", 1)[0] + "/report"
+                message = _MockMessage(report_topic, json.dumps(response).encode())
                 self._on_message(None, None, message)
 
         message_info = MqttMessageInfo(self._mid)
