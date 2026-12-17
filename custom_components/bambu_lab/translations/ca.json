@@ -12,7 +12,8 @@
       "event_printer_missing_sdcard": "Falta la targeta SD",
       "event_timelapse_downloaded": "Timelapse descarregat",
       "event_print_layer_changed": "S'ha canviat la capa d'impressió",
-      "event_active_tray_changed": "S'ha canviat la safata activa"
+      "event_active_tray_changed": "S'ha canviat la safata activa",
+      "event_print_paused": "Impressió en pausa"
     }
   },
   "config": {
@@ -100,7 +101,8 @@
               "register_cards": "Afegiu les targetes Bambu Lab als recursos del tauler (es queden mentre qualsevol impressora ho tingui activada):"
             }
           }
-        }
+        },
+        "description": "Trieu la impressora local MQTT o Bambu Lab Cloud MQTT per al seguiment. La supervisió local pot continuar durant una interrupció del núvol. Alguns controls sense signar estan restringits quan el monitoratge local es combina amb una impressora connectada al núvol. Després de la configuració, les impressores elegibles poden utilitzar escriptures locals o al núvol autenticades configurades de manera explícita a Configura → Controls signats: configurar, renovar o reparar. Els transports de supervisió i escriptura es seleccionen de manera independent.\n\nLa integració obté l'adreça IP de la impressora del núvol Bambu Lab i comprova la connexió local per a la càmera, l'historial d'impressió i el suport de timelapse. Podeu desactivar la comprovació si la impressora no és accessible des de Home Assistant, però aquestes funcions no estaran disponibles."
       },
       "Lan": {
         "title": "Quantitat d'hores d'ús (opcional)",
@@ -123,7 +125,8 @@
               "register_cards": "Afegiu les targetes Bambu Lab als recursos del tauler (es queden mentre qualsevol impressora ho tingui activada):"
             }
           }
-        }
+        },
+        "description": "Proporcioneu l'adreça IP de la impressora local, el número de sèrie i el codi d'accés. El codi d'accés es pot trobar a la pantalla de la impressora, a la configuració de xarxa (WLAN). El número de sèrie (SN) es pot trobar a la configuració del dispositiu.\n\nDesprés d'afegir un X1C, els controls de ventilador signats opcionals tenen la seva pròpia configuració a Configura → Controls de ventilador signats. Només l'inici de sessió al compte no els permet."
       },
       "makerworld": {
         "title": "Compte de MakerWorld",
@@ -141,7 +144,8 @@
           "filament_inventory_interval": "Interval d'actualització de l'inventari de filaments (minuts):"
         }
       }
-    }
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "abort": {
@@ -150,7 +154,9 @@
       "no_working_credentials": "No hi ha cap credencial d'impressora de Bambu Cloud disponible per a aquest compte.",
       "no_ams": "Encara no s'ha identificat cap AMS en aquesta impressora. Espereu que la impressora es connecti i informi de les seves unitats AMS i, a continuació, torneu-ho a provar.",
       "device_not_found": "Aquesta impressora no es troba al compte de Bambu Cloud. Torneu-ho a provar i inicieu la sessió amb el compte al qual està vinculada la impressora.",
-      "device_list_failed": "No s'ha pogut obtenir la llista d'impressores de Bambu Cloud. Si el vostre inici de sessió desat ha caducat, torneu a configurar-lo i seleccioneu Bambu Lab cloud per iniciar la sessió. En cas contrari, comproveu el registre de Home Assistant i torneu-ho a provar."
+      "device_list_failed": "No s'ha pogut obtenir la llista d'impressores de Bambu Cloud. Si el vostre inici de sessió desat ha caducat, torneu a configurar-lo i seleccioneu Bambu Lab cloud per iniciar la sessió. En cas contrari, comproveu el registre de Home Assistant i torneu-ho a provar.",
+      "signing_unsupported": "Aquest àmbit requereix X1C, X2D o A1 per als controls, o X1C per a l'àmbit del ventilador heretat.",
+      "signing_reload_failed": "La configuració s'ha desat, però la integració de la impressora no s'ha pogut tornar a carregar. Comproveu els registres de Home Assistant i torneu-ho a provar. La signatura desactivada es manté bloquejada; no s'ha enviat cap ordre del ventilador."
     },
     "error": {
       "cannot_connect": "Error de connexió.",
@@ -174,13 +180,30 @@
       "cannot_connect_local_unknown": "No s'ha pogut connectar. Comproveu la configuració proporcionada.",
       "tfa_csrf_fallback": "Actualment, el punt final d'autenticació de dos factors de Bambu Lab està rebutjant sol·licituds. S'ha enviat un codi de verificació al vostre correu electrònic o telèfon; introduïu-lo a continuació.",
       "incorrect_password": "Bambu Lab va rebutjar la contrasenya. Aquesta ha de ser la contrasenya del compte de Bambu Lab, que és independent de la contrasenya de Google, Apple o Facebook. Si no en teniu cap, deixeu la contrasenya en blanc per iniciar sessió amb un codi de verificació.",
-      "saved_login_failed": "Bambu Cloud no va acceptar l'inici de sessió desat per a aquesta impressora. Trieu el núvol Bambu Lab per iniciar la sessió de nou o el mode Lan per mantenir la impressora només en una connexió local."
+      "saved_login_failed": "Bambu Cloud no va acceptar l'inici de sessió desat per a aquesta impressora. Trieu el núvol Bambu Lab per iniciar la sessió de nou o el mode Lan per mantenir la impressora només en una connexió local.",
+      "signing_invalid_archive": "Seleccioneu un nou ZIP amb exactament els tres fitxers PEM anomenats. No s'accepten fitxers addicionals, carpetes, enllaços, ZIP xifrats i fitxers de gran mida.",
+      "signing_credentials_rejected": "Les credencials van ser rebutjades. Comproveu que la clau coincideixi, que les cadenes de certificats a Bambu i que el certificat i les dades de revocació signades estiguin actuals i no revocades. Obtenir una nova exportació; l'inici de sessió del compte no pot actualitzar aquests fitxers. Les credencials existents no s'han canviat.",
+      "signing_storage_error": "L'emmagatzematge de signatura privat no es pot escriure o té propietats/permisos no segurs. Comproveu el directori d'emmagatzematge HA i, a continuació, torneu a carregar-lo.",
+      "signing_consent_required": "Es requereix consentiment explícit. Torneu a seleccionar el fitxer i confirmeu-lo o cancel·leu-lo per mantenir la vostra configuració actual.",
+      "signing_transport_required": "Seleccioneu un transport d'ordres local o al núvol.",
+      "signing_local_credentials_missing": "Les ordres locals requereixen una adreça d'impressora i un codi d'accés a la configuració de connexió. La configuració existent no s'ha canviat.",
+      "signing_cloud_credentials_missing": "Les ordres del núvol requereixen un nom d'usuari i un testimoni del núvol existents a la configuració de connexió. La configuració existent no s'ha canviat.",
+      "signing_provision_failed": "No s'ha pogut verificar el paquet de l'aplicació o la sol·licitud de credencials. Comproveu el paquet compatible i l'accés a la xarxa.",
+      "signing_entry_unavailable": "L'entrada de la impressora no està disponible. Torneu-lo a carregar i torneu-ho a provar.",
+      "signing_publication_busy": "Una publicació signada encara s'està liquidant. Torna-ho a provar quan hagi acabat.",
+      "signing_generation_changed": "Les credencials de signatura han canviat durant aquesta sol·licitud. Revisa i torna-ho a provar.",
+      "signing_unrecognized_app": "Aquest paquet d'aplicació no és la versió compatible revisada.",
+      "signing_path_not_allowed": "El paquet de l'aplicació ha d'estar en un directori permès per a Home Assistant.",
+      "signing_package_download_failed": "No s'ha pogut baixar el paquet oficial verificat. Comproveu l'accés a la xarxa i torneu-ho a provar.",
+      "signing_package_invalid": "El paquet descarregat no coincideix amb la versió revisada; no s'ha emès cap credencial."
     },
     "step": {
       "init": {
-        "description": "La configuració a través del núvol Bambu Lab és la més senzilla i ràpida. Els comptes de xarxes socials sense contrasenya no són compatibles.\n\rTambé podeu reutilitzar les credencials d'autenticació que funcionen d'altres impressores. En cas de trobar-los, es mostraran a l'adreça de correu electrònic.\n\rO podeu connectar-vos proporcionant manualment els detalls de connexió local de la impressora. Això és necessari per a una impressora en mode Lan.",
-        "data": {
-          "printer_mode": "Mode de configuració de la impressora:"
+        "title": "Configuració de Bambu Lab",
+        "menu_options": {
+          "connection": "Connexió de compte i impressora",
+          "signed_fans": "Controls de ventilador signats: configurar, renovar o reparar",
+          "signed_controls": "Controls signats: configurar, renovar o reparar"
         }
       },
       "Bambu": {
@@ -221,7 +244,8 @@
               "register_cards": "Afegiu les targetes Bambu Lab als recursos del tauler (es queden mentre qualsevol impressora ho tingui activada):"
             }
           }
-        }
+        },
+        "description": "Trieu la impressora local MQTT o Bambu Lab Cloud MQTT per al seguiment. La supervisió local pot continuar durant una interrupció del núvol. Alguns controls sense signar estan restringits quan el monitoratge local es combina amb una impressora connectada al núvol. Després de la configuració, les impressores elegibles poden utilitzar escriptures locals o al núvol autenticades configurades de manera explícita a Configura → Controls signats: configurar, renovar o reparar. Els transports de supervisió i escriptura es seleccionen de manera independent.\n\nLa integració obté l'adreça IP de la impressora del núvol Bambu Lab i comprova la connexió local per a la càmera, l'historial d'impressió i el suport de timelapse. Podeu desactivar la comprovació si la impressora no és accessible des de Home Assistant, però aquestes funcions no estaran disponibles."
       },
       "Lan": {
         "title": "Connexió a Mode LAN",
@@ -266,6 +290,75 @@
           "credential_source": "Font de la credencial:",
           "filament_inventory_interval": "Interval d'actualització de l'inventari de filaments (minuts):"
         }
+      },
+      "connection": {
+        "title": "Ajusteu la configuració de connexió",
+        "description": "La configuració a través del núvol Bambu Lab és la més senzilla i ràpida. Els comptes que inicien sessió amb Google, Apple o Facebook poden iniciar sessió amb un codi de verificació en lloc d'una contrasenya.\n\rTambé podeu reutilitzar les credencials d'autenticació que funcionen d'altres impressores. En cas de trobar-los, es mostraran a l'adreça de correu electrònic.\n\rO podeu connectar-vos proporcionant manualment els detalls de connexió local de la impressora. Això és necessari per a una impressora en mode Lan.",
+        "data": {
+          "printer_mode": "Mode de configuració de la impressora:"
+        }
+      },
+      "signed_fans": {
+        "title": "Controls de ventilador signats",
+        "description": "Activat: {enabled}. Credencials: {status}. Vàlid fins a: {expires}.\n\nL'inici de sessió del compte i el seu codi de verificació no proporcionen credencials de signatura. Aquests controls X1C experimentals opcionals necessiten una exportació privada independent. La telemetria i la càmera no la necessiten. Importar o tornar a provar no prova ni mou un ventilador.",
+        "menu_options": {
+          "signing_import": "Importa o renova les credencials",
+          "signing_retry": "Torna-ho a provar amb les credencials instal·lades",
+          "signing_disable": "Desactiva els controls dels ventiladors signats",
+          "signing_provision": "Provisió des del paquet de l'aplicació",
+          "signing_automatic": "Configura automàticament"
+        }
+      },
+      "signing_import": {
+        "data": {
+          "credential_bundle": "Exportació de signatura privada (.zip)",
+          "consent": "Soc el propietari d'aquestes credencials i habilito l'àmbit de signatura experimental seleccionat",
+          "signed_write_transport": "Transport d'ordres autenticat (local o al núvol)",
+          "automatic_signing_refresh": "Actualitzeu automàticament el certificat existent i la llista de revocació"
+        },
+        "title": "Importa o renova les credencials de signatura",
+        "description": "Obteniu una nova exportació de la vostra instal·lació de xarxa amb llicència de Bambu Studio mitjançant [BambuSlicerKeySaver]({extractor_url}). La contrasenya o el codi de correu electrònic del vostre compte no proporcionen credencials de signatura. L'actualització automàtica opcional verifica el certificat públic i les dades de revocació de la clau existent; la disponibilitat no està garantida.\n\nPengeu un ZIP que només contingui slicer_key.pem, slicer_cert.pem i slicer_crl.pem a l'arrel (com a màxim 1 MiB ZIP, 256 KiB per fitxer). No inclogueu fitxes de compte ni rebuts de compatibilitat. Utilitzeu una connexió HA xifrada i de confiança.\n\nEls tres fitxers han de passar les comprovacions de signatura, emissor, coincidència de claus, caducitat i revocació. Es rebutgen les dades de revocació del proveïdor caducades; si una nova exportació no està disponible, manteniu els controls desactivats. Una importació rebutjada deixa les credencials existents sense canvis. Vegeu [configuració i limitacions]({docs_url})."
+      },
+      "signing_retry": {
+        "data": {
+          "consent": "Activeu l'àmbit de signatura experimental seleccionat amb aquestes credencials",
+          "signed_write_transport": "Transport d'ordres autenticat (local o al núvol)",
+          "automatic_signing_refresh": "Actualitzeu automàticament el certificat existent i la llista de revocació"
+        },
+        "title": "Torna a provar la configuració de signatura",
+        "description": "Torneu a carregar aquesta entrada de la impressora i restabliu la sessió de signatura mitjançant les credencials instal·lades. No s'envia ni es reprodueix cap ordre del ventilador. L'actualització automàtica pot actualitzar el certificat públic i les dades de revocació de la clau existent quan estigui disponible. Utilitzeu Importa o renova si cal una nova clau. La impressora ha d'estar en línia; La recàrrega correcta no és una prova d'acceptació del dispositiu."
+      },
+      "signing_disable": {
+        "title": "Desactiva els controls signats",
+        "description": "Desactiveu els dos àmbits de signatura immediatament i torneu a carregar. Les credencials romanen emmagatzemades de manera privada. No s'envia cap ordre d'impressora."
+      },
+      "signed_controls": {
+        "menu_options": {
+          "signing_import": "Importa o renova les credencials",
+          "signing_retry": "Torneu a provar o canvieu el transport d'escriptura",
+          "signing_disable": "Desactiva tots els controls signats",
+          "signing_provision": "Provisió des del paquet de l'aplicació",
+          "signing_automatic": "Configura automàticament"
+        },
+        "title": "Controls experimentals signats",
+        "description": "Activat: {enabled}. Credencials: {status}. Vàlid fins a: {expires}.\n\nTrieu ordres locals o al núvol autenticades independentment de la connexió de supervisió existent. Les ordres locals requereixen l'adreça de la impressora i el codi d'accés; Les ordres del núvol requereixen el nom d'usuari i el testimoni del compte existent. La configuració no canvia el mode d'impressora ni desactiva Bambu Handy. Els controls admesos inclouen ventiladors, temperatures, operacions d'impressió i assecat AMS. El funcionament físic de X2D no està verificat. L'inici de sessió del compte no proporciona credencials de signatura. Importar o tornar a intentar-ho no envia ordres de control."
+      },
+      "signing_provision": {
+        "data": {
+          "consent": "Autoritzo l'emissió de credencials i la renovació automàtica d'aquests controls experimentals",
+          "signed_write_transport": "Transport d'ordres autenticat (local o al núvol)",
+          "app_package_path": "Camí del servidor Home Assistant al vostre APK d'Android Bambu Handy"
+        },
+        "title": "Proporcioneu credencials de signatura",
+        "description": "Proporcioneu el camí absolut al vostre propi APK d'Android Bambu Handy revisat a l'amfitrió Home Assistant, en un directori permès. Això verifica el paquet exacte compatible i sol·licita una credencial de signatura de Bambu; no s'accepta una versió diferent. La renovació reutilitza material d'arrencada privat emmagatzemat amb les credencials de signatura. No s'envia cap comanda de control de la impressora. Utilitzeu una connexió encriptada de confiança de l'Assistent de casa."
+      },
+      "signing_automatic": {
+        "data": {
+          "consent": "Autoritzo l'emissió de credencials i la renovació automàtica d'aquests controls experimentals",
+          "signed_write_transport": "Transport d'ordres autenticat (local o al núvol)"
+        },
+        "title": "Configura la signatura automàticament",
+        "description": "Baixa i verifica el paquet oficial de Bambu Handy revisat, i després sol·licita credencials de signatura de Bambu. Això pot trigar uns quants minuts. No s'executa cap ordre d'inici de sessió al compte ni d'impressora. El fitxer baixat s'elimina i el material de renovació privat es conserva."
       }
     }
   },
@@ -1326,6 +1419,15 @@
         "state": {
           "none": "Cap"
         }
+      },
+      "ams_drying_telemetry": {
+        "name": "Telemetria d'assecat"
+      },
+      "account_filament_reels": {
+        "name": "Bobines de filament"
+      },
+      "account_filament_reel": {
+        "name": "Roda {reel_id} restant"
       }
     },
     "camera": {
@@ -1381,10 +1483,12 @@
       "description": "{device} té la visualització en directe desactivada a la configuració de la impressora. Activeu-ho per utilitzar les funcions de la càmera."
     },
     "mqtt_encryption_enabled": {
-      "title": "Encriptació MQTT habilitat"
+      "title": "Encriptació MQTT habilitat",
+      "description": "{device} requereix ordres MQTT autenticades, de manera que els controls d'impressió sense signar no estan disponibles; la telemetria i la llum de cambra continuen disponibles. Per a les impressores X1C, X2D i A1 compatibles, configureu els controls experimentals Signed i seleccioneu explícitament les escriptures locals o al núvol. La vostra connexió de monitorització i Bambu Handy poden continuar en ús. La compatibilitat del dispositiu no està verificada. Per a altres models, consulteu la [documentació d'integració]({docs_url})."
     },
     "hybrid_mode_blocking": {
-      "title": "Control de blocs de connexió híbrid"
+      "title": "Control de blocs de connexió híbrid",
+      "description": "{device} utilitza la monitorització local MQTT mentre està connectat al núvol. En aquest mode, es poden restringir els controls sense signar, com ara la configuració de la temperatura i la reimpressió de l'historial. Per a les impressores X1C, X2D i A1 compatibles, configureu els controls de signat experimentals i seleccioneu explícitament les escriptures locals o al núvol mantenint la supervisió local i Bambu Handy. La compatibilitat del dispositiu no està verificada. Per a altres models, consulteu la [documentació d'integració]({docs_url})."
     },
     "access_code_rejected": {
       "title": "Codi d'accés rebutjat",
@@ -1393,6 +1497,100 @@
     "file_cache_not_persistent": {
       "title": "La carpeta multimèdia no està en emmagatzematge persistent",
       "description": "La carpeta multimèdia de Home Assistant `{media_dir}` no es troba en un volum muntat, de manera que qualsevol cosa que hi hagi es perd quan es recrea el contenidor, per exemple, per actualitzar Home Assistant. Per tant, el fitxer d'impressió de Bambu Lab i la memòria cau de timelapse es mantenen a `{cache_dir}`, on no es mostra al navegador multimèdia i s'inclou a les còpies de seguretat de configuració.\n\nPer mantenir la memòria cau a la carpeta multimèdia, assigneu `{media_dir}` a una carpeta de l'amfitrió (per a Docker, afegiu un volum com ara `-v /path/on/host:{media_dir}`) i reinicieu Home Assistant. La memòria cau es mou allà automàticament i aquest missatge s'esborra."
+    },
+    "printer_not_on_account": {
+      "title": "{name} ja no és al vostre compte de Bambu",
+      "description": "La impressora {name} ({serial}) no estava a la llista d'impressores del vostre compte Bambu. Si l'heu eliminat del compte, suprimiu-ne l'entrada de la integració de Bambu Lab. Si encara és vostre, comproveu que estigui vinculat al mateix compte."
+    },
+    "signing_credentials": {
+      "fix_flow": {
+        "step": {
+          "signed_fans": {
+            "menu_options": {
+              "signing_import": "Importa o renova les credencials",
+              "signing_retry": "Torna-ho a provar amb les credencials instal·lades",
+              "signing_disable": "Desactiva els controls dels ventiladors signats",
+              "signing_provision": "Provisió des del paquet de l'aplicació",
+              "signing_automatic": "Configura automàticament"
+            },
+            "title": "Controls de ventilador signats",
+            "description": "Activat: {enabled}. Credencials: {status}. Vàlid fins a: {expires}.\n\nL'inici de sessió del compte i el seu codi de verificació no proporcionen credencials de signatura. Aquests controls X1C experimentals opcionals necessiten una exportació privada independent. La telemetria i la càmera no la necessiten. Importar o tornar a provar no prova ni mou un ventilador."
+          },
+          "signing_import": {
+            "data": {
+              "credential_bundle": "Exportació de signatura privada (.zip)",
+              "consent": "Soc el propietari d'aquestes credencials i habilito l'àmbit de signatura experimental seleccionat",
+              "signed_write_transport": "Transport d'ordres autenticat (local o al núvol)",
+              "automatic_signing_refresh": "Actualitzeu automàticament el certificat existent i la llista de revocació"
+            },
+            "title": "Importa o renova les credencials de signatura",
+            "description": "Obteniu una nova exportació de la vostra instal·lació de xarxa amb llicència de Bambu Studio mitjançant [BambuSlicerKeySaver]({extractor_url}). La contrasenya o el codi de correu electrònic del vostre compte no proporcionen credencials de signatura. L'actualització automàtica opcional verifica el certificat públic i les dades de revocació de la clau existent; la disponibilitat no està garantida.\n\nPengeu un ZIP que només contingui slicer_key.pem, slicer_cert.pem i slicer_crl.pem a l'arrel (com a màxim 1 MiB ZIP, 256 KiB per fitxer). No inclogueu fitxes de compte ni rebuts de compatibilitat. Utilitzeu una connexió HA xifrada i de confiança.\n\nEls tres fitxers han de passar les comprovacions de signatura, emissor, coincidència de claus, caducitat i revocació. Es rebutgen les dades de revocació del proveïdor caducades; si una nova exportació no està disponible, manteniu els controls desactivats. Una importació rebutjada deixa les credencials existents sense canvis. Vegeu [configuració i limitacions]({docs_url})."
+          },
+          "signing_retry": {
+            "data": {
+              "consent": "Activeu l'àmbit de signatura experimental seleccionat amb aquestes credencials",
+              "signed_write_transport": "Transport d'ordres autenticat (local o al núvol)",
+              "automatic_signing_refresh": "Actualitzeu automàticament el certificat existent i la llista de revocació"
+            },
+            "title": "Torna a provar la configuració de signatura",
+            "description": "Torneu a carregar aquesta entrada de la impressora i restabliu la sessió de signatura mitjançant les credencials instal·lades. No s'envia ni es reprodueix cap ordre del ventilador. L'actualització automàtica pot actualitzar el certificat públic i les dades de revocació de la clau existent quan estigui disponible. Utilitzeu Importa o renova si cal una nova clau. La impressora ha d'estar en línia; La recàrrega correcta no és una prova d'acceptació del dispositiu."
+          },
+          "signing_disable": {
+            "title": "Desactiva els controls signats",
+            "description": "Desactiveu els dos àmbits de signatura immediatament i torneu a carregar. Les credencials romanen emmagatzemades de manera privada. No s'envia cap ordre d'impressora."
+          },
+          "signed_controls": {
+            "menu_options": {
+              "signing_import": "Importa o renova les credencials",
+              "signing_retry": "Torneu a provar o canvieu el transport d'escriptura",
+              "signing_disable": "Desactiva tots els controls signats",
+              "signing_provision": "Provisió des del paquet de l'aplicació",
+              "signing_automatic": "Configura automàticament"
+            },
+            "title": "Controls experimentals signats",
+            "description": "Activat: {enabled}. Credencials: {status}. Vàlid fins a: {expires}.\n\nTrieu ordres locals o al núvol autenticades independentment de la connexió de supervisió existent. Les ordres locals requereixen l'adreça de la impressora i el codi d'accés; Les ordres del núvol requereixen el nom d'usuari i el testimoni del compte existent. La configuració no canvia el mode d'impressora ni desactiva Bambu Handy. Els controls admesos inclouen ventiladors, temperatures, operacions d'impressió i assecat AMS. El funcionament físic de X2D no està verificat. L'inici de sessió del compte no proporciona credencials de signatura. Importar o tornar a intentar-ho no envia ordres de control."
+          },
+          "signing_provision": {
+            "data": {
+              "consent": "Autoritzo l'emissió de credencials i la renovació automàtica d'aquests controls experimentals",
+              "signed_write_transport": "Transport d'ordres autenticat (local o al núvol)",
+              "app_package_path": "Camí del servidor Home Assistant al vostre APK d'Android Bambu Handy"
+            },
+            "title": "Proporcioneu credencials de signatura",
+            "description": "Proporcioneu el camí absolut al vostre propi APK d'Android Bambu Handy revisat a l'amfitrió Home Assistant, en un directori permès. Això verifica el paquet exacte compatible i sol·licita una credencial de signatura de Bambu; no s'accepta una versió diferent. La renovació reutilitza material d'arrencada privat emmagatzemat amb les credencials de signatura. No s'envia cap comanda de control de la impressora. Utilitzeu una connexió encriptada de confiança de l'Assistent de casa."
+          },
+          "signing_automatic": {
+            "data": {
+              "consent": "Autoritzo l'emissió de credencials i la renovació automàtica d'aquests controls experimentals",
+              "signed_write_transport": "Transport d'ordres autenticat (local o al núvol)"
+            },
+            "title": "Configura la signatura automàticament",
+            "description": "Baixa i verifica el paquet oficial de Bambu Handy revisat, i després sol·licita credencials de signatura de Bambu. Això pot trigar uns quants minuts. No s'executa cap ordre d'inici de sessió al compte ni d'impressora. El fitxer baixat s'elimina i el material de renovació privat es conserva."
+          }
+        },
+        "error": {
+          "signing_invalid_archive": "Seleccioneu un nou ZIP amb exactament els tres fitxers PEM anomenats. No s'accepten fitxers addicionals, carpetes, enllaços, ZIP xifrats i fitxers de gran mida.",
+          "signing_credentials_rejected": "Les credencials van ser rebutjades. Comproveu que la clau coincideixi, que les cadenes de certificats a Bambu i que el certificat i les dades de revocació signades estiguin actuals i no revocades. Obtenir una nova exportació; l'inici de sessió del compte no pot actualitzar aquests fitxers. Les credencials existents no s'han canviat.",
+          "signing_storage_error": "L'emmagatzematge de signatura privat no es pot escriure o té propietats/permisos no segurs. Comproveu el directori d'emmagatzematge HA i, a continuació, torneu a carregar-lo.",
+          "signing_consent_required": "Es requereix consentiment explícit. Torneu a seleccionar el fitxer i confirmeu-lo o cancel·leu-lo per mantenir la vostra configuració actual.",
+          "signing_transport_required": "Seleccioneu un transport d'ordres local o al núvol.",
+          "signing_local_credentials_missing": "Les ordres locals requereixen una adreça d'impressora i un codi d'accés a la configuració de connexió. La configuració existent no s'ha canviat.",
+          "signing_cloud_credentials_missing": "Les ordres del núvol requereixen un nom d'usuari i un testimoni del núvol existents a la configuració de connexió. La configuració existent no s'ha canviat.",
+          "signing_provision_failed": "No s'ha pogut verificar el paquet de l'aplicació o la sol·licitud de credencials. Comproveu el paquet compatible i l'accés a la xarxa.",
+          "signing_entry_unavailable": "L'entrada de la impressora no està disponible. Torneu-lo a carregar i torneu-ho a provar.",
+          "signing_publication_busy": "Una publicació signada encara s'està liquidant. Torna-ho a provar quan hagi acabat.",
+          "signing_generation_changed": "Les credencials de signatura han canviat durant aquesta sol·licitud. Revisa i torna-ho a provar.",
+          "signing_unrecognized_app": "Aquest paquet d'aplicació no és la versió compatible revisada.",
+          "signing_path_not_allowed": "El paquet de l'aplicació ha d'estar en un directori permès per a Home Assistant.",
+          "signing_package_download_failed": "No s'ha pogut baixar el paquet oficial verificat. Comproveu l'accés a la xarxa i torneu-ho a provar.",
+          "signing_package_invalid": "El paquet descarregat no coincideix amb la versió revisada; no s'ha emès cap credencial."
+        },
+        "abort": {
+          "signing_unsupported": "Aquest àmbit requereix X1C, X2D o A1 per als controls, o X1C per a l'àmbit del ventilador heretat.",
+          "signing_reload_failed": "La configuració s'ha desat, però la integració de la impressora no s'ha pogut tornar a carregar. Comproveu els registres de Home Assistant i torneu-ho a provar. La signatura desactivada es manté bloquejada; no s'ha enviat cap ordre del ventilador."
+        }
+      },
+      "title": "Els controls signats necessiten atenció"
     }
   }
 }

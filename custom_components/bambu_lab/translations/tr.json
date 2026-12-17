@@ -12,7 +12,8 @@
       "event_printer_error_cleared": "HMS hatası giderildi",
       "event_printer_missing_sdcard": "SD kart takılı değil",
       "event_timelapse_downloaded": "Hızlandırılmış çekim indirildi",
-      "event_active_tray_changed": "Etkin tepsi değiştirildi"
+      "event_active_tray_changed": "Etkin tepsi değiştirildi",
+      "event_print_paused": "Yazdırma duraklatıldı"
     }
   },
   "config": {
@@ -116,7 +117,8 @@
               "register_cards": "Bambu Lab kartlarını kontrol paneli kaynaklarına ekleyin (herhangi bir yazıcıda bu özellik açık olduğu sürece kartlar kalır):"
             }
           }
-        }
+        },
+        "description": "İzleme için yerel yazıcı MQTT'yi veya Bambu Lab bulut MQTT'yi seçin. Bulut kesintisi sırasında yerel izleme devam edebilir. Yerel izleme buluta bağlı bir yazıcıyla birleştirildiğinde bazı imzasız kontroller kısıtlanır. Kurulumdan sonra uygun yazıcılar, Yapılandır → İmzalı kontroller: kurulum, yenileme veya onarım altında açıkça yapılandırılmış, kimliği doğrulanmış yerel veya bulut yazma işlemlerini ayrı ayrı kullanabilir. İzleme ve yazma aktarımları bağımsız olarak seçilir.\n\nEntegrasyon, yazıcının IP adresini Bambu Lab bulutundan alır ve kamera, yazdırma geçmişi ve hızlandırılmış destek için yerel bağlantıyı kontrol eder. Yazıcıya Home Assistant'tan erişilemiyorsa kontrolü devre dışı bırakabilirsiniz ancak bu özellikler kullanılamayacaktır."
       },
       "Lan": {
         "title": "LAN modu bağlantısı",
@@ -139,9 +141,11 @@
               "register_cards": "Bambu Lab kartlarını kontrol paneli kaynaklarına ekleyin (herhangi bir yazıcıda bu özellik açık olduğu sürece kartlar kalır):"
             }
           }
-        }
+        },
+        "description": "Lütfen yerel yazıcınızın IP adresini, seri numarasını ve erişim kodunu belirtin. Erişim kodunu yazıcı ekranındaki ağ ayarlarında (WLAN) bulabilirsiniz. Seri numarasını (SN) cihaz ayarlarında bulabilirsiniz.\n\nBir X1C eklendikten sonra isteğe bağlı imzalı fan kontrollerinin, Yapılandır → İmzalı fan kontrolleri altında kendi ayarları bulunur. Hesap girişi tek başına bunları etkinleştirmez."
       }
-    }
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "abort": {
@@ -150,7 +154,9 @@
       "cloudflare": "Cloudflare bağlantı girişimini engelledi.",
       "curl_unavailable": "curl_cffi kütüphanesi kullanılamıyor.",
       "no_working_credentials": "Bu hesap için çalışan Bambu Cloud yazıcı kimlik bilgileri bulunmuyor.",
-      "no_ams": "Bu yazıcıda henüz AMS algılanmadı. Yazıcının bağlanmasını ve AMS ünitelerini bildirmesini bekleyin, ardından yeniden deneyin."
+      "no_ams": "Bu yazıcıda henüz AMS algılanmadı. Yazıcının bağlanmasını ve AMS ünitelerini bildirmesini bekleyin, ardından yeniden deneyin.",
+      "signing_unsupported": "Bu kapsam, kontroller için X1C, X2D veya A1'i veya eski fan kapsamı için X1C'yi gerektirir.",
+      "signing_reload_failed": "Ayarlar kaydedildi ancak yazıcı entegrasyonu yeniden yüklenemedi. Ev Asistanı günlüklerini kontrol edin ve yeniden deneyin. Devre dışı bırakılan imzalama engellenmiş olarak kalır; fan komutu gönderilmedi."
     },
     "error": {
       "cannot_connect": "Bağlantı kurulamadı",
@@ -174,7 +180,22 @@
       "code_incorrect": "Doğrulama kodu hatalı. Lütfen yeniden girin.",
       "tfaCode": "İki faktörlü kimlik doğrulama (2FA) kodu gerekiyor. Lütfen kodu girin.",
       "tfa_csrf_fallback": "Bambu Lab'ın iki faktörlü kimlik doğrulama uç noktası şu anda istekleri reddediyor. Bunun yerine e-postanıza veya telefonunuza bir doğrulama kodu gönderildi. Lütfen kodu aşağıya girin.",
-      "saved_login_failed": "Bambu Cloud, bu yazıcı için kayıtlı oturum açma bilgilerini kabul etmedi. Tekrar oturum açmak için Bambu Lab bulutunu veya yazıcıyı yalnızca yerel bağlantıda tutmak için Lan Modunu seçin."
+      "saved_login_failed": "Bambu Cloud, bu yazıcı için kayıtlı oturum açma bilgilerini kabul etmedi. Tekrar oturum açmak için Bambu Lab bulutunu veya yazıcıyı yalnızca yerel bağlantıda tutmak için Lan Modunu seçin.",
+      "signing_invalid_archive": "Tam olarak adlandırılmış üç PEM dosyasını içeren yeni bir ZIP seçin. Ekstra dosyalar, klasörler, bağlantılar, şifrelenmiş ZIP'ler ve büyük boyutlu dosyalar kabul edilmez.",
+      "signing_credentials_rejected": "Kimlik bilgileri reddedildi. Anahtar eşleşmelerinin, Bambu'ya olan sertifika zincirlerinin ve sertifikanın ve imzalı iptal verilerinin güncel olduğunu ve iptal edilmediğini kontrol edin. Yeni bir ihracat elde edin; hesap girişi bu dosyaları yenileyemez. Mevcut kimlik bilgileri değiştirilmedi.",
+      "signing_storage_error": "Özel imzalama depolama alanı yazılabilir değil veya güvenli olmayan sahipliğe/izinlere sahip. HA depolama dizinini kontrol edin ve ardından tekrar yükleyin.",
+      "signing_consent_required": "Açık rıza gereklidir. Dosyayı tekrar seçin ve onaylayın veya geçerli ayarlarınızı korumak için iptal edin.",
+      "signing_transport_required": "Yerel veya bulut komut aktarımını seçin.",
+      "signing_local_credentials_missing": "Yerel komutlar, bağlantı ayarlarında bir yazıcı adresi ve erişim kodu gerektirir. Mevcut ayarlar değiştirilmedi.",
+      "signing_cloud_credentials_missing": "Bulut komutları, bağlantı ayarlarında mevcut bir bulut kullanıcı adını ve belirtecini gerektirir. Mevcut ayarlar değiştirilmedi.",
+      "signing_provision_failed": "Uygulama paketi veya kimlik bilgisi isteği doğrulanamadı. Desteklenen paketi ve ağ erişimini kontrol edin.",
+      "signing_entry_unavailable": "Yazıcı girişi kullanılamıyor. Yeniden yükleyin ve tekrar deneyin.",
+      "signing_publication_busy": "İmzalı bir yayın hâlâ yerleşme aşamasındadır. Bittiğinde tekrar deneyin.",
+      "signing_generation_changed": "Bu istek sırasında imzalama kimlik bilgileri değişti. İnceleyin ve tekrar deneyin.",
+      "signing_unrecognized_app": "Bu uygulama paketi, incelenen desteklenen sürüm değil.",
+      "signing_path_not_allowed": "Uygulama paketinin Ev Asistanının izin verdiği bir dizinde olması gerekir.",
+      "signing_package_download_failed": "Doğrulanan resmi paket indirilemedi. Ağ erişimini kontrol edin ve tekrar deneyin.",
+      "signing_package_invalid": "İndirilen paket, incelenen sürümle eşleşmedi; herhangi bir kimlik belgesi verilmedi."
     },
     "step": {
       "ams_heater": {
@@ -182,9 +203,11 @@
         "description": "SUNLU AMS Heater ve EIBOS Series X (Dyas/Tetras) gibi sonradan eklenen AMS ısıtıcıları ve kurutucularının ağ bağlantısı yoktur. Bu nedenle Home Assistant, bu cihazları bağlı oldukları akıllı prizi açıp kapatarak kontrol eder.\n\nIsıtıcı takılı olan her AMS için ilgili prizi seçin veya alanı boş bırakın. Bağlanan her AMS için ısıtıcı kurutma modu, ısıtıcı gücü, nem eşiği, sıcaklık kesme sınırı ve çalışma süresi sınırı varlıkları oluşturulur.\n\nPriz açıldığında kurutmanın başlaması için ısıtıcının veya kurutucunun kendi ayarlarından, elektrik verildiğinde ısıtmaya başlayacak şekilde yapılandırın."
       },
       "init": {
-        "description": "Bambu Lab bulutu üzerinden yapılandırma en kolay ve en hızlı yöntemdir. Google, Apple veya Facebook ile giriş yapılan hesaplarda parola yerine doğrulama koduyla oturum açılabilir.\n\rDiğer yazıcılarda kullanılan geçerli kimlik bilgilerini de yeniden kullanabilirsiniz. Bu bilgiler bulunursa e-posta adreslerine göre listelenir.\n\rAlternatif olarak yazıcının yerel bağlantı bilgilerini elle girerek bağlanabilirsiniz. LAN modundaki yazıcılarda bu yöntem gereklidir.",
-        "data": {
-          "printer_mode": "Yazıcı yapılandırma modu:"
+        "title": "Bambu Laboratuvarı ayarları",
+        "menu_options": {
+          "connection": "Hesap ve yazıcı bağlantısı",
+          "signed_fans": "İmzalı fan kontrolleri: kurulum, yenileme veya onarım",
+          "signed_controls": "İmzalı kontroller: kurulum, yenileme veya onarım"
         }
       },
       "makerworld": {
@@ -242,7 +265,8 @@
               "register_cards": "Bambu Lab kartlarını kontrol paneli kaynaklarına ekleyin (herhangi bir yazıcıda bu özellik açık olduğu sürece kartlar kalır):"
             }
           }
-        }
+        },
+        "description": "İzleme için yerel yazıcı MQTT'yi veya Bambu Lab bulut MQTT'yi seçin. Bulut kesintisi sırasında yerel izleme devam edebilir. Yerel izleme buluta bağlı bir yazıcıyla birleştirildiğinde bazı imzasız kontroller kısıtlanır. Kurulumdan sonra uygun yazıcılar, Yapılandır → İmzalı kontroller: kurulum, yenileme veya onarım altında açıkça yapılandırılmış, kimliği doğrulanmış yerel veya bulut yazma işlemlerini ayrı ayrı kullanabilir. İzleme ve yazma aktarımları bağımsız olarak seçilir.\n\nEntegrasyon, yazıcının IP adresini Bambu Lab bulutundan alır ve kamera, yazdırma geçmişi ve hızlandırılmış destek için yerel bağlantıyı kontrol eder. Yazıcıya Home Assistant'tan erişilemiyorsa kontrolü devre dışı bırakabilirsiniz ancak bu özellikler kullanılamayacaktır."
       },
       "Lan": {
         "title": "LAN modu bağlantısı",
@@ -265,6 +289,75 @@
               "register_cards": "Bambu Lab kartlarını kontrol paneli kaynaklarına ekleyin (herhangi bir yazıcıda bu özellik açık olduğu sürece kartlar kalır):"
             }
           }
+        }
+      },
+      "connection": {
+        "title": "Bağlantı ayarlarını düzenleyin",
+        "description": "Bambu Lab bulutu aracılığıyla yapılandırma en basit ve en hızlıdır. Google, Apple veya Facebook ile giriş yapan hesaplar şifre yerine doğrulama koduyla giriş yapabilir.\n\rAyrıca diğer yazıcılardaki çalışan kimlik doğrulama bilgilerini de yeniden kullanabilirsiniz. Bulunursa bunlar e-posta adresine göre listelenecektir.\n\rVeya yazıcının yerel bağlantı ayrıntılarını manuel olarak sağlayarak bağlanabilirsiniz. Bu, Lan Modundaki bir yazıcı için gereklidir.",
+        "data": {
+          "printer_mode": "Yazıcı yapılandırma modu:"
+        }
+      },
+      "signed_fans": {
+        "title": "İmzalı fan kontrolleri",
+        "description": "Etkin: {enabled}. Kimlik bilgileri: {status}. Şu tarihe kadar geçerlidir: {expires}.\n\nHesap girişi ve doğrulama kodu, imzalama kimlik bilgileri sağlamaz. Bu isteğe bağlı, deneysel X1C kontrollerinin ayrı bir özel dışa aktarıma ihtiyacı vardır. Telemetri ve kameranın buna ihtiyacı yoktur. İçe aktarma veya yeniden deneme, fanı test etmez veya hareket ettirmez.",
+        "menu_options": {
+          "signing_import": "Kimlik bilgilerini içe aktarın veya yenileyin",
+          "signing_retry": "Yüklü kimlik bilgileriyle yeniden deneyin",
+          "signing_disable": "İmzalı fan kontrollerini devre dışı bırak",
+          "signing_provision": "Uygulama paketinizden provizyon",
+          "signing_automatic": "Otomatik olarak ayarla"
+        }
+      },
+      "signing_import": {
+        "title": "İmzalama kimlik bilgilerini içe aktarın veya yenileyin",
+        "description": "[BambuSlicerKeySaver]({extractor_url}) kullanarak kendi lisanslı Bambu Studio ağ kurulumunuzdan yeni bir dışa aktarma elde edin. Hesap şifreniz veya e-posta kodunuz imzalama kimlik bilgilerini sağlamıyor. İsteğe bağlı otomatik yenileme, mevcut anahtar için genel sertifikayı ve iptal verilerini kontrol eder; kullanılabilirliği garanti edilmez.\n\nKökünde yalnızca dilimleyici_key.pem, dilimleyici_cert.pem ve dilimleyici_crl.pem içeren bir ZIP yükleyin (dosya başına maksimum 1 MiB ZIP, 256 KiB). Hesap belirteçlerini veya uyumluluk makbuzlarını eklemeyin. Güvenilir, şifrelenmiş bir HA bağlantısı kullanın.\n\nHer üç dosyanın da imza, veren kuruluş, anahtar eşleşmesi, geçerlilik sonu ve iptal kontrollerinden geçmesi gerekir. Süresi dolmuş satıcı iptal verileri reddedilir; yeni bir dışa aktarma mevcut değilse kontrolleri devre dışı bırakın. Reddedilen bir içe aktarma, mevcut kimlik bilgilerini değiştirmeden bırakır. Bkz. [kurulum ve sınırlamalar]({docs_url}).",
+        "data": {
+          "credential_bundle": "Özel imzalamayı dışa aktarma (.zip)",
+          "consent": "Bu kimlik bilgilerine sahibim ve seçilen deneysel imzalama kapsamını etkinleştiriyorum",
+          "signed_write_transport": "Kimliği doğrulanmış komut aktarımı (yerel veya bulut)",
+          "automatic_signing_refresh": "Mevcut sertifikayı ve iptal listesini otomatik olarak yenile"
+        }
+      },
+      "signing_retry": {
+        "title": "İmzalama kurulumunu yeniden deneyin",
+        "description": "Bu yazıcı girişini yeniden yükleyin ve yüklü kimlik bilgilerini kullanarak imzalama oturumunu yeniden oluşturun. Hiçbir fan komutu gönderilmez veya tekrarlanmaz. Otomatik yenileme, mevcut olduğunda mevcut anahtar için genel sertifikayı ve iptal verilerini güncelleyebilir. Yeni bir anahtar gerekiyorsa İçe Aktar veya Yenile seçeneğini kullanın. Yazıcı çevrimiçi olmalıdır; Başarılı yeniden yükleme cihazın kabul edildiğinin kanıtı değildir.",
+        "data": {
+          "consent": "Seçilen deneysel imzalama kapsamını bu kimlik bilgileriyle etkinleştirin",
+          "signed_write_transport": "Kimliği doğrulanmış komut aktarımı (yerel veya bulut)",
+          "automatic_signing_refresh": "Mevcut sertifikayı ve iptal listesini otomatik olarak yenile"
+        }
+      },
+      "signing_disable": {
+        "title": "İmzalı kontrolleri devre dışı bırak",
+        "description": "Her iki imzalama kapsamını da hemen devre dışı bırakın ve yeniden yükleyin. Kimlik bilgileri özel olarak depolanır. Hiçbir yazıcı komutu gönderilmez."
+      },
+      "signed_controls": {
+        "title": "Deneysel imzalı kontroller",
+        "description": "Etkin: {enabled}. Kimlik bilgileri: {status}. Şu tarihe kadar geçerlidir: {expires}.\n\nMevcut izleme bağlantısından bağımsız olarak kimliği doğrulanmış yerel veya bulut komutlarını seçin. Yerel komutlar, yazıcı adresini ve erişim kodunu gerektirir; bulut komutları mevcut hesap kullanıcı adını ve jetonunu gerektirir. Kurulum, yazıcı modunu değiştirmez veya Bambu Handy'yi devre dışı bırakmaz. Desteklenen kontroller arasında fanlar, sıcaklıklar, yazdırma işlemleri ve AMS kurutma yer alır. X2D'nin fiziksel çalışması doğrulanmadı. Hesap girişi imzalama kimlik bilgileri sağlamaz. İçe aktarma veya yeniden deneme, hiçbir kontrol komutu göndermez.",
+        "menu_options": {
+          "signing_import": "Kimlik bilgilerini içe aktarın veya yenileyin",
+          "signing_retry": "Yazma aktarımını yeniden deneyin veya değiştirin",
+          "signing_disable": "İmzalı tüm kontrolleri devre dışı bırak",
+          "signing_provision": "Uygulama paketinizden provizyon",
+          "signing_automatic": "Otomatik olarak ayarla"
+        }
+      },
+      "signing_provision": {
+        "title": "İmzalama kimlik bilgilerini sağlayın",
+        "description": "İzin verilen bir dizinde, Ev Asistanı ana bilgisayarında incelenen Bambu Handy Android APK'nızın tam yolunu sağlayın. Bu, tam olarak desteklenen paketi doğrular ve Bambu'dan bir imzalama kimlik bilgisi ister; farklı bir versiyon kabul edilmez. Yenileme, imzalama kimlik bilgileriyle depolanan özel önyükleme malzemesini yeniden kullanır. Yazıcı kontrol komutu gönderilmiyor. Güvenilir, şifreli bir Ev Asistanı bağlantısı kullanın.",
+        "data": {
+          "consent": "Bu deneysel kontroller için kimlik bilgilerinin verilmesine ve otomatik olarak yenilenmesine izin veriyorum",
+          "signed_write_transport": "Kimliği doğrulanmış komut aktarımı (yerel veya bulut)",
+          "app_package_path": "Bambu Handy Android APK'nızın Home Assistant sunucu yolu"
+        }
+      },
+      "signing_automatic": {
+        "title": "İmzalamayı otomatik olarak ayarla",
+        "description": "İncelenen resmi Bambu Handy paketini indirip doğrular, ardından Bambu'dan imzalama kimlik bilgilerini ister. Bu birkaç dakika sürebilir. Hesapta oturum açma veya yazıcı komutu gerçekleştirilmez. İndirilen dosya kaldırılır ve özel yenileme materyali korunur.",
+        "data": {
+          "consent": "Bu deneysel kontroller için kimlik bilgilerinin verilmesine ve otomatik olarak yenilenmesine izin veriyorum",
+          "signed_write_transport": "Kimliği doğrulanmış komut aktarımı (yerel veya bulut)"
         }
       }
     }
@@ -1326,6 +1419,15 @@
         "state": {
           "none": "Hiçbiri"
         }
+      },
+      "ams_drying_telemetry": {
+        "name": "Kurutma telemetrisi"
+      },
+      "account_filament_reels": {
+        "name": "Filament makaraları"
+      },
+      "account_filament_reel": {
+        "name": "{reel_id} makara kaldı"
       }
     },
     "camera": {
@@ -1385,14 +1487,110 @@
       "description": "{device} cihazında LAN Only Liveview kapalı olduğundan Home Assistant kameraya erişemiyor. Yazıcının dokunmatik ekranında Ayarlar bölümünü açın ve **LAN Only Liveview** seçeneğini etkinleştirin (modele bağlı olarak Ağ veya LAN Only sayfasında bulunur). LAN Only modunun kendisini açmanız gerekmez; böylece Bambu Handy uygulaması ev dışındayken de çalışmaya devam eder. Yazıcı canlı görüntünün açık olduğunu bildirdiğinde bu mesaj otomatik olarak kaybolur."
     },
     "mqtt_encryption_enabled": {
-      "title": "MQTT şifrelemesi etkin"
+      "title": "MQTT şifrelemesi etkin",
+      "description": "{device} kimliği doğrulanmış MQTT komutları gerektirdiğinden imzasız yazdırma kontrolleri kullanılamaz; telemetri ve oda ışığı kullanılabilir durumda kalır. Desteklenen X1C, X2D ve A1 yazıcılar için deneysel İmzalı kontrolleri yapılandırın ve yerel veya bulut yazma işlemlerini açıkça seçin. İzleme bağlantınız ve Bambu Handy kullanımda kalabilir. Cihaz uyumluluğu doğrulanmadı. Diğer modeller için [entegrasyon belgelerine]({docs_url}) bakın."
     },
     "hybrid_mode_blocking": {
-      "title": "Hibrit bağlantı kontrolü engelliyor"
+      "title": "Hibrit bağlantı kontrolü engelliyor",
+      "description": "{device}, buluta bağlıyken yerel MQTT izlemeyi kullanır. Bu modda sıcaklık ayarları ve geçmişten yeniden yazdırma gibi imzasız kontroller kısıtlanabilir. Desteklenen X1C, X2D ve A1 yazıcılar için deneysel İmzalı kontrolleri yapılandırın ve yerel izlemeyi ve Bambu Handy'yi korurken yerel veya bulut yazma işlemlerini açıkça seçin. Cihaz uyumluluğu doğrulanmadı. Diğer modeller için [entegrasyon belgelerine]({docs_url}) bakın."
     },
     "file_cache_not_persistent": {
       "title": "Medya Klasörü Kalıcı Depolama Alanında Değil",
       "description": "Home Assistant'ın medya klasörü `{media_dir}` takılı bir birimde değil, dolayısıyla konteyner yeniden oluşturulduğunda (örneğin Home Assistant'ı güncellemek için) içindeki her şey kaybolur. Bambu Lab yazdırma dosyası ve hızlandırılmış önbellek bu nedenle bunun yerine `{cache_dir}` içinde tutulur, burada medya tarayıcısında gösterilmez ve yapılandırma yedeklemelerine dahil edilir.\n\nÖnbelleği medya klasöründe tutmak için `{media_dir}` dosyasını ana makinedeki bir klasörle eşleyin (Docker için `-v /path/on/host:{media_dir}` gibi bir birim ekleyin) ve Home Assistant'ı yeniden başlatın. Önbellek otomatik olarak oraya taşınır ve bu mesaj temizlenir."
+    },
+    "printer_not_on_account": {
+      "title": "{name} artık Bambu hesabınızda değil",
+      "description": "{name} ({serial}) yazıcısı Bambu hesabınızın yazıcı listesinde değildi. Hesaptan kaldırdıysanız Bambu Lab entegrasyonundan girişini silin. Hâlâ size aitse aynı hesaba bağlı olup olmadığını kontrol edin."
+    },
+    "signing_credentials": {
+      "title": "İmzalı kontrollere dikkat edilmesi gerekiyor",
+      "fix_flow": {
+        "step": {
+          "signed_fans": {
+            "title": "İmzalı fan kontrolleri",
+            "description": "Etkin: {enabled}. Kimlik bilgileri: {status}. Şu tarihe kadar geçerlidir: {expires}.\n\nHesap girişi ve doğrulama kodu, imzalama kimlik bilgileri sağlamaz. Bu isteğe bağlı, deneysel X1C kontrollerinin ayrı bir özel dışa aktarıma ihtiyacı vardır. Telemetri ve kameranın buna ihtiyacı yoktur. İçe aktarma veya yeniden deneme, fanı test etmez veya hareket ettirmez.",
+            "menu_options": {
+              "signing_import": "Kimlik bilgilerini içe aktarın veya yenileyin",
+              "signing_retry": "Yüklü kimlik bilgileriyle yeniden deneyin",
+              "signing_disable": "İmzalı fan kontrollerini devre dışı bırak",
+              "signing_provision": "Uygulama paketinizden provizyon",
+              "signing_automatic": "Otomatik olarak ayarla"
+            }
+          },
+          "signing_import": {
+            "title": "İmzalama kimlik bilgilerini içe aktarın veya yenileyin",
+            "description": "[BambuSlicerKeySaver]({extractor_url}) kullanarak kendi lisanslı Bambu Studio ağ kurulumunuzdan yeni bir dışa aktarma elde edin. Hesap şifreniz veya e-posta kodunuz imzalama kimlik bilgilerini sağlamıyor. İsteğe bağlı otomatik yenileme, mevcut anahtar için genel sertifikayı ve iptal verilerini kontrol eder; kullanılabilirliği garanti edilmez.\n\nKökünde yalnızca dilimleyici_key.pem, dilimleyici_cert.pem ve dilimleyici_crl.pem içeren bir ZIP yükleyin (dosya başına maksimum 1 MiB ZIP, 256 KiB). Hesap belirteçlerini veya uyumluluk makbuzlarını eklemeyin. Güvenilir, şifrelenmiş bir HA bağlantısı kullanın.\n\nHer üç dosyanın da imza, veren kuruluş, anahtar eşleşmesi, geçerlilik sonu ve iptal kontrollerinden geçmesi gerekir. Süresi dolmuş satıcı iptal verileri reddedilir; yeni bir dışa aktarma mevcut değilse kontrolleri devre dışı bırakın. Reddedilen bir içe aktarma, mevcut kimlik bilgilerini değiştirmeden bırakır. Bkz. [kurulum ve sınırlamalar]({docs_url}).",
+            "data": {
+              "credential_bundle": "Özel imzalamayı dışa aktarma (.zip)",
+              "consent": "Bu kimlik bilgilerine sahibim ve seçilen deneysel imzalama kapsamını etkinleştiriyorum",
+              "signed_write_transport": "Kimliği doğrulanmış komut aktarımı (yerel veya bulut)",
+              "automatic_signing_refresh": "Mevcut sertifikayı ve iptal listesini otomatik olarak yenile"
+            }
+          },
+          "signing_retry": {
+            "title": "İmzalama kurulumunu yeniden deneyin",
+            "description": "Bu yazıcı girişini yeniden yükleyin ve yüklü kimlik bilgilerini kullanarak imzalama oturumunu yeniden oluşturun. Hiçbir fan komutu gönderilmez veya tekrarlanmaz. Otomatik yenileme, mevcut olduğunda mevcut anahtar için genel sertifikayı ve iptal verilerini güncelleyebilir. Yeni bir anahtar gerekiyorsa İçe Aktar veya Yenile seçeneğini kullanın. Yazıcı çevrimiçi olmalıdır; Başarılı yeniden yükleme cihazın kabul edildiğinin kanıtı değildir.",
+            "data": {
+              "consent": "Seçilen deneysel imzalama kapsamını bu kimlik bilgileriyle etkinleştirin",
+              "signed_write_transport": "Kimliği doğrulanmış komut aktarımı (yerel veya bulut)",
+              "automatic_signing_refresh": "Mevcut sertifikayı ve iptal listesini otomatik olarak yenile"
+            }
+          },
+          "signing_disable": {
+            "title": "İmzalı kontrolleri devre dışı bırak",
+            "description": "Her iki imzalama kapsamını da hemen devre dışı bırakın ve yeniden yükleyin. Kimlik bilgileri özel olarak depolanır. Hiçbir yazıcı komutu gönderilmez."
+          },
+          "signed_controls": {
+            "title": "Deneysel imzalı kontroller",
+            "description": "Etkin: {enabled}. Kimlik bilgileri: {status}. Şu tarihe kadar geçerlidir: {expires}.\n\nMevcut izleme bağlantısından bağımsız olarak kimliği doğrulanmış yerel veya bulut komutlarını seçin. Yerel komutlar, yazıcı adresini ve erişim kodunu gerektirir; bulut komutları mevcut hesap kullanıcı adını ve jetonunu gerektirir. Kurulum, yazıcı modunu değiştirmez veya Bambu Handy'yi devre dışı bırakmaz. Desteklenen kontroller arasında fanlar, sıcaklıklar, yazdırma işlemleri ve AMS kurutma yer alır. X2D'nin fiziksel çalışması doğrulanmadı. Hesap girişi imzalama kimlik bilgileri sağlamaz. İçe aktarma veya yeniden deneme, hiçbir kontrol komutu göndermez.",
+            "menu_options": {
+              "signing_import": "Kimlik bilgilerini içe aktarın veya yenileyin",
+              "signing_retry": "Yazma aktarımını yeniden deneyin veya değiştirin",
+              "signing_disable": "İmzalı tüm kontrolleri devre dışı bırak",
+              "signing_provision": "Uygulama paketinizden provizyon",
+              "signing_automatic": "Otomatik olarak ayarla"
+            }
+          },
+          "signing_provision": {
+            "title": "İmzalama kimlik bilgilerini sağlayın",
+            "description": "İzin verilen bir dizinde, Ev Asistanı ana bilgisayarında incelenen Bambu Handy Android APK'nızın tam yolunu sağlayın. Bu, tam olarak desteklenen paketi doğrular ve Bambu'dan bir imzalama kimlik bilgisi ister; farklı bir versiyon kabul edilmez. Yenileme, imzalama kimlik bilgileriyle depolanan özel önyükleme malzemesini yeniden kullanır. Yazıcı kontrol komutu gönderilmiyor. Güvenilir, şifreli bir Ev Asistanı bağlantısı kullanın.",
+            "data": {
+              "consent": "Bu deneysel kontroller için kimlik bilgilerinin verilmesine ve otomatik olarak yenilenmesine izin veriyorum",
+              "signed_write_transport": "Kimliği doğrulanmış komut aktarımı (yerel veya bulut)",
+              "app_package_path": "Bambu Handy Android APK'nızın Home Assistant sunucu yolu"
+            }
+          },
+          "signing_automatic": {
+            "title": "İmzalamayı otomatik olarak ayarla",
+            "description": "İncelenen resmi Bambu Handy paketini indirip doğrular, ardından Bambu'dan imzalama kimlik bilgilerini ister. Bu birkaç dakika sürebilir. Hesapta oturum açma veya yazıcı komutu gerçekleştirilmez. İndirilen dosya kaldırılır ve özel yenileme materyali korunur.",
+            "data": {
+              "consent": "Bu deneysel kontroller için kimlik bilgilerinin verilmesine ve otomatik olarak yenilenmesine izin veriyorum",
+              "signed_write_transport": "Kimliği doğrulanmış komut aktarımı (yerel veya bulut)"
+            }
+          }
+        },
+        "error": {
+          "signing_invalid_archive": "Tam olarak adlandırılmış üç PEM dosyasını içeren yeni bir ZIP seçin. Ekstra dosyalar, klasörler, bağlantılar, şifrelenmiş ZIP'ler ve büyük boyutlu dosyalar kabul edilmez.",
+          "signing_credentials_rejected": "Kimlik bilgileri reddedildi. Anahtar eşleşmelerinin, Bambu'ya olan sertifika zincirlerinin ve sertifikanın ve imzalı iptal verilerinin güncel olduğunu ve iptal edilmediğini kontrol edin. Yeni bir ihracat elde edin; hesap girişi bu dosyaları yenileyemez. Mevcut kimlik bilgileri değiştirilmedi.",
+          "signing_storage_error": "Özel imzalama depolama alanı yazılabilir değil veya güvenli olmayan sahipliğe/izinlere sahip. HA depolama dizinini kontrol edin ve ardından tekrar yükleyin.",
+          "signing_consent_required": "Açık rıza gereklidir. Dosyayı tekrar seçin ve onaylayın veya geçerli ayarlarınızı korumak için iptal edin.",
+          "signing_transport_required": "Yerel veya bulut komut aktarımını seçin.",
+          "signing_local_credentials_missing": "Yerel komutlar, bağlantı ayarlarında bir yazıcı adresi ve erişim kodu gerektirir. Mevcut ayarlar değiştirilmedi.",
+          "signing_cloud_credentials_missing": "Bulut komutları, bağlantı ayarlarında mevcut bir bulut kullanıcı adını ve belirtecini gerektirir. Mevcut ayarlar değiştirilmedi.",
+          "signing_provision_failed": "Uygulama paketi veya kimlik bilgisi isteği doğrulanamadı. Desteklenen paketi ve ağ erişimini kontrol edin.",
+          "signing_entry_unavailable": "Yazıcı girişi kullanılamıyor. Yeniden yükleyin ve tekrar deneyin.",
+          "signing_publication_busy": "İmzalı bir yayın hâlâ yerleşme aşamasındadır. Bittiğinde tekrar deneyin.",
+          "signing_generation_changed": "Bu istek sırasında imzalama kimlik bilgileri değişti. İnceleyin ve tekrar deneyin.",
+          "signing_unrecognized_app": "Bu uygulama paketi, incelenen desteklenen sürüm değil.",
+          "signing_path_not_allowed": "Uygulama paketinin Ev Asistanının izin verdiği bir dizinde olması gerekir.",
+          "signing_package_download_failed": "Doğrulanan resmi paket indirilemedi. Ağ erişimini kontrol edin ve tekrar deneyin.",
+          "signing_package_invalid": "İndirilen paket, incelenen sürümle eşleşmedi; herhangi bir kimlik belgesi verilmedi."
+        },
+        "abort": {
+          "signing_unsupported": "Bu kapsam, kontroller için X1C, X2D veya A1'i veya eski fan kapsamı için X1C'yi gerektirir.",
+          "signing_reload_failed": "Ayarlar kaydedildi ancak yazıcı entegrasyonu yeniden yüklenemedi. Ev Asistanı günlüklerini kontrol edin ve yeniden deneyin. Devre dışı bırakılan imzalama engellenmiş olarak kalır; fan komutu gönderilmedi."
+        }
+      }
     }
   }
 }

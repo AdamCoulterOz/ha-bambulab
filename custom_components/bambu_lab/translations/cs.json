@@ -12,7 +12,8 @@
       "event_printer_missing_sdcard": "Chybí SD karta",
       "event_timelapse_downloaded": "Timelapse stažen",
       "event_print_layer_changed": "Vrstva tisku změněna",
-      "event_active_tray_changed": "Aktivní zásobník změněn"
+      "event_active_tray_changed": "Aktivní zásobník změněn",
+      "event_print_paused": "Tisk pozastaven"
     }
   },
   "config": {
@@ -100,7 +101,8 @@
               "register_cards": "Přidejte karty Bambu Lab do zdrojů řídicího panelu (zůstanou, dokud je tato tiskárna zapnutá):"
             }
           }
-        }
+        },
+        "description": "Pro monitorování zvolte místní tiskárnu MQTT nebo cloud MQTT Bambu Lab. Lokální monitorování může pokračovat během výpadku cloudu. Některé nepodepsané ovládací prvky jsou omezeny, když je místní monitorování kombinováno s tiskárnou připojenou ke cloudu. Po nastavení mohou způsobilé tiskárny samostatně používat explicitně nakonfigurované ověřené místní nebo cloudové zápisy v části Konfigurace → Podepsané ovládací prvky: nastavení, obnovení nebo oprava. Sledování a přenosy zápisu se volí nezávisle.\n\nIntegrace získá IP adresu tiskárny z cloudu Bambu Lab a zkontroluje místní připojení pro fotoaparát, historii tisku a podporu timelapse. Můžete zakázat kontrolu, zda je tiskárna nedostupná z Home Assistant, ale tyto funkce nebudou dostupné."
       },
       "Lan": {
         "title": "Připojení v režimu LAN",
@@ -123,7 +125,8 @@
               "register_cards": "Přidejte karty Bambu Lab do zdrojů řídicího panelu (zůstanou, dokud je tato tiskárna zapnutá):"
             }
           }
-        }
+        },
+        "description": "Zadejte IP adresu místní tiskárny, sériové číslo a přístupový kód. Přístupový kód naleznete na obrazovce tiskárny v nastavení sítě (WLAN). Sériové číslo (SN) najdete v nastavení zařízení.\n\nPo přidání X1C mají volitelné podepsané ovládání ventilátoru vlastní nastavení v části Konfigurovat → Podepsané ovládání ventilátoru. Samotné přihlášení k účtu je neumožňuje."
       },
       "makerworld": {
         "title": "Účet MakerWorld",
@@ -141,7 +144,8 @@
           "filament_inventory_interval": "Interval obnovy inventáře vláken (minuty):"
         }
       }
-    }
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "abort": {
@@ -150,7 +154,9 @@
       "no_working_credentials": "Pro tento účet nejsou k dispozici žádné funkční přihlašovací údaje k tiskárně Bambu Cloud.",
       "no_ams": "Na této tiskárně nebyl dosud identifikován žádný AMS. Počkejte, až se tiskárna připojí a nahlásí své jednotky AMS, a zkuste to znovu.",
       "device_not_found": "Tato tiskárna není v účtu Bambu Cloud. Zkuste to znovu a přihlaste se pomocí účtu, ke kterému je tiskárna vázána.",
-      "device_list_failed": "Nepodařilo se získat seznam tiskáren z Bambu Cloud. Pokud platnost vašeho uloženého přihlášení vypršela, proveďte znovu konfiguraci a pro přihlášení zvolte cloud Bambu Lab. Jinak zkontrolujte protokol Home Assistant a zkuste to znovu."
+      "device_list_failed": "Nepodařilo se získat seznam tiskáren z Bambu Cloud. Pokud platnost vašeho uloženého přihlášení vypršela, proveďte znovu konfiguraci a pro přihlášení zvolte cloud Bambu Lab. Jinak zkontrolujte protokol Home Assistant a zkuste to znovu.",
+      "signing_unsupported": "Tento rozsah vyžaduje X1C, X2D nebo A1 pro ovládací prvky nebo X1C pro starší rozsah ventilátorů.",
+      "signing_reload_failed": "Nastavení byla uložena, ale integraci tiskárny se nepodařilo znovu načíst. Zkontrolujte protokoly Home Assistant a zkuste to znovu. Zakázané podepisování zůstane blokováno; nebyl odeslán žádný příkaz pro ventilátor."
     },
     "error": {
       "cannot_connect": "Nepodařilo se připojit",
@@ -174,14 +180,31 @@
       "tfaCode": "Je vyžadován 2FA kód. Zadejte jej nyní.",
       "tfa_csrf_fallback": "Koncový bod dvoufaktorové autentizace společnosti Bambu Lab aktuálně odmítá požadavky. Místo toho byl na váš e-mail nebo telefon odeslán ověřovací kód – zadejte jej níže.",
       "incorrect_password": "Bambu Lab heslo odmítla. Musí to být heslo vašeho účtu Bambu Lab, které je oddělené od vašeho hesla Google, Apple nebo Facebook. Pokud jej nemáte, ponechte heslo prázdné, abyste se mohli přihlásit pomocí ověřovacího kódu.",
-      "saved_login_failed": "Bambu Cloud nepřijal uložené přihlášení pro tuto tiskárnu. Chcete-li se znovu přihlásit, vyberte cloud Bambu Lab nebo režim LAN, chcete-li tiskárnu ponechat pouze na místním připojení."
+      "saved_login_failed": "Bambu Cloud nepřijal uložené přihlášení pro tuto tiskárnu. Chcete-li se znovu přihlásit, vyberte cloud Bambu Lab nebo režim LAN, chcete-li tiskárnu ponechat pouze na místním připojení.",
+      "signing_invalid_archive": "Vyberte nový ZIP s přesně třemi pojmenovanými soubory PEM. Extra soubory, složky, odkazy, šifrované soubory ZIP a příliš velké soubory nejsou akceptovány.",
+      "signing_credentials_rejected": "Pověření byla zamítnuta. Zkontrolujte, zda se klíče shodují, řetězy certifikátů s Bambu a certifikát a podepsaná data o odvolání jsou aktuální a nejsou odvolané. Získejte nový export; přihlášení k účtu nemůže tyto soubory obnovit. Stávající přihlašovací údaje nebyly změněny.",
+      "signing_storage_error": "Úložiště soukromého podepisování není zapisovatelné nebo má nebezpečné vlastnictví/oprávnění. Zkontrolujte adresář úložiště HA a poté znovu nahrajte.",
+      "signing_consent_required": "Je nutný výslovný souhlas. Vyberte soubor znovu a potvrďte, nebo zrušte pro zachování aktuálního nastavení.",
+      "signing_transport_required": "Vyberte místní nebo cloudový přenos příkazů.",
+      "signing_local_credentials_missing": "Místní příkazy vyžadují v nastavení připojení adresu tiskárny a přístupový kód. Stávající nastavení nebyla změněna.",
+      "signing_cloud_credentials_missing": "Cloudové příkazy vyžadují existující cloudové uživatelské jméno a token v nastavení připojení. Stávající nastavení nebyla změněna.",
+      "signing_provision_failed": "Balíček aplikace nebo požadavek na pověření se nepodařilo ověřit. Zkontrolujte podporovaný balíček a přístup k síti.",
+      "signing_entry_unavailable": "Položka tiskárny je nedostupná. Znovu jej načtěte a zkuste to znovu.",
+      "signing_publication_busy": "Podepsaná publikace se stále řeší. Po dokončení to zkuste znovu.",
+      "signing_generation_changed": "Během tohoto požadavku se změnily podpisové údaje. Zkontrolujte a zkuste to znovu.",
+      "signing_unrecognized_app": "Tento balíček aplikace není recenzovanou podporovanou verzí.",
+      "signing_path_not_allowed": "Balíček aplikace musí být v adresáři povoleném Home Assistant.",
+      "signing_package_download_failed": "Ověřený oficiální balíček se nepodařilo stáhnout. Zkontrolujte přístup k síti a zkuste to znovu.",
+      "signing_package_invalid": "Stažený balíček neodpovídal recenzované verzi; nebyla vydána žádná pověření."
     },
     "step": {
       "init": {
-        "description": "Konfigurace přes cloud Bambu Lab je nejjednodušší a nejrychlejší. Účty sociálních médií bez hesla nejsou podporovány.\n\rMůžete také znovu použít funkční ověřovací údaje z jiných tiskáren. Pokud budou nalezeny, budou uvedeny podle e-mailové adresy.\n\rNebo se můžete připojit ručním zadáním údajů o místním připojení tiskárny. To je vyžadováno pro tiskárnu v režimu LAN.",
-        "data": {
-          "printer_mode": "Režim konfigurace tiskárny:"
-        }
+        "menu_options": {
+          "connection": "Připojení účtu a tiskárny",
+          "signed_fans": "Podepsané ovládací prvky ventilátoru: nastavení, obnova nebo oprava",
+          "signed_controls": "Podepsané ovládací prvky: nastavení, obnova nebo oprava"
+        },
+        "title": "Nastavení Bambu Lab"
       },
       "Bambu": {
         "title": "Připojení ke cloudu Bambu Lab",
@@ -221,7 +244,8 @@
               "register_cards": "Přidejte karty Bambu Lab do zdrojů řídicího panelu (zůstanou, dokud je tato tiskárna zapnutá):"
             }
           }
-        }
+        },
+        "description": "Pro monitorování zvolte místní tiskárnu MQTT nebo cloud MQTT Bambu Lab. Lokální monitorování může pokračovat během výpadku cloudu. Některé nepodepsané ovládací prvky jsou omezeny, když je místní monitorování kombinováno s tiskárnou připojenou ke cloudu. Po nastavení mohou způsobilé tiskárny samostatně používat explicitně nakonfigurované ověřené místní nebo cloudové zápisy v části Konfigurace → Podepsané ovládací prvky: nastavení, obnovení nebo oprava. Sledování a přenosy zápisu se volí nezávisle.\n\nIntegrace získá IP adresu tiskárny z cloudu Bambu Lab a zkontroluje místní připojení pro fotoaparát, historii tisku a podporu timelapse. Můžete zakázat kontrolu, zda je tiskárna nedostupná z Home Assistant, ale tyto funkce nebudou dostupné."
       },
       "Lan": {
         "title": "Připojení v režimu LAN",
@@ -266,6 +290,75 @@
           "credential_source": "Zdroj pověření:",
           "filament_inventory_interval": "Interval obnovy inventáře vláken (minuty):"
         }
+      },
+      "connection": {
+        "data": {
+          "printer_mode": "Režim konfigurace tiskárny:"
+        },
+        "title": "Upravte nastavení připojení",
+        "description": "Konfigurace přes cloud Bambu Lab je nejjednodušší a nejrychlejší. Účty, které se přihlašují přes Google, Apple nebo Facebook, se mohou místo hesla přihlásit pomocí ověřovacího kódu.\n\rMůžete také znovu použít funkční ověřovací pověření z jiných tiskáren. Pokud budou nalezeny, budou uvedeny podle e-mailové adresy.\n\rNebo se můžete připojit ručně zadáním podrobností o místním připojení tiskárny. To je vyžadováno pro tiskárnu v režimu LAN."
+      },
+      "signed_fans": {
+        "menu_options": {
+          "signing_import": "Importujte nebo obnovujte přihlašovací údaje",
+          "signing_retry": "Zkuste to znovu s nainstalovanými přihlašovacími údaji",
+          "signing_disable": "Zakázat podepsané ovládání ventilátoru",
+          "signing_provision": "Poskytování z balíčku aplikace",
+          "signing_automatic": "Nastavit automaticky"
+        },
+        "title": "Signované ovládání ventilátoru",
+        "description": "Povoleno: {enabled}. Pověření: {status}. Platné do: {expires}.\n\nPřihlášení k účtu a jeho ověřovací kód neposkytují přihlašovací údaje. Tyto volitelné experimentální ovládací prvky X1C vyžadují samostatný soukromý export. Telemetrie a kamera to nepotřebují. Import nebo opakovaný pokus neotestuje ani nepohne ventilátor."
+      },
+      "signing_import": {
+        "data": {
+          "credential_bundle": "Export soukromého podepisování (.zip)",
+          "consent": "Vlastním tyto přihlašovací údaje a povoluji vybraný experimentální rozsah podepisování",
+          "signed_write_transport": "Ověřený přenos příkazů (místní nebo cloud)",
+          "automatic_signing_refresh": "Automaticky aktualizovat stávající certifikát a seznam odvolání"
+        },
+        "title": "Importujte nebo obnovujte přihlašovací údaje",
+        "description": "Získejte nový export ze své vlastní licencované síťové instalace Bambu Studio pomocí [BambuSlicerKeySaver]({extractor_url}). Heslo vašeho účtu nebo e-mailový kód neposkytují přihlašovací údaje. Volitelná automatická obnova zkontroluje veřejný certifikát a data odvolání pro existující klíč; dostupnost není zaručena.\n\nNahrajte ZIP obsahující pouze slicer_key.pem, slicer_cert.pem a slicer_crl.pem v kořenovém adresáři (maximálně 1 MiB ZIP, 256 kB na soubor). Nezahrnujte tokeny účtu ani potvrzení o kompatibilitě. Použijte důvěryhodné, šifrované HA připojení.\n\nVšechny tři soubory musí projít kontrolou podpisu, vydavatele, shody klíčů, vypršení platnosti a odvolání. Data odvolání dodavatele s prošlou platností jsou odmítnuta; pokud není nový export k dispozici, ponechte ovládací prvky deaktivované. Odmítnutý import ponechá stávající přihlašovací údaje beze změny. Viz [nastavení a omezení] ({docs_url})."
+      },
+      "signing_retry": {
+        "data": {
+          "consent": "Povolte vybraný experimentální rozsah podepisování pomocí těchto přihlašovacích údajů",
+          "signed_write_transport": "Ověřený přenos příkazů (místní nebo cloud)",
+          "automatic_signing_refresh": "Automaticky aktualizovat stávající certifikát a seznam odvolání"
+        },
+        "title": "Zkuste znovu nastavit podepisování",
+        "description": "Znovu načtěte tuto položku tiskárny a obnovte její relaci podepisování pomocí nainstalovaných přihlašovacích údajů. Žádný příkaz ventilátoru není odeslán ani přehrán. Automatická aktualizace může aktualizovat veřejný certifikát a data odvolání pro existující klíč, pokud je k dispozici. Pokud je potřeba nový klíč, použijte Import nebo obnovení. Tiskárna musí být online; úspěšné opětovné načtení není důkazem přijetí zařízení."
+      },
+      "signing_disable": {
+        "title": "Zakázat podepsané ovládací prvky",
+        "description": "Okamžitě deaktivujte oba rozsahy podepisování a znovu načtěte. Přihlašovací údaje zůstávají soukromě uloženy. Nejsou odesílány žádné příkazy tiskárny."
+      },
+      "signed_controls": {
+        "menu_options": {
+          "signing_import": "Importujte nebo obnovujte přihlašovací údaje",
+          "signing_retry": "Zkuste to znovu nebo změňte přenos zápisu",
+          "signing_disable": "Zakázat všechny podepsané ovládací prvky",
+          "signing_provision": "Poskytování z balíčku aplikace",
+          "signing_automatic": "Nastavit automaticky"
+        },
+        "title": "Experimentální podepsané kontroly",
+        "description": "Povoleno: {enabled}. Pověření: {status}. Platné do: {expires}.\n\nVyberte ověřené místní nebo cloudové příkazy nezávisle na existujícím monitorovacím připojení. Místní příkazy vyžadují adresu tiskárny a přístupový kód; cloudové příkazy vyžadují uživatelské jméno a token stávajícího účtu. Instalační program nezmění režim tiskárny ani nezakáže Bambu Handy. Mezi podporované ovládací prvky patří ventilátory, teploty, tiskové operace a sušení AMS. Fyzický provoz X2D není ověřen. Přihlášení k účtu neposkytuje přihlašovací údaje. Import nebo opakování neodesílá žádné ovládací příkazy."
+      },
+      "signing_provision": {
+        "data": {
+          "consent": "Povoluji vydávání a automatické obnovování pověření pro tyto experimentální kontroly",
+          "signed_write_transport": "Ověřený přenos příkazů (místní nebo cloud)",
+          "app_package_path": "Cesta serveru Home Assistant k vašemu Bambu Handy Android APK"
+        },
+        "title": "Poskytování podpisových pověření",
+        "description": "Poskytněte absolutní cestu k vašemu vlastnímu recenzovanému Bambu Handy Android APK na hostiteli Home Assistant v povoleném adresáři. Tím se ověří přesný podporovaný balíček a požádá Bambu o pověření k podpisu; jiná verze není akceptována. Obnovení znovu používá soukromý bootstrap materiál uložený s podpisovými pověřeními. Není odeslán žádný řídicí příkaz tiskárny. Použijte důvěryhodné šifrované připojení Home Assistant."
+      },
+      "signing_automatic": {
+        "data": {
+          "consent": "Povoluji vydávání a automatické obnovování pověření pro tyto experimentální kontroly",
+          "signed_write_transport": "Ověřený přenos příkazů (místní nebo cloud)"
+        },
+        "title": "Nastavte automatické podepisování",
+        "description": "Stáhne a ověří zkontrolovaný oficiální balíček Bambu Handy a poté od Bambu požádá o podpisové údaje. To může trvat několik minut. Neprovádí se žádné přihlášení k účtu ani příkaz tiskárny. Stažený soubor je odstraněn a soukromý materiál pro obnovení je zachován."
       }
     }
   },
@@ -1326,6 +1419,15 @@
         "state": {
           "none": "Žádný"
         }
+      },
+      "ams_drying_telemetry": {
+        "name": "Sušení telemetrie"
+      },
+      "account_filament_reels": {
+        "name": "Vláknové navijáky"
+      },
+      "account_filament_reel": {
+        "name": "Zbývá cívka {reel_id}"
       }
     },
     "camera": {
@@ -1381,10 +1483,12 @@
       "description": "{device} má v nastavení tiskárny zakázán živý náhled. Pro použití funkcí kamery jej prosím povolte."
     },
     "mqtt_encryption_enabled": {
-      "title": "Šifrování MQTT povoleno"
+      "title": "Šifrování MQTT povoleno",
+      "description": "{device} vyžaduje ověřené příkazy MQTT, takže nepodepsané ovládací prvky tisku nejsou k dispozici; telemetrie a komorové světlo zůstávají k dispozici. U podporovaných tiskáren X1C, X2D a A1 nakonfigurujte experimentální ovládací prvky s podpisem a explicitně vyberte místní nebo cloudové zápisy. Vaše monitorovací připojení a Bambu Handy mohou zůstat v provozu. Kompatibilita zařízení není ověřena. Další modely naleznete v [integrační dokumentaci]({docs_url})."
     },
     "hybrid_mode_blocking": {
-      "title": "Hybridní připojení blokuje ovládání"
+      "title": "Hybridní připojení blokuje ovládání",
+      "description": "{device} používá místní monitorování MQTT, když je připojeno ke cloudu. V tomto režimu lze omezit nepodepsané ovládací prvky, jako je nastavení teploty a opakovaný tisk z historie. U podporovaných tiskáren X1C, X2D a A1 nakonfigurujte experimentální ovládací prvky Signed a explicitně vyberte místní nebo cloudové zápisy při zachování místního monitorování a Bambu Handy. Kompatibilita zařízení není ověřena. Další modely naleznete v [integrační dokumentaci]({docs_url})."
     },
     "access_code_rejected": {
       "title": "Přístupový kód zamítnut",
@@ -1393,6 +1497,100 @@
     "file_cache_not_persistent": {
       "title": "Složka médií není na trvalém úložišti",
       "description": "Složka médií `{media_dir}` aplikace Home Assistant není na připojeném svazku, takže při opětovném vytvoření kontejneru je vše v ní ztraceno, například při aktualizaci aplikace Home Assistant. Tiskový soubor Bambu Lab a mezipaměť timelapse jsou proto místo toho uchovávány v `{cache_dir}`, kde se nezobrazují v prohlížeči médií a jsou zahrnuty v zálohách konfigurace.\n\nChcete-li zachovat mezipaměť ve složce médií, namapujte `{media_dir}` na složku na hostiteli (pro Docker přidejte svazek, jako je `-v /cesta/na/hostitel:{media_dir}`) a restartujte Home Assistant. Mezipaměť se tam přesune automaticky a tato zpráva zmizí."
+    },
+    "printer_not_on_account": {
+      "title": "{name} již není na vašem účtu Bambu",
+      "description": "Tiskárna {name} ({serial}) nebyla v seznamu tiskáren vašeho účtu Bambu. Pokud jste jej odstranili z účtu, odstraňte jeho záznam z integrace Bambu Lab. Pokud je stále váš, zkontrolujte, zda je vázán na stejný účet."
+    },
+    "signing_credentials": {
+      "fix_flow": {
+        "step": {
+          "signed_fans": {
+            "menu_options": {
+              "signing_import": "Importujte nebo obnovujte přihlašovací údaje",
+              "signing_retry": "Zkuste to znovu s nainstalovanými přihlašovacími údaji",
+              "signing_disable": "Zakázat podepsané ovládání ventilátoru",
+              "signing_provision": "Poskytování z balíčku aplikace",
+              "signing_automatic": "Nastavit automaticky"
+            },
+            "title": "Signované ovládání ventilátoru",
+            "description": "Povoleno: {enabled}. Pověření: {status}. Platné do: {expires}.\n\nPřihlášení k účtu a jeho ověřovací kód neposkytují přihlašovací údaje. Tyto volitelné experimentální ovládací prvky X1C vyžadují samostatný soukromý export. Telemetrie a kamera to nepotřebují. Import nebo opakovaný pokus neotestuje ani nepohne ventilátor."
+          },
+          "signing_import": {
+            "data": {
+              "credential_bundle": "Export soukromého podepisování (.zip)",
+              "consent": "Vlastním tyto přihlašovací údaje a povoluji vybraný experimentální rozsah podepisování",
+              "signed_write_transport": "Ověřený přenos příkazů (místní nebo cloud)",
+              "automatic_signing_refresh": "Automaticky aktualizovat stávající certifikát a seznam odvolání"
+            },
+            "title": "Importujte nebo obnovujte přihlašovací údaje",
+            "description": "Získejte nový export ze své vlastní licencované síťové instalace Bambu Studio pomocí [BambuSlicerKeySaver]({extractor_url}). Heslo vašeho účtu nebo e-mailový kód neposkytují přihlašovací údaje. Volitelná automatická obnova zkontroluje veřejný certifikát a data odvolání pro existující klíč; dostupnost není zaručena.\n\nNahrajte ZIP obsahující pouze slicer_key.pem, slicer_cert.pem a slicer_crl.pem v kořenovém adresáři (maximálně 1 MiB ZIP, 256 kB na soubor). Nezahrnujte tokeny účtu ani potvrzení o kompatibilitě. Použijte důvěryhodné, šifrované HA připojení.\n\nVšechny tři soubory musí projít kontrolou podpisu, vydavatele, shody klíčů, vypršení platnosti a odvolání. Data odvolání dodavatele s prošlou platností jsou odmítnuta; pokud není nový export k dispozici, ponechte ovládací prvky deaktivované. Odmítnutý import ponechá stávající přihlašovací údaje beze změny. Viz [nastavení a omezení] ({docs_url})."
+          },
+          "signing_retry": {
+            "data": {
+              "consent": "Povolte vybraný experimentální rozsah podepisování pomocí těchto přihlašovacích údajů",
+              "signed_write_transport": "Ověřený přenos příkazů (místní nebo cloud)",
+              "automatic_signing_refresh": "Automaticky aktualizovat stávající certifikát a seznam odvolání"
+            },
+            "title": "Zkuste znovu nastavit podepisování",
+            "description": "Znovu načtěte tuto položku tiskárny a obnovte její relaci podepisování pomocí nainstalovaných přihlašovacích údajů. Žádný příkaz ventilátoru není odeslán ani přehrán. Automatická aktualizace může aktualizovat veřejný certifikát a data odvolání pro existující klíč, pokud je k dispozici. Pokud je potřeba nový klíč, použijte Import nebo obnovení. Tiskárna musí být online; úspěšné opětovné načtení není důkazem přijetí zařízení."
+          },
+          "signing_disable": {
+            "title": "Zakázat podepsané ovládací prvky",
+            "description": "Okamžitě deaktivujte oba rozsahy podepisování a znovu načtěte. Přihlašovací údaje zůstávají soukromě uloženy. Nejsou odesílány žádné příkazy tiskárny."
+          },
+          "signed_controls": {
+            "menu_options": {
+              "signing_import": "Importujte nebo obnovujte přihlašovací údaje",
+              "signing_retry": "Zkuste to znovu nebo změňte přenos zápisu",
+              "signing_disable": "Zakázat všechny podepsané ovládací prvky",
+              "signing_provision": "Poskytování z balíčku aplikace",
+              "signing_automatic": "Nastavit automaticky"
+            },
+            "title": "Experimentální podepsané kontroly",
+            "description": "Povoleno: {enabled}. Pověření: {status}. Platné do: {expires}.\n\nVyberte ověřené místní nebo cloudové příkazy nezávisle na existujícím monitorovacím připojení. Místní příkazy vyžadují adresu tiskárny a přístupový kód; cloudové příkazy vyžadují uživatelské jméno a token stávajícího účtu. Instalační program nezmění režim tiskárny ani nezakáže Bambu Handy. Mezi podporované ovládací prvky patří ventilátory, teploty, tiskové operace a sušení AMS. Fyzický provoz X2D není ověřen. Přihlášení k účtu neposkytuje přihlašovací údaje. Import nebo opakování neodesílá žádné ovládací příkazy."
+          },
+          "signing_provision": {
+            "data": {
+              "consent": "Povoluji vydávání a automatické obnovování pověření pro tyto experimentální kontroly",
+              "signed_write_transport": "Ověřený přenos příkazů (místní nebo cloud)",
+              "app_package_path": "Cesta serveru Home Assistant k vašemu Bambu Handy Android APK"
+            },
+            "title": "Poskytování podpisových pověření",
+            "description": "Poskytněte absolutní cestu k vašemu vlastnímu recenzovanému Bambu Handy Android APK na hostiteli Home Assistant v povoleném adresáři. Tím se ověří přesný podporovaný balíček a požádá Bambu o pověření k podpisu; jiná verze není akceptována. Obnovení znovu používá soukromý bootstrap materiál uložený s podpisovými pověřeními. Není odeslán žádný řídicí příkaz tiskárny. Použijte důvěryhodné šifrované připojení Home Assistant."
+          },
+          "signing_automatic": {
+            "data": {
+              "consent": "Povoluji vydávání a automatické obnovování pověření pro tyto experimentální kontroly",
+              "signed_write_transport": "Ověřený přenos příkazů (místní nebo cloud)"
+            },
+            "title": "Nastavte automatické podepisování",
+            "description": "Stáhne a ověří zkontrolovaný oficiální balíček Bambu Handy a poté od Bambu požádá o podpisové údaje. To může trvat několik minut. Neprovádí se žádné přihlášení k účtu ani příkaz tiskárny. Stažený soubor je odstraněn a soukromý materiál pro obnovení je zachován."
+          }
+        },
+        "error": {
+          "signing_invalid_archive": "Vyberte nový ZIP s přesně třemi pojmenovanými soubory PEM. Extra soubory, složky, odkazy, šifrované soubory ZIP a příliš velké soubory nejsou akceptovány.",
+          "signing_credentials_rejected": "Pověření byla zamítnuta. Zkontrolujte, zda se klíče shodují, řetězy certifikátů s Bambu a certifikát a podepsaná data o odvolání jsou aktuální a nejsou odvolané. Získejte nový export; přihlášení k účtu nemůže tyto soubory obnovit. Stávající přihlašovací údaje nebyly změněny.",
+          "signing_storage_error": "Úložiště soukromého podepisování není zapisovatelné nebo má nebezpečné vlastnictví/oprávnění. Zkontrolujte adresář úložiště HA a poté znovu nahrajte.",
+          "signing_consent_required": "Je nutný výslovný souhlas. Vyberte soubor znovu a potvrďte, nebo zrušte pro zachování aktuálního nastavení.",
+          "signing_transport_required": "Vyberte místní nebo cloudový přenos příkazů.",
+          "signing_local_credentials_missing": "Místní příkazy vyžadují v nastavení připojení adresu tiskárny a přístupový kód. Stávající nastavení nebyla změněna.",
+          "signing_cloud_credentials_missing": "Cloudové příkazy vyžadují existující cloudové uživatelské jméno a token v nastavení připojení. Stávající nastavení nebyla změněna.",
+          "signing_provision_failed": "Balíček aplikace nebo požadavek na pověření se nepodařilo ověřit. Zkontrolujte podporovaný balíček a přístup k síti.",
+          "signing_entry_unavailable": "Položka tiskárny je nedostupná. Znovu jej načtěte a zkuste to znovu.",
+          "signing_publication_busy": "Podepsaná publikace se stále řeší. Po dokončení to zkuste znovu.",
+          "signing_generation_changed": "Během tohoto požadavku se změnily podpisové údaje. Zkontrolujte a zkuste to znovu.",
+          "signing_unrecognized_app": "Tento balíček aplikace není recenzovanou podporovanou verzí.",
+          "signing_path_not_allowed": "Balíček aplikace musí být v adresáři povoleném Home Assistant.",
+          "signing_package_download_failed": "Ověřený oficiální balíček se nepodařilo stáhnout. Zkontrolujte přístup k síti a zkuste to znovu.",
+          "signing_package_invalid": "Stažený balíček neodpovídal recenzované verzi; nebyla vydána žádná pověření."
+        },
+        "abort": {
+          "signing_unsupported": "Tento rozsah vyžaduje X1C, X2D nebo A1 pro ovládací prvky nebo X1C pro starší rozsah ventilátorů.",
+          "signing_reload_failed": "Nastavení byla uložena, ale integraci tiskárny se nepodařilo znovu načíst. Zkontrolujte protokoly Home Assistant a zkuste to znovu. Zakázané podepisování zůstane blokováno; nebyl odeslán žádný příkaz pro ventilátor."
+        }
+      },
+      "title": "Podepsané ovládací prvky vyžadují pozornost"
     }
   }
 }

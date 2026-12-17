@@ -12,7 +12,8 @@
       "event_printer_missing_sdcard": "Ontbrekende SD-kaart",
       "event_timelapse_downloaded": "Time-lapse gedownload",
       "event_print_layer_changed": "Printlaag gewijzigd",
-      "event_active_tray_changed": "Actieve lade gewijzigd"
+      "event_active_tray_changed": "Actieve lade gewijzigd",
+      "event_print_paused": "Afdrukken onderbroken"
     }
   },
   "config": {
@@ -100,7 +101,8 @@
               "register_cards": "Voeg de Bambu Lab-kaarten toe aan de dashboardbronnen (ze blijven staan ​​zolang een printer dit aan heeft):"
             }
           }
-        }
+        },
+        "description": "Kies lokale printer MQTT of Bambu Lab cloud MQTT voor monitoring. Lokale monitoring kan doorgaan tijdens een cloudstoring. Sommige niet-ondertekende bedieningselementen zijn beperkt wanneer lokale monitoring wordt gecombineerd met een in de cloud aangesloten printer. Na de installatie kunnen in aanmerking komende printers afzonderlijk expliciet geconfigureerde, geverifieerde lokale of cloud-schrijfbewerkingen gebruiken onder Configureren → Ondertekende opties: instellen, vernieuwen of repareren. Bewakings- en schrijftransporten worden onafhankelijk geselecteerd.\n\nDe integratie verkrijgt het IP-adres van de printer uit de Bambu Lab-cloud en controleert de lokale verbinding voor camera, printgeschiedenis en timelapse-ondersteuning. U kunt de controle uitschakelen als de printer niet toegankelijk is vanuit Home Assistant, maar deze functies zijn dan niet beschikbaar."
       },
       "Lan": {
         "title": "Verbinding via lan",
@@ -123,7 +125,8 @@
               "register_cards": "Voeg de Bambu Lab-kaarten toe aan de dashboardbronnen (ze blijven staan ​​zolang een printer dit aan heeft):"
             }
           }
-        }
+        },
+        "description": "Geef het IP-adres, het serienummer en de toegangscode van uw lokale printer op. De toegangscode vindt u op het printerscherm, in de netwerkinstellingen (WLAN). Het serienummer (SN) vindt u in de apparaatinstellingen.\n\nNa het toevoegen van een X1C hebben optionele ondertekende ventilatorbedieningen hun eigen instellingen onder Configureren → Ondertekende ventilatorbedieningen. Alleen accountaanmelding maakt dit niet mogelijk."
       },
       "makerworld": {
         "title": "MakerWorld-account",
@@ -141,7 +144,8 @@
           "filament_inventory_interval": "Vernieuwingsinterval voor filamentinventaris (minuten):"
         }
       }
-    }
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "abort": {
@@ -150,7 +154,9 @@
       "no_working_credentials": "Er zijn geen werkende Bambu Cloud-printergegevens beschikbaar voor dit account.",
       "no_ams": "Er is nog geen AMS geïdentificeerd op deze printer. Wacht tot de printer verbinding heeft gemaakt en de AMS-eenheden heeft gerapporteerd en probeer het vervolgens opnieuw.",
       "device_not_found": "Deze printer staat niet in het Bambu Cloud-account. Probeer het opnieuw en log in met het account waaraan de printer is gekoppeld.",
-      "device_list_failed": "Kan de printerlijst niet ophalen van Bambu Cloud. Als uw opgeslagen login is verlopen, configureer dan opnieuw en kies Bambu Lab cloud om in te loggen. Controleer anders het Home Assistant-logboek en probeer het opnieuw."
+      "device_list_failed": "Kan de printerlijst niet ophalen van Bambu Cloud. Als uw opgeslagen login is verlopen, configureer dan opnieuw en kies Bambu Lab cloud om in te loggen. Controleer anders het Home Assistant-logboek en probeer het opnieuw.",
+      "signing_unsupported": "Deze scope vereist X1C, X2D of A1 voor bediening, of X1C voor de oudere ventilatorscope.",
+      "signing_reload_failed": "De instellingen zijn opgeslagen, maar de printerintegratie kan niet opnieuw worden geladen. Controleer de Home Assistant-logboeken en probeer het opnieuw. Ondertekenen met een handicap blijft geblokkeerd; er is geen ventilatorcommando verzonden."
     },
     "error": {
       "cannot_connect": "Verbinden mislukt",
@@ -174,13 +180,30 @@
       "cannot_connect_local_unknown": "Kan geen verbinding maken. Controleer de opgegeven instellingen.",
       "tfa_csrf_fallback": "Het tweefactorauthenticatie-eindpunt van Bambu Lab wijst momenteel verzoeken af. Er is in plaats daarvan een verificatiecode naar uw e-mailadres of telefoon verzonden. Voer deze hieronder in.",
       "incorrect_password": "Bambu Lab heeft het wachtwoord afgewezen. Dit moet het wachtwoord van uw Bambu Lab-account zijn, dat gescheiden is van uw Google-, Apple- of Facebook-wachtwoord. Als u er geen heeft, laat u het wachtwoord leeg om in te loggen met een verificatiecode.",
-      "saved_login_failed": "Bambu Cloud heeft de opgeslagen login voor deze printer niet geaccepteerd. Kies Bambu Lab cloud om opnieuw in te loggen, of Lan Mode om de printer alleen op een lokale verbinding te houden."
+      "saved_login_failed": "Bambu Cloud heeft de opgeslagen login voor deze printer niet geaccepteerd. Kies Bambu Lab cloud om opnieuw in te loggen, of Lan Mode om de printer alleen op een lokale verbinding te houden.",
+      "signing_invalid_archive": "Selecteer een nieuwe ZIP met exact de drie benoemde PEM-bestanden. Extra bestanden, mappen, links, gecodeerde ZIP's en te grote bestanden worden niet geaccepteerd.",
+      "signing_credentials_rejected": "Inloggegevens zijn afgewezen. Controleer of de sleutel overeenkomt, de certificaatketens met Bambu en de certificaat- en ondertekende intrekkingsgegevens actueel zijn en niet zijn ingetrokken. Zorg voor een nieuwe export; accountaanmelding kan deze bestanden niet vernieuwen. Bestaande inloggegevens zijn niet gewijzigd.",
+      "signing_storage_error": "Privé-ondertekeningsopslag is niet beschrijfbaar of heeft een onveilig eigendom/machtiging. Controleer de HA-opslagmap en upload vervolgens opnieuw.",
+      "signing_consent_required": "Er is uitdrukkelijke toestemming vereist. Selecteer het bestand opnieuw en bevestig of annuleer om uw huidige instellingen te behouden.",
+      "signing_transport_required": "Selecteer een lokaal of cloudopdrachttransport.",
+      "signing_local_credentials_missing": "Voor lokale opdrachten zijn een printeradres en een toegangscode in de verbindingsinstellingen vereist. Bestaande instellingen zijn niet gewijzigd.",
+      "signing_cloud_credentials_missing": "Voor cloudopdrachten is een bestaande cloudgebruikersnaam en -token vereist in de verbindingsinstellingen. Bestaande instellingen zijn niet gewijzigd.",
+      "signing_provision_failed": "Het app-pakket of de referentieaanvraag kan niet worden geverifieerd. Controleer het ondersteunde pakket en de netwerktoegang.",
+      "signing_entry_unavailable": "De printerinvoer is niet beschikbaar. Laad het opnieuw en probeer het opnieuw.",
+      "signing_publication_busy": "Een gesigneerde publicatie laat nog op zich wachten. Probeer het opnieuw als het klaar is.",
+      "signing_generation_changed": "De ondertekengegevens zijn tijdens dit verzoek gewijzigd. Controleer en probeer het opnieuw.",
+      "signing_unrecognized_app": "Dit app-pakket is niet de beoordeelde ondersteunde versie.",
+      "signing_path_not_allowed": "Het app-pakket moet zich in een door Home Assistant toegestane directory bevinden.",
+      "signing_package_download_failed": "Het geverifieerde officiële pakket kon niet worden gedownload. Controleer de netwerktoegang en probeer het opnieuw.",
+      "signing_package_invalid": "Het gedownloade pakket kwam niet overeen met de beoordeelde versie; er is geen legitimatie afgegeven."
     },
     "step": {
       "init": {
-        "description": "Configuratie via Bambu Lab Cloud is het eenvoudigst en snelst. Social media accounts zonder wachtwoord worden niet ondersteund.\n\rU kunt ook werkende authenticatiegegevens van andere printers hergebruiken. Als deze worden gevonden, worden ze weergegeven op basis van het e-mailadres.\n\rOf u kunt verbinding maken door handmatig de lokale verbindingsgegevens van de printer op te geven. Dit is vereist voor een printer in lan-modus.",
-        "data": {
-          "printer_mode": "Printerconfiguratiemodus:"
+        "title": "Bambu Lab-instellingen",
+        "menu_options": {
+          "connection": "Account- en printerverbinding",
+          "signed_fans": "Ondertekende ventilatorbedieningen: instellen, vernieuwen of repareren",
+          "signed_controls": "Ondertekende bedieningselementen: instellen, vernieuwen of repareren"
         }
       },
       "Bambu": {
@@ -221,7 +244,8 @@
               "register_cards": "Voeg de Bambu Lab-kaarten toe aan de dashboardbronnen (ze blijven staan ​​zolang een printer dit aan heeft):"
             }
           }
-        }
+        },
+        "description": "Kies lokale printer MQTT of Bambu Lab cloud MQTT voor monitoring. Lokale monitoring kan doorgaan tijdens een cloudstoring. Sommige niet-ondertekende bedieningselementen zijn beperkt wanneer lokale monitoring wordt gecombineerd met een in de cloud aangesloten printer. Na de installatie kunnen in aanmerking komende printers afzonderlijk expliciet geconfigureerde, geverifieerde lokale of cloud-schrijfbewerkingen gebruiken onder Configureren → Ondertekende opties: instellen, vernieuwen of repareren. Bewakings- en schrijftransporten worden onafhankelijk geselecteerd.\n\nDe integratie verkrijgt het IP-adres van de printer uit de Bambu Lab-cloud en controleert de lokale verbinding voor camera, printgeschiedenis en timelapse-ondersteuning. U kunt de controle uitschakelen als de printer niet toegankelijk is vanuit Home Assistant, maar deze functies zijn dan niet beschikbaar."
       },
       "Lan": {
         "title": "Verbinding via lan",
@@ -265,6 +289,75 @@
           "username": "Bambu-account:",
           "credential_source": "Referentiebron:",
           "filament_inventory_interval": "Vernieuwingsinterval voor filamentinventaris (minuten):"
+        }
+      },
+      "connection": {
+        "title": "Pas de verbindingsinstellingen aan",
+        "description": "Configuratie via Bambu Lab cloud is het eenvoudigst en snelst. Accounts die inloggen met Google, Apple of Facebook kunnen inloggen met een verificatiecode in plaats van een wachtwoord.\n\rU kunt ook werkende authenticatiegegevens van andere printers hergebruiken. Indien gevonden, worden deze vermeld op het e-mailadres.\n\rOf u kunt verbinding maken door handmatig de lokale verbindingsgegevens van de printer op te geven. Dit is vereist voor een printer in Lan-modus.",
+        "data": {
+          "printer_mode": "Printerconfiguratiemodus:"
+        }
+      },
+      "signed_fans": {
+        "title": "Gesigneerde ventilatorbedieningen",
+        "description": "Ingeschakeld: {enabled}. Inloggegevens: {status}. Geldig tot: {expires}.\n\nAccountaanmelding en de bijbehorende verificatiecode bieden geen ondertekeningsgegevens. Deze optionele, experimentele X1C-besturingselementen hebben een afzonderlijke privé-export nodig. Telemetrie en camera hebben het niet nodig. Bij het importeren of opnieuw proberen wordt een ventilator niet getest of verplaatst.",
+        "menu_options": {
+          "signing_import": "Inloggegevens importeren of vernieuwen",
+          "signing_retry": "Probeer het opnieuw met geïnstalleerde inloggegevens",
+          "signing_disable": "Schakel ondertekende ventilatorbedieningen uit",
+          "signing_provision": "Inrichting vanuit uw app-pakket",
+          "signing_automatic": "Automatisch instellen"
+        }
+      },
+      "signing_import": {
+        "title": "Importeer of vernieuw ondertekengegevens",
+        "description": "Verkrijg een nieuwe export van uw eigen gelicentieerde Bambu Studio-netwerkinstallatie met behulp van [BambuSlicerKeySaver]({extractor_url}). Uw accountwachtwoord of e-mailcode biedt geen ondertekeningsgegevens. Optionele automatische vernieuwing controleert openbare certificaat- en intrekkingsgegevens voor de bestaande sleutel; beschikbaarheid is niet gegarandeerd.\n\nUpload een ZIP met alleen slicer_key.pem, slicer_cert.pem en slicer_crl.pem in de root (maximaal 1 MiB ZIP, 256 KiB per bestand). Voeg geen accounttokens of compatibiliteitsbonnen toe. Gebruik een vertrouwde, gecodeerde HA-verbinding.\n\nAlle drie de bestanden moeten handtekening-, uitgever-, sleutelmatch-, verval- en intrekkingscontroles doorstaan. Verlopen leveranciersintrekkingsgegevens worden geweigerd; Als er geen nieuwe export beschikbaar is, laat u de bedieningselementen uitgeschakeld. Bij een afgewezen import blijven de bestaande inloggegevens ongewijzigd. Zie [installatie en beperkingen]({docs_url}).",
+        "data": {
+          "credential_bundle": "Exporteren van privéondertekeningen (.zip)",
+          "consent": "Ik bezit deze inloggegevens en schakel het geselecteerde experimentele ondertekeningsbereik in",
+          "signed_write_transport": "Geauthenticeerd commandotransport (lokaal of cloud)",
+          "automatic_signing_refresh": "Vernieuw automatisch het bestaande certificaat en de intrekkingslijst"
+        }
+      },
+      "signing_retry": {
+        "title": "Probeer de ondertekeningsconfiguratie opnieuw",
+        "description": "Laad dit printeritem opnieuw en herstel de ondertekeningssessie met de geïnstalleerde inloggegevens. Er wordt geen ventilatorcommando verzonden of herhaald. Automatisch vernieuwen kan openbare certificaat- en intrekkingsgegevens voor de bestaande sleutel bijwerken, indien beschikbaar. Gebruik Importeren of vernieuwen als er een nieuwe sleutel nodig is. De printer moet online zijn; succesvol herladen is geen bewijs van acceptatie van het apparaat.",
+        "data": {
+          "consent": "Schakel het geselecteerde experimentele ondertekeningsbereik in met deze referenties",
+          "signed_write_transport": "Geauthenticeerd commandotransport (lokaal of cloud)",
+          "automatic_signing_refresh": "Vernieuw automatisch het bestaande certificaat en de intrekkingslijst"
+        }
+      },
+      "signing_disable": {
+        "title": "Schakel ondertekende besturingselementen uit",
+        "description": "Schakel beide ondertekeningsbereiken onmiddellijk uit en laad opnieuw. Inloggegevens blijven privé opgeslagen. Er worden geen printeropdrachten verzonden."
+      },
+      "signed_controls": {
+        "title": "Experimentele ondertekende controles",
+        "description": "Ingeschakeld: {enabled}. Inloggegevens: {status}. Geldig tot: {expires}.\n\nKies geverifieerde lokale of cloudopdrachten, onafhankelijk van de bestaande monitoringverbinding. Voor lokale opdrachten zijn het printeradres en de toegangscode vereist; Voor cloudopdrachten zijn de bestaande gebruikersnaam en token van het account vereist. Setup verandert de printermodus niet en schakelt Bambu Handy niet uit. Ondersteunde bedieningselementen omvatten ventilatoren, temperaturen, printbewerkingen en AMS-drogen. De fysieke werking van X2D is niet geverifieerd. Accountaanmelding biedt geen ondertekeningsreferenties. Bij importeren of opnieuw proberen worden geen besturingsopdrachten verzonden.",
+        "menu_options": {
+          "signing_import": "Inloggegevens importeren of vernieuwen",
+          "signing_retry": "Probeer het opnieuw of wijzig het schrijftransport",
+          "signing_disable": "Schakel alle ondertekende bedieningselementen uit",
+          "signing_provision": "Inrichting vanuit uw app-pakket",
+          "signing_automatic": "Automatisch instellen"
+        }
+      },
+      "signing_provision": {
+        "title": "Ondertekeningsreferenties verstrekken",
+        "description": "Geef het absolute pad op naar uw eigen beoordeelde Bambu Handy Android APK op de Home Assistant-host, in een toegestane map. Dit verifieert het exacte ondersteunde pakket en vraagt ​​om een ​​ondertekeningsreferentie van Bambu; een andere versie wordt niet geaccepteerd. Bij verlenging wordt privé-bootstrapmateriaal hergebruikt dat is opgeslagen bij de ondertekeningsgegevens. Er wordt geen printerbesturingscommando verzonden. Gebruik een vertrouwde gecodeerde Home Assistant-verbinding.",
+        "data": {
+          "consent": "Ik geef toestemming voor de uitgifte van inloggegevens en automatische verlenging voor deze experimentele controles",
+          "signed_write_transport": "Geauthenticeerd commandotransport (lokaal of cloud)",
+          "app_package_path": "Home Assistant-serverpad naar uw Bambu Handy Android APK"
+        }
+      },
+      "signing_automatic": {
+        "title": "Stel ondertekening automatisch in",
+        "description": "Downloadt en verifieert het beoordeelde officiële Bambu Handy-pakket en vraagt ​​vervolgens ondertekeningsgegevens aan bij Bambu. Dit kan enkele minuten duren. Er wordt geen accountaanmelding of printeropdracht uitgevoerd. Het gedownloade bestand wordt verwijderd en privé-verlengingsmateriaal blijft behouden.",
+        "data": {
+          "consent": "Ik geef toestemming voor de uitgifte van inloggegevens en automatische verlenging voor deze experimentele controles",
+          "signed_write_transport": "Geauthenticeerd commandotransport (lokaal of cloud)"
         }
       }
     }
@@ -1326,6 +1419,15 @@
         "state": {
           "none": "Geen"
         }
+      },
+      "ams_drying_telemetry": {
+        "name": "Telemetrie voor drogen"
+      },
+      "account_filament_reels": {
+        "name": "Gloeidraadhaspels"
+      },
+      "account_filament_reel": {
+        "name": "Rol {reel_id} resterend"
       }
     },
     "camera": {
@@ -1381,10 +1483,12 @@
       "description": "Voor {device} is liveweergave uitgeschakeld in de printerinstellingen. Schakel dit in om de camerafuncties te gebruiken."
     },
     "mqtt_encryption_enabled": {
-      "title": "MQTT-codering ingeschakeld"
+      "title": "MQTT-codering ingeschakeld",
+      "description": "{device} vereist geverifieerde MQTT-opdrachten, dus niet-ondertekende afdrukbesturingselementen zijn niet beschikbaar; telemetrie en het kamerlicht blijven beschikbaar. Voor ondersteunde X1C-, X2D- en A1-printers configureert u experimentele ondertekende besturingselementen en selecteert u expliciet lokale of cloud-schrijfbewerkingen. Je monitoringverbinding en Bambu Handy kunnen in gebruik blijven. Apparaatcompatibiliteit is niet geverifieerd. Voor andere modellen raadpleegt u de [integratiedocumentatie]({docs_url})."
     },
     "hybrid_mode_blocking": {
-      "title": "Hybride verbinding blokkeert controle"
+      "title": "Hybride verbinding blokkeert controle",
+      "description": "{device} gebruikt lokale MQTT-monitoring terwijl hij is verbonden met de cloud. In deze modus kunnen niet-ondertekende bedieningselementen, zoals temperatuurinstellingen en het opnieuw afdrukken vanuit de geschiedenis, worden beperkt. Voor ondersteunde X1C-, X2D- en A1-printers configureert u experimentele ondertekende besturingselementen en selecteert u expliciet lokale of cloud-schrijfbewerkingen, terwijl u de lokale monitoring en Bambu Handy behoudt. Apparaatcompatibiliteit is niet geverifieerd. Voor andere modellen raadpleegt u de [integratiedocumentatie]({docs_url})."
     },
     "access_code_rejected": {
       "title": "Toegangscode afgewezen",
@@ -1393,6 +1497,100 @@
     "file_cache_not_persistent": {
       "title": "Mediamap staat niet op permanente opslag",
       "description": "De mediamap `{media_dir}` van Home Assistant staat niet op een gekoppeld volume, dus alles daarin gaat verloren wanneer de container opnieuw wordt gemaakt, bijvoorbeeld om Home Assistant bij te werken. Het afdrukbestand en de timelapse-cache van Bambu Lab worden daarom in plaats daarvan bewaard in `{cache_dir}`, waar het niet wordt weergegeven in de mediabrowser en wordt opgenomen in configuratieback-ups.\n\nOm de cache in de mediamap te behouden, wijst u `{media_dir}` toe aan een map op de host (voor Docker voegt u een volume toe zoals `-v /path/on/host:{media_dir}`) en start u Home Assistant opnieuw. De cache wordt daar automatisch naartoe verplaatst en dit bericht verdwijnt."
+    },
+    "printer_not_on_account": {
+      "title": "{name} staat niet meer op je Bambu-account",
+      "description": "De printer {name} ({serial}) stond niet in de printerlijst van uw Bambu-account. Als je het uit het account hebt verwijderd, verwijder dan de vermelding ervan uit de Bambu Lab-integratie. Als het nog steeds van jou is, controleer dan of het aan hetzelfde account is gekoppeld."
+    },
+    "signing_credentials": {
+      "title": "Ondertekende controles vereisen aandacht",
+      "fix_flow": {
+        "step": {
+          "signed_fans": {
+            "title": "Gesigneerde ventilatorbedieningen",
+            "description": "Ingeschakeld: {enabled}. Inloggegevens: {status}. Geldig tot: {expires}.\n\nAccountaanmelding en de bijbehorende verificatiecode bieden geen ondertekeningsgegevens. Deze optionele, experimentele X1C-besturingselementen hebben een afzonderlijke privé-export nodig. Telemetrie en camera hebben het niet nodig. Bij het importeren of opnieuw proberen wordt een ventilator niet getest of verplaatst.",
+            "menu_options": {
+              "signing_import": "Inloggegevens importeren of vernieuwen",
+              "signing_retry": "Probeer het opnieuw met geïnstalleerde inloggegevens",
+              "signing_disable": "Schakel ondertekende ventilatorbedieningen uit",
+              "signing_provision": "Inrichting vanuit uw app-pakket",
+              "signing_automatic": "Automatisch instellen"
+            }
+          },
+          "signing_import": {
+            "title": "Importeer of vernieuw ondertekengegevens",
+            "description": "Verkrijg een nieuwe export van uw eigen gelicentieerde Bambu Studio-netwerkinstallatie met behulp van [BambuSlicerKeySaver]({extractor_url}). Uw accountwachtwoord of e-mailcode biedt geen ondertekeningsgegevens. Optionele automatische vernieuwing controleert openbare certificaat- en intrekkingsgegevens voor de bestaande sleutel; beschikbaarheid is niet gegarandeerd.\n\nUpload een ZIP met alleen slicer_key.pem, slicer_cert.pem en slicer_crl.pem in de root (maximaal 1 MiB ZIP, 256 KiB per bestand). Voeg geen accounttokens of compatibiliteitsbonnen toe. Gebruik een vertrouwde, gecodeerde HA-verbinding.\n\nAlle drie de bestanden moeten handtekening-, uitgever-, sleutelmatch-, verval- en intrekkingscontroles doorstaan. Verlopen leveranciersintrekkingsgegevens worden geweigerd; Als er geen nieuwe export beschikbaar is, laat u de bedieningselementen uitgeschakeld. Bij een afgewezen import blijven de bestaande inloggegevens ongewijzigd. Zie [installatie en beperkingen]({docs_url}).",
+            "data": {
+              "credential_bundle": "Exporteren van privéondertekeningen (.zip)",
+              "consent": "Ik bezit deze inloggegevens en schakel het geselecteerde experimentele ondertekeningsbereik in",
+              "signed_write_transport": "Geauthenticeerd commandotransport (lokaal of cloud)",
+              "automatic_signing_refresh": "Vernieuw automatisch het bestaande certificaat en de intrekkingslijst"
+            }
+          },
+          "signing_retry": {
+            "title": "Probeer de ondertekeningsconfiguratie opnieuw",
+            "description": "Laad dit printeritem opnieuw en herstel de ondertekeningssessie met de geïnstalleerde inloggegevens. Er wordt geen ventilatorcommando verzonden of herhaald. Automatisch vernieuwen kan openbare certificaat- en intrekkingsgegevens voor de bestaande sleutel bijwerken, indien beschikbaar. Gebruik Importeren of vernieuwen als er een nieuwe sleutel nodig is. De printer moet online zijn; succesvol herladen is geen bewijs van acceptatie van het apparaat.",
+            "data": {
+              "consent": "Schakel het geselecteerde experimentele ondertekeningsbereik in met deze referenties",
+              "signed_write_transport": "Geauthenticeerd commandotransport (lokaal of cloud)",
+              "automatic_signing_refresh": "Vernieuw automatisch het bestaande certificaat en de intrekkingslijst"
+            }
+          },
+          "signing_disable": {
+            "title": "Schakel ondertekende besturingselementen uit",
+            "description": "Schakel beide ondertekeningsbereiken onmiddellijk uit en laad opnieuw. Inloggegevens blijven privé opgeslagen. Er worden geen printeropdrachten verzonden."
+          },
+          "signed_controls": {
+            "title": "Experimentele ondertekende controles",
+            "description": "Ingeschakeld: {enabled}. Inloggegevens: {status}. Geldig tot: {expires}.\n\nKies geverifieerde lokale of cloudopdrachten, onafhankelijk van de bestaande monitoringverbinding. Voor lokale opdrachten zijn het printeradres en de toegangscode vereist; Voor cloudopdrachten zijn de bestaande gebruikersnaam en token van het account vereist. Setup verandert de printermodus niet en schakelt Bambu Handy niet uit. Ondersteunde bedieningselementen omvatten ventilatoren, temperaturen, printbewerkingen en AMS-drogen. De fysieke werking van X2D is niet geverifieerd. Accountaanmelding biedt geen ondertekeningsreferenties. Bij importeren of opnieuw proberen worden geen besturingsopdrachten verzonden.",
+            "menu_options": {
+              "signing_import": "Inloggegevens importeren of vernieuwen",
+              "signing_retry": "Probeer het opnieuw of wijzig het schrijftransport",
+              "signing_disable": "Schakel alle ondertekende bedieningselementen uit",
+              "signing_provision": "Inrichting vanuit uw app-pakket",
+              "signing_automatic": "Automatisch instellen"
+            }
+          },
+          "signing_provision": {
+            "title": "Ondertekeningsreferenties verstrekken",
+            "description": "Geef het absolute pad op naar uw eigen beoordeelde Bambu Handy Android APK op de Home Assistant-host, in een toegestane map. Dit verifieert het exacte ondersteunde pakket en vraagt ​​om een ​​ondertekeningsreferentie van Bambu; een andere versie wordt niet geaccepteerd. Bij verlenging wordt privé-bootstrapmateriaal hergebruikt dat is opgeslagen bij de ondertekeningsgegevens. Er wordt geen printerbesturingscommando verzonden. Gebruik een vertrouwde gecodeerde Home Assistant-verbinding.",
+            "data": {
+              "consent": "Ik geef toestemming voor de uitgifte van inloggegevens en automatische verlenging voor deze experimentele controles",
+              "signed_write_transport": "Geauthenticeerd commandotransport (lokaal of cloud)",
+              "app_package_path": "Home Assistant-serverpad naar uw Bambu Handy Android APK"
+            }
+          },
+          "signing_automatic": {
+            "title": "Stel ondertekening automatisch in",
+            "description": "Downloadt en verifieert het beoordeelde officiële Bambu Handy-pakket en vraagt ​​vervolgens ondertekeningsgegevens aan bij Bambu. Dit kan enkele minuten duren. Er wordt geen accountaanmelding of printeropdracht uitgevoerd. Het gedownloade bestand wordt verwijderd en privé-verlengingsmateriaal blijft behouden.",
+            "data": {
+              "consent": "Ik geef toestemming voor de uitgifte van inloggegevens en automatische verlenging voor deze experimentele controles",
+              "signed_write_transport": "Geauthenticeerd commandotransport (lokaal of cloud)"
+            }
+          }
+        },
+        "error": {
+          "signing_invalid_archive": "Selecteer een nieuwe ZIP met exact de drie benoemde PEM-bestanden. Extra bestanden, mappen, links, gecodeerde ZIP's en te grote bestanden worden niet geaccepteerd.",
+          "signing_credentials_rejected": "Inloggegevens zijn afgewezen. Controleer of de sleutel overeenkomt, de certificaatketens met Bambu en de certificaat- en ondertekende intrekkingsgegevens actueel zijn en niet zijn ingetrokken. Zorg voor een nieuwe export; accountaanmelding kan deze bestanden niet vernieuwen. Bestaande inloggegevens zijn niet gewijzigd.",
+          "signing_storage_error": "Privé-ondertekeningsopslag is niet beschrijfbaar of heeft een onveilig eigendom/machtiging. Controleer de HA-opslagmap en upload vervolgens opnieuw.",
+          "signing_consent_required": "Er is uitdrukkelijke toestemming vereist. Selecteer het bestand opnieuw en bevestig of annuleer om uw huidige instellingen te behouden.",
+          "signing_transport_required": "Selecteer een lokaal of cloudopdrachttransport.",
+          "signing_local_credentials_missing": "Voor lokale opdrachten zijn een printeradres en een toegangscode in de verbindingsinstellingen vereist. Bestaande instellingen zijn niet gewijzigd.",
+          "signing_cloud_credentials_missing": "Voor cloudopdrachten is een bestaande cloudgebruikersnaam en -token vereist in de verbindingsinstellingen. Bestaande instellingen zijn niet gewijzigd.",
+          "signing_provision_failed": "Het app-pakket of de referentieaanvraag kan niet worden geverifieerd. Controleer het ondersteunde pakket en de netwerktoegang.",
+          "signing_entry_unavailable": "De printerinvoer is niet beschikbaar. Laad het opnieuw en probeer het opnieuw.",
+          "signing_publication_busy": "Een gesigneerde publicatie laat nog op zich wachten. Probeer het opnieuw als het klaar is.",
+          "signing_generation_changed": "De ondertekengegevens zijn tijdens dit verzoek gewijzigd. Controleer en probeer het opnieuw.",
+          "signing_unrecognized_app": "Dit app-pakket is niet de beoordeelde ondersteunde versie.",
+          "signing_path_not_allowed": "Het app-pakket moet zich in een door Home Assistant toegestane directory bevinden.",
+          "signing_package_download_failed": "Het geverifieerde officiële pakket kon niet worden gedownload. Controleer de netwerktoegang en probeer het opnieuw.",
+          "signing_package_invalid": "Het gedownloade pakket kwam niet overeen met de beoordeelde versie; er is geen legitimatie afgegeven."
+        },
+        "abort": {
+          "signing_unsupported": "Deze scope vereist X1C, X2D of A1 voor bediening, of X1C voor de oudere ventilatorscope.",
+          "signing_reload_failed": "De instellingen zijn opgeslagen, maar de printerintegratie kan niet opnieuw worden geladen. Controleer de Home Assistant-logboeken en probeer het opnieuw. Ondertekenen met een handicap blijft geblokkeerd; er is geen ventilatorcommando verzonden."
+        }
+      }
     }
   }
 }

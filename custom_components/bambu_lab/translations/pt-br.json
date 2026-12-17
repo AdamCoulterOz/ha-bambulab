@@ -12,7 +12,8 @@
       "event_printer_missing_sdcard": "Cartão SD ausente",
       "event_timelapse_downloaded": "Lapso de tempo baixado",
       "event_print_layer_changed": "Camada de impressão alterada",
-      "event_active_tray_changed": "Bandeja ativa alterada"
+      "event_active_tray_changed": "Bandeja ativa alterada",
+      "event_print_paused": "Impressão pausada"
     }
   },
   "config": {
@@ -100,7 +101,8 @@
               "register_cards": "Adicione os cartões Bambu Lab aos recursos do painel (eles permanecem enquanto qualquer impressora estiver ligada):"
             }
           }
-        }
+        },
+        "description": "Escolha MQTT de impressora local ou MQTT de nuvem Bambu Lab para monitoramento. O monitoramento local pode continuar durante uma interrupção na nuvem. Alguns controles não assinados são restritos quando o monitoramento local é combinado com uma impressora conectada à nuvem. Após a configuração, as impressoras qualificadas podem usar separadamente gravações locais autenticadas ou na nuvem configuradas explicitamente em Configurar → Controles assinados: configuração, renovação ou reparo. Os transportes de monitoramento e gravação são selecionados de forma independente.\n\nA integração obtém o endereço IP da impressora na nuvem do Bambu Lab e verifica a conexão local da câmera, histórico de impressão e suporte a lapso de tempo. Você pode desativar a verificação se a impressora estiver inacessível no Home Assistant, mas esses recursos não estarão disponíveis."
       },
       "Lan": {
         "title": "Conexão no Modo Lan",
@@ -123,7 +125,8 @@
               "register_cards": "Adicione os cartões Bambu Lab aos recursos do painel (eles permanecem enquanto qualquer impressora estiver ligada):"
             }
           }
-        }
+        },
+        "description": "Forneça o endereço IP da impressora local, o número de série e o código de acesso. O código de acesso pode ser encontrado na tela da impressora, nas configurações de rede (WLAN). O número de série (SN) pode ser encontrado nas configurações do dispositivo.\n\nDepois de adicionar um X1C, os controles de ventilador assinados opcionais têm sua própria configuração em Configurar → Controles de ventilador assinados. O login da conta por si só não os habilita."
       },
       "makerworld": {
         "title": "Conta MakerWorld",
@@ -141,7 +144,8 @@
           "filament_inventory_interval": "Intervalo de atualização do inventário de filamentos (minutos):"
         }
       }
-    }
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "abort": {
@@ -150,7 +154,9 @@
       "no_working_credentials": "Nenhuma credencial de impressora Bambu Cloud funcional está disponível para esta conta.",
       "no_ams": "Nenhum AMS foi identificado nesta impressora ainda. Aguarde até que a impressora se conecte e relate suas unidades AMS e tente novamente.",
       "device_not_found": "Esta impressora não está na conta Bambu Cloud. Tente novamente e faça login com a conta à qual a impressora está vinculada.",
-      "device_list_failed": "Falha ao obter a lista de impressoras do Bambu Cloud. Se o seu login salvo expirou, reconfigure novamente e escolha a nuvem Bambu Lab para fazer login. Caso contrário, verifique o log do Home Assistant e tente novamente."
+      "device_list_failed": "Falha ao obter a lista de impressoras do Bambu Cloud. Se o seu login salvo expirou, reconfigure novamente e escolha a nuvem Bambu Lab para fazer login. Caso contrário, verifique o log do Home Assistant e tente novamente.",
+      "signing_unsupported": "Este osciloscópio requer X1C, X2D ou A1 para controles, ou X1C para o osciloscópio de ventilador legado.",
+      "signing_reload_failed": "As configurações foram salvas, mas a integração da impressora não pôde ser recarregada. Verifique os registros do Home Assistant e tente novamente. A assinatura desativada permanece bloqueada; nenhum comando de ventilador foi enviado."
     },
     "error": {
       "cannot_connect": "Falha na conexão",
@@ -174,14 +180,31 @@
       "cannot_connect_local_unknown": "Falha ao conectar. Verifique as configurações fornecidas.",
       "tfa_csrf_fallback": "O endpoint de autenticação de dois fatores do Bambu Lab está atualmente rejeitando solicitações. Um código de verificação foi enviado para seu e-mail ou telefone. Insira-o abaixo.",
       "incorrect_password": "Bambu Lab rejeitou a senha. Esta deve ser a senha da sua conta Bambu Lab, que é separada da sua senha do Google, Apple ou Facebook. Se você não tiver uma, deixe a senha em branco para fazer login com um código de verificação.",
-      "saved_login_failed": "Bambu Cloud não aceitou o login salvo para esta impressora. Escolha a nuvem Bambu Lab para fazer login novamente ou Modo Lan para manter a impressora apenas em uma conexão local."
+      "saved_login_failed": "Bambu Cloud não aceitou o login salvo para esta impressora. Escolha a nuvem Bambu Lab para fazer login novamente ou Modo Lan para manter a impressora apenas em uma conexão local.",
+      "signing_invalid_archive": "Selecione um novo ZIP com exatamente os três arquivos PEM nomeados. Arquivos extras, pastas, links, ZIPs criptografados e arquivos grandes não são aceitos.",
+      "signing_credentials_rejected": "As credenciais foram rejeitadas. Verifique se as chaves correspondem, as cadeias de certificados para o Bambu e se o certificado e os dados de revogação assinados estão atuais e não foram revogados. Obtenha uma nova exportação; o login da conta não pode atualizar esses arquivos. As credenciais existentes não foram alteradas.",
+      "signing_storage_error": "O armazenamento de assinatura privada não é gravável ou possui propriedade/permissões inseguras. Verifique o diretório de armazenamento HA e faça upload novamente.",
+      "signing_consent_required": "É necessário consentimento explícito. Selecione o arquivo novamente e confirme ou cancele para manter as configurações atuais.",
+      "signing_transport_required": "Selecione um transporte de comando local ou em nuvem.",
+      "signing_local_credentials_missing": "Os comandos locais requerem um endereço de impressora e um código de acesso nas configurações de conexão. As configurações existentes não foram alteradas.",
+      "signing_cloud_credentials_missing": "Os comandos da nuvem exigem um nome de usuário e um token da nuvem existentes nas configurações de conexão. As configurações existentes não foram alteradas.",
+      "signing_provision_failed": "Não foi possível verificar o pacote de aplicativos ou a solicitação de credenciais. Verifique o pacote suportado e o acesso à rede.",
+      "signing_entry_unavailable": "A entrada da impressora não está disponível. Recarregue-o e tente novamente.",
+      "signing_publication_busy": "Uma publicação assinada ainda está em liquidação. Tente novamente quando terminar.",
+      "signing_generation_changed": "As credenciais de assinatura foram alteradas durante esta solicitação. Revise e tente novamente.",
+      "signing_unrecognized_app": "Este pacote de aplicativos não é a versão compatível revisada.",
+      "signing_path_not_allowed": "O pacote do aplicativo deve estar em um diretório permitido pelo Home Assistant.",
+      "signing_package_download_failed": "O pacote oficial verificado não pôde ser baixado. Verifique o acesso à rede e tente novamente.",
+      "signing_package_invalid": "O pacote baixado não corresponde à versão revisada; nenhuma credencial foi emitida."
     },
     "step": {
       "init": {
-        "description": "A configuração via nuvem Bambu Lab é mais simples e rápida. Contas de redes sociais sem senha não são suportadas.\n\rVocê também pode reutilizar credenciais de autenticação funcionais de outras impressoras. Se encontrados, eles serão listados pelo endereço de e-mail.\n\rOu você pode conectar-se fornecendo manualmente os detalhes da conexão local da impressora. Isso é necessário para uma impressora no modo Lan.",
-        "data": {
-          "printer_mode": "Modo de configuração da impressora:"
-        }
+        "menu_options": {
+          "connection": "Conexão de conta e impressora",
+          "signed_fans": "Controles de ventilador assinados: configuração, renovação ou reparo",
+          "signed_controls": "Controles assinados: configurar, renovar ou reparar"
+        },
+        "title": "Configurações do Laboratório Bambu"
       },
       "Bambu": {
         "title": "Conexão em nuvem do Bambu Lab",
@@ -221,7 +244,8 @@
               "register_cards": "Adicione os cartões Bambu Lab aos recursos do painel (eles permanecem enquanto qualquer impressora estiver ligada):"
             }
           }
-        }
+        },
+        "description": "Escolha MQTT de impressora local ou MQTT de nuvem Bambu Lab para monitoramento. O monitoramento local pode continuar durante uma interrupção na nuvem. Alguns controles não assinados são restritos quando o monitoramento local é combinado com uma impressora conectada à nuvem. Após a configuração, as impressoras qualificadas podem usar separadamente gravações locais autenticadas ou na nuvem configuradas explicitamente em Configurar → Controles assinados: configuração, renovação ou reparo. Os transportes de monitoramento e gravação são selecionados de forma independente.\n\nA integração obtém o endereço IP da impressora na nuvem do Bambu Lab e verifica a conexão local da câmera, histórico de impressão e suporte a lapso de tempo. Você pode desativar a verificação se a impressora estiver inacessível no Home Assistant, mas esses recursos não estarão disponíveis."
       },
       "Lan": {
         "title": "Conexão no Modo Lan",
@@ -266,6 +290,75 @@
           "credential_source": "Fonte da credencial:",
           "filament_inventory_interval": "Intervalo de atualização do inventário de filamentos (minutos):"
         }
+      },
+      "connection": {
+        "data": {
+          "printer_mode": "Modo de configuração da impressora:"
+        },
+        "title": "Ajustar as configurações de conexão",
+        "description": "A configuração via nuvem Bambu Lab é mais simples e rápida. Contas que fazem login no Google, Apple ou Facebook podem fazer login com um código de verificação em vez de uma senha.\n\rVocê também pode reutilizar credenciais de autenticação funcionais de outras impressoras. Se encontrados, eles serão listados pelo endereço de e-mail.\n\rOu você pode conectar-se fornecendo manualmente os detalhes da conexão local da impressora. Isso é necessário para uma impressora no modo Lan."
+      },
+      "signed_fans": {
+        "menu_options": {
+          "signing_import": "Importar ou renovar credenciais",
+          "signing_retry": "Tente novamente com credenciais instaladas",
+          "signing_disable": "Desativar controles de ventilador assinados",
+          "signing_provision": "Provisão do seu pacote de aplicativos",
+          "signing_automatic": "Configurar automaticamente"
+        },
+        "title": "Controles de ventilador assinados",
+        "description": "Habilitado: {enabled}. Credenciais: {status}. Válido até: {expires}.\n\nO login da conta e seu código de verificação não fornecem credenciais de assinatura. Esses controles X1C experimentais opcionais precisam de uma exportação privada separada. Telemetria e câmera não precisam disso. Importar ou tentar novamente não testa nem move um ventilador."
+      },
+      "signing_import": {
+        "data": {
+          "credential_bundle": "Exportação de assinatura privada (.zip)",
+          "consent": "Eu possuo essas credenciais e habilito o escopo de assinatura experimental selecionado",
+          "signed_write_transport": "Transporte de comando autenticado (local ou nuvem)",
+          "automatic_signing_refresh": "Atualize automaticamente o certificado existente e a lista de revogação"
+        },
+        "title": "Importe ou renove credenciais de assinatura",
+        "description": "Obtenha uma nova exportação de sua própria instalação de rede licenciada do Bambu Studio usando [BambuSlicerKeySaver]({extractor_url}). A senha da sua conta ou código de e-mail não fornece credenciais de assinatura. A atualização automática opcional verifica o certificado público e os dados de revogação da chave existente; a disponibilidade não é garantida.\n\nCarregue um ZIP contendo apenas slicer_key.pem, slicer_cert.pem e slicer_crl.pem em sua raiz (máximo de 1 MiB ZIP, 256 KiB por arquivo). Não inclua tokens de conta ou recibos de compatibilidade. Use uma conexão HA criptografada e confiável.\n\nTodos os três arquivos devem passar nas verificações de assinatura, emissor, correspondência de chave, expiração e revogação. Os dados expirados de revogação do fornecedor são recusados; se uma nova exportação não estiver disponível, mantenha os controles desativados. Uma importação rejeitada deixa as credenciais existentes inalteradas. Consulte [configuração e limitações]({docs_url})."
+      },
+      "signing_retry": {
+        "data": {
+          "consent": "Habilite o escopo de assinatura experimental selecionado com estas credenciais",
+          "signed_write_transport": "Transporte de comando autenticado (local ou nuvem)",
+          "automatic_signing_refresh": "Atualize automaticamente o certificado existente e a lista de revogação"
+        },
+        "title": "Tentar novamente a configuração de assinatura",
+        "description": "Recarregue esta entrada de impressora e restabeleça sua sessão de assinatura usando as credenciais instaladas. Nenhum comando de ventilador é enviado ou reproduzido. A atualização automática pode atualizar certificados públicos e dados de revogação da chave existente, quando disponível. Use Importar ou renovar se for necessária uma nova chave. A impressora deve estar online; a recarga bem-sucedida não é prova de aceitação do dispositivo."
+      },
+      "signing_disable": {
+        "title": "Desabilitar controles assinados",
+        "description": "Desative ambos os escopos de assinatura imediatamente e recarregue. As credenciais permanecem armazenadas de forma privada. Nenhum comando de impressora é enviado."
+      },
+      "signed_controls": {
+        "menu_options": {
+          "signing_import": "Importar ou renovar credenciais",
+          "signing_retry": "Tente novamente ou altere o transporte de gravação",
+          "signing_disable": "Desative todos os controles assinados",
+          "signing_provision": "Provisão do seu pacote de aplicativos",
+          "signing_automatic": "Configurar automaticamente"
+        },
+        "title": "Controles experimentais assinados",
+        "description": "Habilitado: {enabled}. Credenciais: {status}. Válido até: {expires}.\n\nEscolha comandos autenticados locais ou na nuvem independentemente da conexão de monitoramento existente. Os comandos locais requerem o endereço da impressora e o código de acesso; os comandos da nuvem exigem o nome de usuário e o token da conta existente. A configuração não altera o modo da impressora nem desativa o Bambu Handy. Os controles suportados incluem ventiladores, temperaturas, operações de impressão e secagem AMS. A operação física do X2D não foi verificada. O login da conta não fornece credenciais de assinatura. Importar ou tentar novamente não envia comandos de controle."
+      },
+      "signing_provision": {
+        "data": {
+          "consent": "Autorizo ​​a emissão de credenciais e renovação automática para estes controles experimentais",
+          "signed_write_transport": "Transporte de comando autenticado (local ou nuvem)",
+          "app_package_path": "Caminho do servidor Home Assistant para seu Bambu Handy Android APK"
+        },
+        "title": "Provisionar credenciais de assinatura",
+        "description": "Forneça o caminho absoluto para seu próprio APK Bambu Handy Android revisado no host do Home Assistant, em um diretório permitido. Isso verifica o pacote exato suportado e solicita uma credencial de assinatura do Bambu; uma versão diferente não é aceita. A renovação reutiliza material de inicialização privado armazenado com as credenciais de assinatura. Nenhum comando de controle da impressora é enviado. Use uma conexão criptografada confiável do Home Assistant."
+      },
+      "signing_automatic": {
+        "data": {
+          "consent": "Autorizo ​​a emissão de credenciais e renovação automática para estes controles experimentais",
+          "signed_write_transport": "Transporte de comando autenticado (local ou nuvem)"
+        },
+        "title": "Configurar assinatura automaticamente",
+        "description": "Baixa e verifica o pacote oficial Bambu Handy revisado e, em seguida, solicita credenciais de assinatura do Bambu. Isso pode levar vários minutos. Nenhum login de conta ou comando de impressora é executado. O arquivo baixado é removido e o material de renovação privado é retido."
       }
     }
   },
@@ -1326,6 +1419,15 @@
         "state": {
           "none": "Nenhum"
         }
+      },
+      "ams_drying_telemetry": {
+        "name": "Telemetria de secagem"
+      },
+      "account_filament_reels": {
+        "name": "Bobinas de filamento"
+      },
+      "account_filament_reel": {
+        "name": "Carretel {reel_id} restante"
       }
     },
     "camera": {
@@ -1381,10 +1483,12 @@
       "description": "{device} tem a visualização ao vivo desativada nas configurações da impressora. Ative esta opção para usar os recursos da câmera."
     },
     "mqtt_encryption_enabled": {
-      "title": "Criptografia MQTT habilitada"
+      "title": "Criptografia MQTT habilitada",
+      "description": "{device} requer comandos MQTT autenticados, portanto, controles de impressão não assinados não estão disponíveis; a telemetria e a luz da câmara permanecem disponíveis. Para impressoras X1C, X2D e A1 compatíveis, configure controles experimentais assinados e selecione explicitamente gravações locais ou na nuvem. Sua conexão de monitoramento e o Bambu Handy podem permanecer em uso. A compatibilidade do dispositivo não foi verificada. Para outros modelos, consulte a [documentação de integração]({docs_url})."
     },
     "hybrid_mode_blocking": {
-      "title": "Controle de blocos de conexão híbrida"
+      "title": "Controle de blocos de conexão híbrida",
+      "description": "{device} usa monitoramento MQTT local enquanto está conectado à nuvem. Neste modo, os controles não assinados, como configurações de temperatura e reimpressão do histórico, podem ser restringidos. Para impressoras X1C, X2D e A1 suportadas, configure controles experimentais assinados e selecione explicitamente gravações locais ou na nuvem, mantendo o monitoramento local e o Bambu Handy. A compatibilidade do dispositivo não foi verificada. Para outros modelos, consulte a [documentação de integração]({docs_url})."
     },
     "access_code_rejected": {
       "title": "Código de acesso rejeitado",
@@ -1393,6 +1497,100 @@
     "file_cache_not_persistent": {
       "title": "Pasta de mídia não está em armazenamento persistente",
       "description": "A pasta de mídia do Home Assistant `{media_dir}` não está em um volume montado, então qualquer coisa nela é perdida quando o contêiner é recriado, por exemplo, para atualizar o Home Assistant. O arquivo de impressão do Bambu Lab e o cache de lapso de tempo são, portanto, mantidos em `{cache_dir}`, onde não são mostrados no navegador de mídia e são incluídos nos backups de configuração.\n\nPara manter o cache na pasta de mídia, mapeie `{media_dir}` para uma pasta no host (para Docker, adicione um volume como `-v /path/on/host:{media_dir}`) e reinicie o Home Assistant. O cache é movido para lá automaticamente e esta mensagem é apagada."
+    },
+    "printer_not_on_account": {
+      "title": "{name} não está mais na sua conta Bambu",
+      "description": "A impressora {name} ({serial}) não estava na lista de impressoras da sua conta Bambu. Se você o removeu da conta, exclua sua entrada da integração do Bambu Lab. Se ainda for seu, verifique se está vinculado à mesma conta."
+    },
+    "signing_credentials": {
+      "fix_flow": {
+        "step": {
+          "signed_fans": {
+            "menu_options": {
+              "signing_import": "Importar ou renovar credenciais",
+              "signing_retry": "Tente novamente com credenciais instaladas",
+              "signing_disable": "Desativar controles de ventilador assinados",
+              "signing_provision": "Provisão do seu pacote de aplicativos",
+              "signing_automatic": "Configurar automaticamente"
+            },
+            "title": "Controles de ventilador assinados",
+            "description": "Habilitado: {enabled}. Credenciais: {status}. Válido até: {expires}.\n\nO login da conta e seu código de verificação não fornecem credenciais de assinatura. Esses controles X1C experimentais opcionais precisam de uma exportação privada separada. Telemetria e câmera não precisam disso. Importar ou tentar novamente não testa nem move um ventilador."
+          },
+          "signing_import": {
+            "data": {
+              "credential_bundle": "Exportação de assinatura privada (.zip)",
+              "consent": "Eu possuo essas credenciais e habilito o escopo de assinatura experimental selecionado",
+              "signed_write_transport": "Transporte de comando autenticado (local ou nuvem)",
+              "automatic_signing_refresh": "Atualize automaticamente o certificado existente e a lista de revogação"
+            },
+            "title": "Importe ou renove credenciais de assinatura",
+            "description": "Obtenha uma nova exportação de sua própria instalação de rede licenciada do Bambu Studio usando [BambuSlicerKeySaver]({extractor_url}). A senha da sua conta ou código de e-mail não fornece credenciais de assinatura. A atualização automática opcional verifica o certificado público e os dados de revogação da chave existente; a disponibilidade não é garantida.\n\nCarregue um ZIP contendo apenas slicer_key.pem, slicer_cert.pem e slicer_crl.pem em sua raiz (máximo de 1 MiB ZIP, 256 KiB por arquivo). Não inclua tokens de conta ou recibos de compatibilidade. Use uma conexão HA criptografada e confiável.\n\nTodos os três arquivos devem passar nas verificações de assinatura, emissor, correspondência de chave, expiração e revogação. Os dados expirados de revogação do fornecedor são recusados; se uma nova exportação não estiver disponível, mantenha os controles desativados. Uma importação rejeitada deixa as credenciais existentes inalteradas. Consulte [configuração e limitações]({docs_url})."
+          },
+          "signing_retry": {
+            "data": {
+              "consent": "Habilite o escopo de assinatura experimental selecionado com estas credenciais",
+              "signed_write_transport": "Transporte de comando autenticado (local ou nuvem)",
+              "automatic_signing_refresh": "Atualize automaticamente o certificado existente e a lista de revogação"
+            },
+            "title": "Tentar novamente a configuração de assinatura",
+            "description": "Recarregue esta entrada de impressora e restabeleça sua sessão de assinatura usando as credenciais instaladas. Nenhum comando de ventilador é enviado ou reproduzido. A atualização automática pode atualizar certificados públicos e dados de revogação da chave existente, quando disponível. Use Importar ou renovar se for necessária uma nova chave. A impressora deve estar online; a recarga bem-sucedida não é prova de aceitação do dispositivo."
+          },
+          "signing_disable": {
+            "title": "Desabilitar controles assinados",
+            "description": "Desative ambos os escopos de assinatura imediatamente e recarregue. As credenciais permanecem armazenadas de forma privada. Nenhum comando de impressora é enviado."
+          },
+          "signed_controls": {
+            "menu_options": {
+              "signing_import": "Importar ou renovar credenciais",
+              "signing_retry": "Tente novamente ou altere o transporte de gravação",
+              "signing_disable": "Desative todos os controles assinados",
+              "signing_provision": "Provisão do seu pacote de aplicativos",
+              "signing_automatic": "Configurar automaticamente"
+            },
+            "title": "Controles experimentais assinados",
+            "description": "Habilitado: {enabled}. Credenciais: {status}. Válido até: {expires}.\n\nEscolha comandos autenticados locais ou na nuvem independentemente da conexão de monitoramento existente. Os comandos locais requerem o endereço da impressora e o código de acesso; os comandos da nuvem exigem o nome de usuário e o token da conta existente. A configuração não altera o modo da impressora nem desativa o Bambu Handy. Os controles suportados incluem ventiladores, temperaturas, operações de impressão e secagem AMS. A operação física do X2D não foi verificada. O login da conta não fornece credenciais de assinatura. Importar ou tentar novamente não envia comandos de controle."
+          },
+          "signing_provision": {
+            "data": {
+              "consent": "Autorizo ​​a emissão de credenciais e renovação automática para estes controles experimentais",
+              "signed_write_transport": "Transporte de comando autenticado (local ou nuvem)",
+              "app_package_path": "Caminho do servidor Home Assistant para seu Bambu Handy Android APK"
+            },
+            "title": "Provisionar credenciais de assinatura",
+            "description": "Forneça o caminho absoluto para seu próprio APK Bambu Handy Android revisado no host do Home Assistant, em um diretório permitido. Isso verifica o pacote exato suportado e solicita uma credencial de assinatura do Bambu; uma versão diferente não é aceita. A renovação reutiliza material de inicialização privado armazenado com as credenciais de assinatura. Nenhum comando de controle da impressora é enviado. Use uma conexão criptografada confiável do Home Assistant."
+          },
+          "signing_automatic": {
+            "data": {
+              "consent": "Autorizo ​​a emissão de credenciais e renovação automática para estes controles experimentais",
+              "signed_write_transport": "Transporte de comando autenticado (local ou nuvem)"
+            },
+            "title": "Configurar assinatura automaticamente",
+            "description": "Baixa e verifica o pacote oficial Bambu Handy revisado e, em seguida, solicita credenciais de assinatura do Bambu. Isso pode levar vários minutos. Nenhum login de conta ou comando de impressora é executado. O arquivo baixado é removido e o material de renovação privado é retido."
+          }
+        },
+        "error": {
+          "signing_invalid_archive": "Selecione um novo ZIP com exatamente os três arquivos PEM nomeados. Arquivos extras, pastas, links, ZIPs criptografados e arquivos grandes não são aceitos.",
+          "signing_credentials_rejected": "As credenciais foram rejeitadas. Verifique se as chaves correspondem, as cadeias de certificados para o Bambu e se o certificado e os dados de revogação assinados estão atuais e não foram revogados. Obtenha uma nova exportação; o login da conta não pode atualizar esses arquivos. As credenciais existentes não foram alteradas.",
+          "signing_storage_error": "O armazenamento de assinatura privada não é gravável ou possui propriedade/permissões inseguras. Verifique o diretório de armazenamento HA e faça upload novamente.",
+          "signing_consent_required": "É necessário consentimento explícito. Selecione o arquivo novamente e confirme ou cancele para manter as configurações atuais.",
+          "signing_transport_required": "Selecione um transporte de comando local ou em nuvem.",
+          "signing_local_credentials_missing": "Os comandos locais requerem um endereço de impressora e um código de acesso nas configurações de conexão. As configurações existentes não foram alteradas.",
+          "signing_cloud_credentials_missing": "Os comandos da nuvem exigem um nome de usuário e um token da nuvem existentes nas configurações de conexão. As configurações existentes não foram alteradas.",
+          "signing_provision_failed": "Não foi possível verificar o pacote de aplicativos ou a solicitação de credenciais. Verifique o pacote suportado e o acesso à rede.",
+          "signing_entry_unavailable": "A entrada da impressora não está disponível. Recarregue-o e tente novamente.",
+          "signing_publication_busy": "Uma publicação assinada ainda está em liquidação. Tente novamente quando terminar.",
+          "signing_generation_changed": "As credenciais de assinatura foram alteradas durante esta solicitação. Revise e tente novamente.",
+          "signing_unrecognized_app": "Este pacote de aplicativos não é a versão compatível revisada.",
+          "signing_path_not_allowed": "O pacote do aplicativo deve estar em um diretório permitido pelo Home Assistant.",
+          "signing_package_download_failed": "O pacote oficial verificado não pôde ser baixado. Verifique o acesso à rede e tente novamente.",
+          "signing_package_invalid": "O pacote baixado não corresponde à versão revisada; nenhuma credencial foi emitida."
+        },
+        "abort": {
+          "signing_unsupported": "Este osciloscópio requer X1C, X2D ou A1 para controles, ou X1C para o osciloscópio de ventilador legado.",
+          "signing_reload_failed": "As configurações foram salvas, mas a integração da impressora não pôde ser recarregada. Verifique os registros do Home Assistant e tente novamente. A assinatura desativada permanece bloqueada; nenhum comando de ventilador foi enviado."
+        }
+      },
+      "title": "Controles assinados precisam de atenção"
     }
   }
 }

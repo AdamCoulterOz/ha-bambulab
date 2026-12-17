@@ -12,7 +12,8 @@
       "event_printer_missing_sdcard": "缺少 SD 卡",
       "event_timelapse_downloaded": "游戏中时光倒流下载",
       "event_print_layer_changed": "打印层已更改",
-      "event_active_tray_changed": "活动托盘已更改"
+      "event_active_tray_changed": "活动托盘已更改",
+      "event_print_paused": "打印暂停"
     }
   },
   "config": {
@@ -100,7 +101,8 @@
               "register_cards": "将 Bambu Lab 卡添加到仪表板资源中（当任何打印机打开该卡时，它们会保留）："
             }
           }
-        }
+        },
+        "description": "选择本地打印机MQTT或Bambu Lab云MQTT进行监控。在云中断期间本地监控可以继续。当本地监控与云连接打印机结合使用时，某些未签名的控件会受到限制。设置后，符合条件的打印机可以在配置 → 签名控件下单独使用显式配置的经过身份验证的本地或云写入：设置、更新或修复。监控和写入传输是独立选择的。\n\n该集成从 Bambu Lab 云获取打印机 IP 地址，并检查相机、打印历史记录和延时拍摄支持的本地连接。如果无法从 Home Assistant 访问打印机，您可以禁用检查，但这些功能将不可用。"
       },
       "Lan": {
         "title": "LAN 模式连接",
@@ -123,7 +125,8 @@
               "register_cards": "将 Bambu Lab 卡添加到仪表板资源中（当任何打印机打开该卡时，它们会保留）："
             }
           }
-        }
+        },
+        "description": "请提供您本地打印机的 IP 地址、序列号和访问代码。访问代码可在打印机屏幕上的网络设置 (WLAN) 中找到。序列号 (SN) 可在设备设置中找到。\n\n添加 X1C 后，可选的签名风扇控制在配置 → 签名风扇控制下有自己的设置。仅凭帐户登录并不能启用它们。"
       },
       "makerworld": {
         "title": "创客世界账户",
@@ -141,7 +144,8 @@
           "filament_inventory_interval": "耗材库存刷新间隔（分钟）："
         }
       }
-    }
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "abort": {
@@ -150,7 +154,9 @@
       "no_working_credentials": "此帐户没有可用的 Bambu Cloud 打印机凭据。",
       "no_ams": "此打印机上尚未识别出 AMS。等待打印机连接并报告其 AMS 单位，然后重试。",
       "device_not_found": "该打印机不在 Bambu 云帐户中。重试并使用打印机绑定的帐户登录。",
-      "device_list_failed": "无法从Bambu云获取打印机列表。如果您保存的登录信息已过期，请重新重新配置并选择 Bambu Lab 云进行登录。否则请检查 Home Assistant 日志并重试。"
+      "device_list_failed": "无法从Bambu云获取打印机列表。如果您保存的登录信息已过期，请重新重新配置并选择 Bambu Lab 云进行登录。否则请检查 Home Assistant 日志并重试。",
+      "signing_unsupported": "该示波器需要 X1C、X2D 或 A1 用于控制，或 X1C 用于传统风扇示波器。",
+      "signing_reload_failed": "设置已保存，但打印机集成无法重新加载。检查 Home Assistant 日志，然后重试。禁用签名仍被阻止；没有发送风扇命令。"
     },
     "error": {
       "cannot_connect": "连接失败。检查凭据。",
@@ -174,13 +180,30 @@
       "cannot_connect_cloud_unknown": "连接到 Bambu Lab 云时出现未知错误。",
       "cannot_connect_local_unknown": "连接失败。检查提供的设置。",
       "incorrect_password": "Bambu Lab 拒绝了密码。这必须是您的 Bambu Lab 帐户密码，该密码与您的 Google、Apple 或 Facebook 密码分开。如果没有，请将密码留空以使用验证码登录。",
-      "saved_login_failed": "Bambu Cloud 不接受为此打印机保存的登录信息。选择 Bambu Lab 云重新登录，或选择 LAN 模式以仅将打印机保持在本地连接。"
+      "saved_login_failed": "Bambu Cloud 不接受为此打印机保存的登录信息。选择 Bambu Lab 云重新登录，或选择 LAN 模式以仅将打印机保持在本地连接。",
+      "signing_invalid_archive": "选择一个新的 ZIP，其中包含三个命名的 PEM 文件。不接受额外的文件、文件夹、链接、加密的 ZIP 和超大文件。",
+      "signing_credentials_rejected": "凭证被拒绝。检查密钥是否匹配、到 Bambu 的证书链以及证书和签名吊销数据是否最新且未被吊销。获得新鲜出口；帐户登录无法刷新这些文件。现有凭证未更改。",
+      "signing_storage_error": "私人签名存储不可写或具有不安全的所有权/权限。检查HA存储目录，然后重新上传。",
+      "signing_consent_required": "需要明确同意。再次选择文件并确认，或取消以保留当前设置。",
+      "signing_transport_required": "选择本地或云命令传输。",
+      "signing_local_credentials_missing": "本地命令需要连接设置中的打印机地址和访问代码。现有设置未更改。",
+      "signing_cloud_credentials_missing": "云命令需要连接设置中的现有云用户名和令牌。现有设置未更改。",
+      "signing_provision_failed": "无法验证应用程序包或凭据请求。检查支持的软件包和网络访问。",
+      "signing_entry_unavailable": "打印机条目不可用。重新加载并重试。",
+      "signing_publication_busy": "一份已签署的出版物仍在解决中。完成后重试。",
+      "signing_generation_changed": "在此请求期间签名凭据发生了更改。查看并重试。",
+      "signing_unrecognized_app": "此应用程序包不是经过审核的支持版本。",
+      "signing_path_not_allowed": "应用程序包必须位于 Home Assistant 允许的目录中。",
+      "signing_package_download_failed": "已验证的官方包无法下载。检查网络访问并重试。",
+      "signing_package_invalid": "下载的包与审核的版本不符；没有颁发任何证书。"
     },
     "step": {
       "init": {
-        "description": "通过 Bambu Lab 云进行的配置最简单、最快。不支持没有密码的社交媒体帐户。\n\r您还可以重复使用其他打印机的工作身份验证凭据。如果找到这些将通过电子邮件地址列出。\n\r或者，您可以通过手动提供打印机本地连接详细信息来进行连接。这是 LAN 模式下打印机所必需的。",
-        "data": {
-          "printer_mode": "打印机配置模式："
+        "title": "Bambu 实验室设置",
+        "menu_options": {
+          "connection": "帐户和打印机连接",
+          "signed_fans": "签名风扇控制：安装、更新或维修",
+          "signed_controls": "签名控件：设置、更新或修复"
         }
       },
       "Bambu": {
@@ -221,7 +244,8 @@
               "register_cards": "将 Bambu Lab 卡添加到仪表板资源中（当任何打印机打开该卡时，它们会保留）："
             }
           }
-        }
+        },
+        "description": "选择本地打印机MQTT或Bambu Lab云MQTT进行监控。在云中断期间本地监控可以继续。当本地监控与云连接打印机结合使用时，某些未签名的控件会受到限制。设置后，符合条件的打印机可以在配置 → 签名控件下单独使用显式配置的经过身份验证的本地或云写入：设置、更新或修复。监控和写入传输是独立选择的。\n\n该集成从 Bambu Lab 云获取打印机 IP 地址，并检查相机、打印历史记录和延时拍摄支持的本地连接。如果无法从 Home Assistant 访问打印机，您可以禁用检查，但这些功能将不可用。"
       },
       "Lan": {
         "title": "LAN模式连接",
@@ -265,6 +289,75 @@
           "username": "班布帐号：",
           "credential_source": "凭证来源：",
           "filament_inventory_interval": "耗材库存刷新间隔（分钟）："
+        }
+      },
+      "connection": {
+        "title": "调整连接设置",
+        "description": "通过 Bambu Lab 云进行的配置最简单、最快。使用 Google、Apple 或 Facebook 登录的帐户可以使用验证码而不是密码登录。\n\r您还可以重复使用其他打印机的工作身份验证凭据。如果找到这些将通过电子邮件地址列出。\n\r或者，您可以通过手动提供打印机本地连接详细信息进行连接。这是 LAN 模式下打印机所必需的。",
+        "data": {
+          "printer_mode": "打印机配置方式："
+        }
+      },
+      "signed_fans": {
+        "title": "签名风扇控制",
+        "description": "启用：{enabled}。凭证：{status}。有效期至：{expires}。\n\n帐户登录及其验证码不提供签名凭据。这些可选的实验性 X1C 控件需要单独的私有导出。遥测和摄像头不需要它。导入或重试不会测试或移动风扇。",
+        "menu_options": {
+          "signing_import": "导入或更新凭证",
+          "signing_retry": "使用已安装的凭据重试",
+          "signing_disable": "禁用签名风扇控制",
+          "signing_provision": "从您的应用程序包中配置",
+          "signing_automatic": "自动设置"
+        }
+      },
+      "signing_import": {
+        "title": "导入或更新签名凭据",
+        "description": "使用 [BambuSlicerKeySaver]({extractor_url}) 从您自己许可的 Bambu Studio 网络安装中获取新的导出。您的帐户密码或电子邮件代码不提供签名凭据。可选的自动刷新检查现有密钥的公共证书和吊销数据；不保证可用性。\n\n上传根目录仅包含 slicer_key.pem、slicer_cert.pem 和 slicer_crl.pem 的 ZIP（最大 1 MiB ZIP，每个文件 256 KiB）。请勿包含帐户令牌或兼容性收据。使用受信任的加密 HA 连接。\n\n所有三个文件都必须通过签名、颁发者、密钥匹配、过期和撤销检查。拒绝过期的供应商撤销数据；如果新的导出不可用，请保持禁用控件。拒绝导入会使现有凭据保持不变。请参阅[设置和限制]({docs_url})。",
+        "data": {
+          "credential_bundle": "私人签名导出 (.zip)",
+          "consent": "我拥有这些凭证并启用选定的实验签名范围",
+          "signed_write_transport": "经过身份验证的命令传输（本地或云）",
+          "automatic_signing_refresh": "自动刷新现有证书和吊销列表"
+        }
+      },
+      "signing_retry": {
+        "title": "重试签名设置",
+        "description": "重新加载此打印机条目并使用安装的凭据重新建立其签名会话。没有发送或重放风扇命令。自动刷新可以更新现有密钥的公共证书和吊销数据（如果可用）。如果需要新密钥，请使用导入或更新。打印机必须在线；成功重新加载并不能证明设备已被接受。",
+        "data": {
+          "consent": "使用这些凭据启用选定的实验签名范围",
+          "signed_write_transport": "经过身份验证的命令传输（本地或云）",
+          "automatic_signing_refresh": "自动刷新现有证书和吊销列表"
+        }
+      },
+      "signing_disable": {
+        "title": "禁用签名控件",
+        "description": "立即禁用两个签名范围并重新加载。凭证仍以私人方式存储。没有发送打印机命令。"
+      },
+      "signed_controls": {
+        "title": "实验签名对照",
+        "description": "启用：{enabled}。凭证：{status}。有效期至：{expires}。\n\n选择独立于现有监控连接的经过身份验证的本地或云命令。本地命令需要打印机地址和访问代码；云命令需要现有帐户用户名和令牌。安装程序不会更改打印机模式或禁用 Bambu Handy。支持的控制包括风扇、温度、打印操作和 AMS 干燥。 X2D 物理操作未经验证。帐户登录不提供签名凭据。导入或重试不会发送控制命令。",
+        "menu_options": {
+          "signing_import": "导入或更新凭证",
+          "signing_retry": "重试或更改写入传输",
+          "signing_disable": "禁用所有已签名的控件",
+          "signing_provision": "从您的应用程序包中配置",
+          "signing_automatic": "自动设置"
+        }
+      },
+      "signing_provision": {
+        "title": "提供签名凭据",
+        "description": "在 Home Assistant 主机上允许的目录中提供您自己审核的 Bambu Handy Android APK 的绝对路径。这将验证确切支持的包并请求 Bambu 的签名凭据；不接受不同的版本。续订重用与签名凭据一起存储的私有引导材料。没有发送打印机控制命令。使用受信任的加密 Home Assistant 连接。",
+        "data": {
+          "consent": "我授权这些实验控制的证书颁发和自动更新",
+          "signed_write_transport": "经过身份验证的命令传输（本地或云）",
+          "app_package_path": "Bambu Handy Android APK 的 Home Assistant 服务器路径"
+        }
+      },
+      "signing_automatic": {
+        "title": "设置自动签名",
+        "description": "下载并验证经过审核的官方 Bambu Handy 包，然后向 Bambu 请求签名凭据。这可能需要几分钟的时间。未执行任何帐户登录或打印机命令。下载的文件将被删除，私人续订材料将被保留。",
+        "data": {
+          "consent": "我授权这些实验控制的证书颁发和自动更新",
+          "signed_write_transport": "经过身份验证的命令传输（本地或云）"
         }
       }
     }
@@ -1326,6 +1419,15 @@
         "state": {
           "none": "没有任何"
         }
+      },
+      "ams_drying_telemetry": {
+        "name": "干燥遥测"
+      },
+      "account_filament_reels": {
+        "name": "长丝卷轴"
+      },
+      "account_filament_reel": {
+        "name": "剩余卷轴 {reel_id}"
       }
     },
     "camera": {
@@ -1381,10 +1483,12 @@
       "description": "{device} 在打印机设置中禁用了实时查看。请启用此功能以使用相机功能。"
     },
     "mqtt_encryption_enabled": {
-      "title": "启用 MQTT 加密"
+      "title": "启用 MQTT 加密",
+      "description": "{device} 需要经过身份验证的 MQTT 命令，因此未签名的打印控件不可用；遥测和室内灯仍然可用。对于支持的 X1C、X2D 和 A1 打印机，配置实验性签名控件并明确选择本地或云写入。您的监控连接和 Bambu Handy 可以继续使用。设备兼容性未经验证。对于其他模型，请参阅[集成文档]({docs_url})。"
     },
     "hybrid_mode_blocking": {
-      "title": "混合连接块控制"
+      "title": "混合连接块控制",
+      "description": "{device} 在连接到云端时使用本地 MQTT 监控。在此模式下，可以限制未签名的控制，例如温度设置和历史记录重印。对于支持的 X1C、X2D 和 A1 打印机，配置实验性签名控件并明确选择本地或云写入，同时保留本地监控和 Bambu Handy。设备兼容性未经验证。对于其他模型，请参阅[集成文档]({docs_url})。"
     },
     "access_code_rejected": {
       "title": "访问码被拒绝",
@@ -1393,6 +1497,100 @@
     "file_cache_not_persistent": {
       "title": "媒体文件夹不在持久存储上",
       "description": "Home Assistant 的媒体文件夹“{media_dir}”不在已安装的卷上，因此在重新创建容器（例如更新 Home Assistant）时，其中的任何内容都会丢失。因此，Bambu Lab 打印文件和延时拍摄缓存保存在“{cache_dir}”中，它不会显示在媒体浏览器中，而是包含在配置备份中。\n\n要将缓存保留在媒体文件夹中，请将“{media_dir}”映射到主机上的文件夹（对于 Docker，添加一个卷，例如“-v /path/on/host:{media_dir}”）并重新启动 Home Assistant。缓存会自动移动到那里，并且此消息将被清除。"
+    },
+    "printer_not_on_account": {
+      "title": "{name} 不再在您的 Bambu 帐户中",
+      "description": "打印机 {name} ({serial}) 不在您的 Bambu 帐户的打印机列表中。如果您将其从帐户中删除，请从 Bambu Lab 集成中删除其条目。如果它仍然是您的，请检查它是否绑定到同一个帐户。"
+    },
+    "signing_credentials": {
+      "title": "签名控件需要注意",
+      "fix_flow": {
+        "step": {
+          "signed_fans": {
+            "title": "签名风扇控制",
+            "description": "启用：{enabled}。凭证：{status}。有效期至：{expires}。\n\n帐户登录及其验证码不提供签名凭据。这些可选的实验性 X1C 控件需要单独的私有导出。遥测和摄像头不需要它。导入或重试不会测试或移动风扇。",
+            "menu_options": {
+              "signing_import": "导入或更新凭证",
+              "signing_retry": "使用已安装的凭据重试",
+              "signing_disable": "禁用签名风扇控制",
+              "signing_provision": "从您的应用程序包中配置",
+              "signing_automatic": "自动设置"
+            }
+          },
+          "signing_import": {
+            "title": "导入或更新签名凭据",
+            "description": "使用 [BambuSlicerKeySaver]({extractor_url}) 从您自己许可的 Bambu Studio 网络安装中获取新的导出。您的帐户密码或电子邮件代码不提供签名凭据。可选的自动刷新检查现有密钥的公共证书和吊销数据；不保证可用性。\n\n上传根目录仅包含 slicer_key.pem、slicer_cert.pem 和 slicer_crl.pem 的 ZIP（最大 1 MiB ZIP，每个文件 256 KiB）。请勿包含帐户令牌或兼容性收据。使用受信任的加密 HA 连接。\n\n所有三个文件都必须通过签名、颁发者、密钥匹配、过期和撤销检查。拒绝过期的供应商撤销数据；如果新的导出不可用，请保持禁用控件。拒绝导入会使现有凭据保持不变。请参阅[设置和限制]({docs_url})。",
+            "data": {
+              "credential_bundle": "私人签名导出 (.zip)",
+              "consent": "我拥有这些凭证并启用选定的实验签名范围",
+              "signed_write_transport": "经过身份验证的命令传输（本地或云）",
+              "automatic_signing_refresh": "自动刷新现有证书和吊销列表"
+            }
+          },
+          "signing_retry": {
+            "title": "重试签名设置",
+            "description": "重新加载此打印机条目并使用安装的凭据重新建立其签名会话。没有发送或重放风扇命令。自动刷新可以更新现有密钥的公共证书和吊销数据（如果可用）。如果需要新密钥，请使用导入或更新。打印机必须在线；成功重新加载并不能证明设备已被接受。",
+            "data": {
+              "consent": "使用这些凭据启用选定的实验签名范围",
+              "signed_write_transport": "经过身份验证的命令传输（本地或云）",
+              "automatic_signing_refresh": "自动刷新现有证书和吊销列表"
+            }
+          },
+          "signing_disable": {
+            "title": "禁用签名控件",
+            "description": "立即禁用两个签名范围并重新加载。凭证仍以私人方式存储。没有发送打印机命令。"
+          },
+          "signed_controls": {
+            "title": "实验签名对照",
+            "description": "启用：{enabled}。凭证：{status}。有效期至：{expires}。\n\n选择独立于现有监控连接的经过身份验证的本地或云命令。本地命令需要打印机地址和访问代码；云命令需要现有帐户用户名和令牌。安装程序不会更改打印机模式或禁用 Bambu Handy。支持的控制包括风扇、温度、打印操作和 AMS 干燥。 X2D 物理操作未经验证。帐户登录不提供签名凭据。导入或重试不会发送控制命令。",
+            "menu_options": {
+              "signing_import": "导入或更新凭证",
+              "signing_retry": "重试或更改写入传输",
+              "signing_disable": "禁用所有已签名的控件",
+              "signing_provision": "从您的应用程序包中配置",
+              "signing_automatic": "自动设置"
+            }
+          },
+          "signing_provision": {
+            "title": "提供签名凭据",
+            "description": "在 Home Assistant 主机上允许的目录中提供您自己审核的 Bambu Handy Android APK 的绝对路径。这将验证确切支持的包并请求 Bambu 的签名凭据；不接受不同的版本。续订重用与签名凭据一起存储的私有引导材料。没有发送打印机控制命令。使用受信任的加密 Home Assistant 连接。",
+            "data": {
+              "consent": "我授权这些实验控制的证书颁发和自动更新",
+              "signed_write_transport": "经过身份验证的命令传输（本地或云）",
+              "app_package_path": "Bambu Handy Android APK 的 Home Assistant 服务器路径"
+            }
+          },
+          "signing_automatic": {
+            "title": "设置自动签名",
+            "description": "下载并验证经过审核的官方 Bambu Handy 包，然后向 Bambu 请求签名凭据。这可能需要几分钟的时间。未执行任何帐户登录或打印机命令。下载的文件将被删除，私人续订材料将被保留。",
+            "data": {
+              "consent": "我授权这些实验控制的证书颁发和自动更新",
+              "signed_write_transport": "经过身份验证的命令传输（本地或云）"
+            }
+          }
+        },
+        "error": {
+          "signing_invalid_archive": "选择一个新的 ZIP，其中包含三个命名的 PEM 文件。不接受额外的文件、文件夹、链接、加密的 ZIP 和超大文件。",
+          "signing_credentials_rejected": "凭证被拒绝。检查密钥是否匹配、到 Bambu 的证书链以及证书和签名吊销数据是否最新且未被吊销。获得新鲜出口；帐户登录无法刷新这些文件。现有凭证未更改。",
+          "signing_storage_error": "私人签名存储不可写或具有不安全的所有权/权限。检查HA存储目录，然后重新上传。",
+          "signing_consent_required": "需要明确同意。再次选择文件并确认，或取消以保留当前设置。",
+          "signing_transport_required": "选择本地或云命令传输。",
+          "signing_local_credentials_missing": "本地命令需要连接设置中的打印机地址和访问代码。现有设置未更改。",
+          "signing_cloud_credentials_missing": "云命令需要连接设置中的现有云用户名和令牌。现有设置未更改。",
+          "signing_provision_failed": "无法验证应用程序包或凭据请求。检查支持的软件包和网络访问。",
+          "signing_entry_unavailable": "打印机条目不可用。重新加载并重试。",
+          "signing_publication_busy": "一份已签署的出版物仍在解决中。完成后重试。",
+          "signing_generation_changed": "在此请求期间签名凭据发生了更改。查看并重试。",
+          "signing_unrecognized_app": "此应用程序包不是经过审核的支持版本。",
+          "signing_path_not_allowed": "应用程序包必须位于 Home Assistant 允许的目录中。",
+          "signing_package_download_failed": "已验证的官方包无法下载。检查网络访问并重试。",
+          "signing_package_invalid": "下载的包与审核的版本不符；没有颁发任何证书。"
+        },
+        "abort": {
+          "signing_unsupported": "该示波器需要 X1C、X2D 或 A1 用于控制，或 X1C 用于传统风扇示波器。",
+          "signing_reload_failed": "设置已保存，但打印机集成无法重新加载。检查 Home Assistant 日志，然后重试。禁用签名仍被阻止；没有发送风扇命令。"
+        }
+      }
     }
   }
 }
