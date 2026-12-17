@@ -437,10 +437,13 @@ class BambuUrl(IntEnum):
     CASH_REDEEM = (17,)
     WALLET_SUMMARY = (18,)
     WALLET_INCOME = (19,)
+    REFRESH_TOKEN = (20,)
 
 
 BAMBU_URL = {
     BambuUrl.LOGIN: "https://api.bambulab.com/v1/user-service/user/login",
+    # Swaps a refresh token for a new access token, as the Bambu Handy app does.
+    BambuUrl.REFRESH_TOKEN: "https://api.bambulab.com/v1/user-service/user/refreshtoken",
     BambuUrl.TFA_LOGIN: "https://bambulab.com/api/sign-in/tfa",
     BambuUrl.EMAIL_CODE: "https://api.bambulab.com/v1/user-service/user/sendemail/code",
     BambuUrl.SMS_CODE: "https://bambulab.cn/api/v1/user-service/user/sendsmscode",

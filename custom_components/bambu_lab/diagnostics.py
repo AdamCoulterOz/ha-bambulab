@@ -23,6 +23,7 @@ DIAGNOSTICS_REFRESH_TIMEOUT = 5
 TO_REDACT = [
     "access_code",
     "auth_token",
+    "refresh_token",
     "email",
     "ip",
     "mac",

@@ -17,7 +17,10 @@ from homeassistant.core import (
     ServiceCall,
     SupportsResponse,
 )
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 
+from .account_token_refresh import async_start_sign_in_renewal
 from .ams_heater_controller import async_setup_ams_heaters
 from .config_flow import CONFIG_VERSION
 from .const import (
@@ -494,12 +497,23 @@ def _slicer_settings_startup_delay(hass: HomeAssistant, entry: ConfigEntry) -> i
     return 0
 
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up what the whole integration shares, once."""
+    async_start_sign_in_renewal(hass)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up the Bambu Lab integration."""
     for config_entry in hass.config_entries.async_entries(DOMAIN):
         register_serial(config_entry.data.get("serial"))
         register_auth_token(config_entry.data.get("auth_token"))
         register_auth_token(config_entry.options.get("auth_token"))
+        register_auth_token(config_entry.options.get("refresh_token"))
+        register_auth_token(config_entry.data.get("refresh_token"))
     install_logging_filter()
     LOGGER.debug("async_setup_entry Start")
 

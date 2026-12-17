@@ -986,6 +986,15 @@ class BambuClient:
         """Return device"""
         return self._device
 
+    def renew_auth_token(self, auth_token: str) -> None:
+        """Use a renewed Bambu Cloud login from the next connection and cloud call on.
+
+        The open MQTT connection stays as it is: the old token is still valid then.
+        """
+        self._auth_token = auth_token
+        self._config["auth_token"] = auth_token
+        self.bambu_cloud._auth_token = auth_token
+
     def disconnect(self):
         """Disconnect the Bambu Client from server"""
         LOGGER.debug("Disconnect: Client Disconnecting")

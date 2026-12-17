@@ -104,6 +104,15 @@ def _saved_cloud_device(entry: config_entries.ConfigEntry) -> dict:
     }
 
 
+def login_lifetime(cloud: BambuCloud) -> dict[str, Any]:
+    """What a fresh sign-in needs stored so account_token_refresh.py can renew it."""
+    register_auth_token(cloud.refresh_token)
+    return {
+        "refresh_token": cloud.refresh_token,
+        "token_expires_at": cloud.token_expires_at,
+    }
+
+
 async def _get_working_account_credentials(
     hass: HomeAssistant, username: str
 ) -> dict[str, dict[str, str]]:
@@ -742,6 +751,7 @@ class BambuLabFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                         "host": user_input.get("host", ""),
                         "local_mqtt": user_input.get("local_mqtt", False),
                         "auth_token": self._bambu_cloud.auth_token,
+                        **login_lifetime(self._bambu_cloud),
                         "access_code": user_input["access_code"],
                         "print_cache_count": max(
                             -1, int(user_input["print_cache_count"])
@@ -1420,6 +1430,7 @@ class BambuOptionsFlowHandler(config_entries.OptionsFlow):
                     options["host"] = user_input["host"]
                     options["local_mqtt"] = user_input.get("local_mqtt", False)
                     options["auth_token"] = self._bambu_cloud.auth_token
+                    options.update(login_lifetime(self._bambu_cloud))
                     options["access_code"] = user_input["access_code"]
                     options["usage_hours"] = float(user_input["usage_hours"])
                     options["disable_ssl_verify"] = user_input["advanced"][

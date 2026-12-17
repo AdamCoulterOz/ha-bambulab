@@ -109,11 +109,23 @@ AUTH_REJECTED_STATUS_CODES = (401, 403)
 
 @dataclass
 class BambuCloud:
-    def __init__(self, region: str, email: str, username: str, auth_token: str):
+    def __init__(
+        self,
+        region: str,
+        email: str,
+        username: str,
+        auth_token: str,
+        refresh_token: str | None = None,
+        token_expires_at: float | None = None,
+    ):
         self._region = region
         self._email = email
         self._username = username
         self._auth_token = auth_token
+        # Set by a password or email code login when Bambu Cloud sends them. They let
+        # refresh_authentication() renew the login before it expires.
+        self._refresh_token = refresh_token
+        self._token_expires_at = token_expires_at
         self._tfaKey = None
         # MakerWorld endpoint -> the auth token it refused. See _get_makerworld_private.
         self._makerworld_rejected: dict[BambuUrl, str] = {}
@@ -250,6 +262,7 @@ class BambuCloud:
         accessToken = auth_json.get("accessToken", "")
         if accessToken != "":
             # We were provided the accessToken directly.
+            self._remember_token_lifetime(auth_json)
             return accessToken
 
         loginType = auth_json.get("loginType", None)
@@ -314,6 +327,7 @@ class BambuCloud:
                 LOGGER.error(f"Response not understood: '{response.json()}'")
                 raise ValueError(response.json()["code"])
 
+        self._remember_token_lifetime(response.json())
         return response.json()["accessToken"]
 
     def _get_authentication_token_with_2fa_code(self, code: str) -> dict:
@@ -360,6 +374,62 @@ class BambuCloud:
         # LOGGER.debug(f"token_from_tfa: {token_from_tfa}")
 
         return token_from_tfa
+
+    def _remember_token_lifetime(self, reply: dict) -> None:
+        """Keep the refresh token and expiry from a login or refresh reply."""
+        refresh_token = reply.get("refreshToken")
+        if isinstance(refresh_token, str) and refresh_token:
+            self._refresh_token = refresh_token
+        expires_in = reply.get("expiresIn")
+        if type(expires_in) is int and expires_in > 0:
+            self._token_expires_at = time.time() + expires_in
+        else:
+            self._token_expires_at = self._expiry_from_token(reply.get("accessToken"))
+
+    @staticmethod
+    def _expiry_from_token(token) -> float | None:
+        """An access token's own expiry (JWT exp claim), if it has one."""
+        tokens = token.split(".") if isinstance(token, str) else []
+        if len(tokens) != 3:
+            return None
+        try:
+            b64_string = tokens[1] + "=" * ((4 - len(tokens[1]) % 4) % 4)
+            exp = json.loads(base64.urlsafe_b64decode(b64_string)).get("exp")
+        except Exception:
+            return None
+        return float(exp) if type(exp) in (int, float) and exp > 0 else None
+
+    def refresh_authentication(self) -> None:
+        """Swap the refresh token for a new access token for the same account.
+
+        Raises PermissionError when there is no refresh token, Bambu Cloud refuses it,
+        or the new token belongs to another account. The reply is never logged: it
+        holds the new tokens.
+        """
+        if not self._refresh_token:
+            raise PermissionError(0, "No refresh token")
+        response = self._post(
+            BambuUrl.REFRESH_TOKEN,
+            json={"refreshToken": self._refresh_token},
+            return400=True,
+        )
+        if response.status_code != 200:
+            raise PermissionError(response.status_code, "Refresh token rejected")
+        try:
+            reply = response.json()
+        except ValueError:
+            reply = None
+        access_token = reply.get("accessToken") if isinstance(reply, dict) else None
+        if not isinstance(access_token, str) or not access_token:
+            raise PermissionError(0, "Refresh response not understood")
+
+        previous = (self._auth_token, self._refresh_token, self._token_expires_at)
+        self._auth_token = access_token
+        if self._get_username_from_authentication_token() != self._username:
+            self._auth_token, self._refresh_token, self._token_expires_at = previous
+            raise PermissionError(0, "Refreshed token is for another account")
+        self._remember_token_lifetime(reply)
+        LOGGER.debug("Bambu Cloud login renewed.")
 
     def _get_username_from_authentication_token(self) -> str:
         LOGGER.debug("Trying to get username from authentication token.")
@@ -959,6 +1029,14 @@ class BambuCloud:
     @property
     def auth_token(self):
         return self._auth_token
+
+    @property
+    def refresh_token(self) -> str | None:
+        return self._refresh_token
+
+    @property
+    def token_expires_at(self) -> float | None:
+        return self._token_expires_at
 
     @property
     def bambu_connected(self) -> bool:
