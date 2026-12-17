@@ -12,7 +12,8 @@
       "event_printer_missing_sdcard": "Carte SD manquante",
       "event_timelapse_downloaded": "Timelapse téléchargé",
       "event_print_layer_changed": "Calque d'impression modifié",
-      "event_active_tray_changed": "Bac actif changé"
+      "event_active_tray_changed": "Bac actif changé",
+      "event_print_paused": "Impression en pause"
     }
   },
   "config": {
@@ -100,7 +101,8 @@
               "register_cards": "Ajoutez les cartes Bambu Lab aux ressources du tableau de bord (elles restent pendant qu'une imprimante l'active) :"
             }
           }
-        }
+        },
+        "description": "Choisissez l'imprimante locale MQTT ou le cloud Bambu Lab MQTT pour la surveillance. La surveillance locale peut continuer pendant une panne de cloud. Certains contrôles non signés sont restreints lorsque la surveillance locale est combinée à une imprimante connectée au cloud. After setup, eligible printers can separately use explicitly configured authenticated local or cloud writes under Configure → Signed controls: setup, renew or repair. Les transports de surveillance et d'écriture sont sélectionnés indépendamment.\n\nThe integration obtains the printer IP address from Bambu Lab cloud and checks the local connection for camera, print history and timelapse support. Vous pouvez désactiver la vérification si l'imprimante est inaccessible depuis Home Assistant, mais ces fonctionnalités ne seront pas disponibles."
       },
       "Lan": {
         "title": "Connexion en mode LAN",
@@ -123,7 +125,8 @@
               "register_cards": "Ajoutez les cartes Bambu Lab aux ressources du tableau de bord (elles restent pendant qu'une imprimante l'active) :"
             }
           }
-        }
+        },
+        "description": "Veuillez fournir l'adresse IP, le numéro de série et le code d'accès de votre imprimante locale. Le code d'accès se trouve sur l'écran de l'imprimante, dans les paramètres réseau (WLAN). Le numéro de série (SN) se trouve dans les paramètres de l'appareil.\n\nAprès avoir ajouté un X1C, les commandes de ventilateur signées en option ont leur propre configuration sous Configurer → Commandes de ventilateur signées. La connexion au compte à elle seule ne les permet pas."
       },
       "makerworld": {
         "title": "Compte MakerWorld",
@@ -141,7 +144,8 @@
           "filament_inventory_interval": "Intervalle d'actualisation de l'inventaire des filaments (minutes) :"
         }
       }
-    }
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "abort": {
@@ -150,7 +154,9 @@
       "no_working_credentials": "Aucun identifiant d'imprimante Bambu Cloud fonctionnel n'est disponible pour ce compte.",
       "no_ams": "Aucun AMS n'a encore été identifié sur cette imprimante. Attendez que l'imprimante se connecte et signale ses unités AMS, puis réessayez.",
       "device_not_found": "Cette imprimante n'est pas dans le compte Bambu Cloud. Réessayez et connectez-vous avec le compte auquel l'imprimante est liée.",
-      "device_list_failed": "Échec de l'obtention de la liste des imprimantes depuis Bambu Cloud. Si votre connexion enregistrée a expiré, reconfigurez à nouveau et choisissez le cloud Bambu Lab pour vous connecter. Sinon, vérifiez le journal Home Assistant et réessayez."
+      "device_list_failed": "Échec de l'obtention de la liste des imprimantes depuis Bambu Cloud. Si votre connexion enregistrée a expiré, reconfigurez à nouveau et choisissez le cloud Bambu Lab pour vous connecter. Sinon, vérifiez le journal Home Assistant et réessayez.",
+      "signing_unsupported": "Cet oscilloscope nécessite X1C, X2D ou A1 pour les commandes, ou X1C pour l'ancien oscilloscope de ventilateur.",
+      "signing_reload_failed": "Les paramètres ont été enregistrés, mais l'intégration de l'imprimante n'a pas pu être rechargée. Vérifiez les journaux de Home Assistant, puis réessayez. La signature désactivée reste bloquée ; aucune commande de ventilateur n'a été envoyée."
     },
     "error": {
       "cannot_connect": "Échec de la connexion. Vérifiez les identifiants.",
@@ -174,13 +180,30 @@
       "cannot_connect_local_unknown": "Échec de la connexion. Vérifiez les paramètres fournis.",
       "tfa_csrf_fallback": "Le point de terminaison d'authentification à deux facteurs de Bambu Lab rejette actuellement les demandes. Un code de vérification a été envoyé à votre adresse e-mail ou par téléphone - veuillez le saisir ci-dessous.",
       "incorrect_password": "Bambu Lab a rejeté le mot de passe. Il doit s'agir du mot de passe de votre compte Bambu Lab, qui est distinct de votre mot de passe Google, Apple ou Facebook. Si vous n'en avez pas, laissez le mot de passe vide pour vous connecter avec un code de vérification.",
-      "saved_login_failed": "Bambu Cloud n'a pas accepté la connexion enregistrée pour cette imprimante. Choisissez le cloud Bambu Lab pour vous reconnecter ou le mode Lan pour garder l'imprimante sur une connexion locale uniquement."
+      "saved_login_failed": "Bambu Cloud n'a pas accepté la connexion enregistrée pour cette imprimante. Choisissez le cloud Bambu Lab pour vous reconnecter ou le mode Lan pour garder l'imprimante sur une connexion locale uniquement.",
+      "signing_invalid_archive": "Sélectionnez un nouveau ZIP avec exactement les trois fichiers PEM nommés. Les fichiers, dossiers, liens, fichiers ZIP cryptés et fichiers surdimensionnés ne sont pas acceptés.",
+      "signing_credentials_rejected": "Les pouvoirs ont été rejetés. Vérifiez que la clé correspond, que les chaînes de certificat à Bambu et que le certificat et les données de révocation signées sont à jour et non révoqués. Obtenir une nouvelle exportation ; la connexion au compte ne peut pas actualiser ces fichiers. Les informations d'identification existantes n'ont pas été modifiées.",
+      "signing_storage_error": "Le stockage de signature privé n’est pas accessible en écriture ou a une propriété/autorisations non sécurisées. Vérifiez le répertoire de stockage HA, puis téléchargez à nouveau.",
+      "signing_consent_required": "Un consentement explicite est requis. Sélectionnez à nouveau le fichier et confirmez, ou annulez pour conserver vos paramètres actuels.",
+      "signing_transport_required": "Sélectionnez un transport de commande local ou cloud.",
+      "signing_local_credentials_missing": "Les commandes locales nécessitent une adresse d'imprimante et un code d'accès dans les paramètres de connexion. Les paramètres existants n'ont pas été modifiés.",
+      "signing_cloud_credentials_missing": "Les commandes cloud nécessitent un nom d'utilisateur cloud et un jeton existants dans les paramètres de connexion. Les paramètres existants n'ont pas été modifiés.",
+      "signing_provision_failed": "Le package d’application ou la demande d’informations d’identification n’a pas pu être vérifié. Vérifiez le package pris en charge et l’accès au réseau.",
+      "signing_entry_unavailable": "L'entrée de l'imprimante n'est pas disponible. Rechargez-le et réessayez.",
+      "signing_publication_busy": "Une publication signée est toujours en train de s'installer. Réessayez une fois l'opération terminée.",
+      "signing_generation_changed": "Les informations d'identification de signature ont changé lors de cette demande. Vérifiez et réessayez.",
+      "signing_unrecognized_app": "Ce package d'application n'est pas la version prise en charge examinée.",
+      "signing_path_not_allowed": "Le package d’application doit se trouver dans un répertoire autorisé par Home Assistant.",
+      "signing_package_download_failed": "Le package officiel vérifié n'a pas pu être téléchargé. Vérifiez l'accès au réseau et réessayez.",
+      "signing_package_invalid": "Le package téléchargé ne correspondait pas à la version révisée ; aucun titre n'a été délivré."
     },
     "step": {
       "init": {
-        "description": "La configuration via le cloud Bambu Lab est la plus simple et la plus rapide. Les comptes de réseaux sociaux sans mot de passe ne sont pas pris en charge.\n\rVous pouvez également réutiliser les informations d’authentification fonctionnelles d’autres imprimantes. S’ils sont trouvés, ils seront répertoriés par adresse e-mail.\n\rVous pouvez également vous connecter en fournissant manuellement les détails de connexion locale de l’imprimante. Ceci est requis pour une imprimante en mode Lan.",
-        "data": {
-          "printer_mode": "Mode de configuration de l’imprimante :"
+        "title": "Paramètres du laboratoire Bambu",
+        "menu_options": {
+          "connection": "Connexion au compte et à l'imprimante",
+          "signed_fans": "Commandes de ventilateur signées : configuration, renouvellement ou réparation",
+          "signed_controls": "Contrôles signés : configuration, renouvellement ou réparation"
         }
       },
       "Bambu": {
@@ -221,7 +244,8 @@
               "register_cards": "Ajoutez les cartes Bambu Lab aux ressources du tableau de bord (elles restent pendant qu'une imprimante l'active) :"
             }
           }
-        }
+        },
+        "description": "Choisissez l'imprimante locale MQTT ou le cloud Bambu Lab MQTT pour la surveillance. La surveillance locale peut continuer pendant une panne de cloud. Certains contrôles non signés sont restreints lorsque la surveillance locale est combinée à une imprimante connectée au cloud. Après la configuration, les imprimantes éligibles peuvent utiliser séparément des écritures locales ou cloud authentifiées explicitement configurées sous Configurer → Contrôles signés : configuration, renouvellement ou réparation. Les transports de surveillance et d'écriture sont sélectionnés indépendamment.\n\nL'intégration obtient l'adresse IP de l'imprimante à partir du cloud Bambu Lab et vérifie la connexion locale pour la caméra, l'historique d'impression et la prise en charge du timelapse. Vous pouvez désactiver la vérification si l'imprimante est inaccessible depuis Home Assistant, mais ces fonctionnalités ne seront pas disponibles."
       },
       "Lan": {
         "title": "Connexion en mode LAN",
@@ -265,6 +289,75 @@
           "username": "Compte Bambu :",
           "credential_source": "Source des informations d'identification :",
           "filament_inventory_interval": "Intervalle d'actualisation de l'inventaire des filaments (minutes) :"
+        }
+      },
+      "connection": {
+        "title": "Ajuster les paramètres de connexion",
+        "description": "La configuration via le cloud Bambu Lab est la plus simple et la plus rapide. Les comptes qui se connectent avec Google, Apple ou Facebook peuvent se connecter avec un code de vérification au lieu d'un mot de passe.\n\rVous pouvez également réutiliser les informations d'authentification fonctionnelles d'autres imprimantes. S'ils sont trouvés, ils seront répertoriés par adresse e-mail.\n\rVous pouvez également vous connecter en fournissant manuellement les détails de connexion locale de l'imprimante. Ceci est requis pour une imprimante en mode Lan.",
+        "data": {
+          "printer_mode": "Mode de configuration de l'imprimante :"
+        }
+      },
+      "signed_fans": {
+        "title": "Commandes de ventilateur signées",
+        "description": "Activé : {enabled}. Informations d'identification : {status}. Valable jusqu'au : {expires}.\n\nLa connexion au compte et son code de vérification ne fournissent pas d'informations d'identification de signature. Ces contrôles X1C expérimentaux facultatifs nécessitent une exportation privée distincte. La télémétrie et la caméra n'en ont pas besoin. L’importation ou la nouvelle tentative ne teste ni ne déplace un ventilateur.",
+        "menu_options": {
+          "signing_import": "Importer ou renouveler les informations d'identification",
+          "signing_retry": "Réessayez avec les informations d'identification installées",
+          "signing_disable": "Désactiver les commandes de ventilateur signées",
+          "signing_provision": "Mise à disposition à partir de votre package d'application",
+          "signing_automatic": "Configurer automatiquement"
+        }
+      },
+      "signing_import": {
+        "title": "Importer ou renouveler les identifiants de signature",
+        "description": "Obtenez une nouvelle exportation à partir de votre propre installation réseau Bambu Studio sous licence à l'aide de [BambuSlicerKeySaver]({extractor_url}). Le mot de passe de votre compte ou votre code e-mail ne fournit pas d'informations d'identification de signature. L'actualisation automatique facultative vérifie le certificat public et les données de révocation pour la clé existante ; la disponibilité n'est pas garantie.\n\nTéléchargez un ZIP contenant uniquement slicer_key.pem, slicer_cert.pem et slicer_crl.pem à sa racine (maximum 1 MiB ZIP, 256 Ko par fichier). N'incluez pas de jetons de compte ni de reçus de compatibilité. Utilisez une connexion HA fiable et chiffrée.\n\nLes trois fichiers doivent réussir les contrôles de signature, d'émetteur, de correspondance de clé, d'expiration et de révocation. Les données de révocation du fournisseur expirées sont refusées ; si une nouvelle exportation n’est pas disponible, laissez les contrôles désactivés. Une importation rejetée laisse les informations d’identification existantes inchangées. Voir [configuration et limitations]({docs_url}).",
+        "data": {
+          "credential_bundle": "Exportation de signature privée (.zip)",
+          "consent": "Je possède ces informations d'identification et j'active la portée de signature expérimentale sélectionnée",
+          "signed_write_transport": "Transport de commandes authentifié (local ou cloud)",
+          "automatic_signing_refresh": "Actualiser automatiquement le certificat existant et la liste de révocation"
+        }
+      },
+      "signing_retry": {
+        "title": "Réessayez la configuration de la signature",
+        "description": "Rechargez cette entrée d'imprimante et rétablissez sa session de signature à l'aide des informations d'identification installées. Aucune commande de ventilateur n'est envoyée ou rejouée. L'actualisation automatique peut mettre à jour le certificat public et les données de révocation de la clé existante lorsqu'elles sont disponibles. Utilisez Importer ou renouveler si une nouvelle clé est nécessaire. L'imprimante doit être en ligne ; un rechargement réussi ne constitue pas une preuve de l'acceptation de l'appareil.",
+        "data": {
+          "consent": "Activer la portée de signature expérimentale sélectionnée avec ces informations d'identification",
+          "signed_write_transport": "Transport de commandes authentifié (local ou cloud)",
+          "automatic_signing_refresh": "Actualiser automatiquement le certificat existant et la liste de révocation"
+        }
+      },
+      "signing_disable": {
+        "title": "Désactiver les contrôles signés",
+        "description": "Désactivez immédiatement les deux étendues de signature et rechargez. Les informations d'identification restent stockées de manière privée. Aucune commande d'imprimante n'est envoyée."
+      },
+      "signed_controls": {
+        "title": "Contrôles expérimentaux signés",
+        "description": "Activé : {enabled}. Informations d'identification : {status}. Valable jusqu'au : {expires}.\n\nChoisissez des commandes locales ou cloud authentifiées indépendamment de la connexion de surveillance existante. Les commandes locales nécessitent l'adresse de l'imprimante et le code d'accès ; Les commandes cloud nécessitent le nom d'utilisateur et le jeton du compte existant. Le programme d'installation ne modifie pas le mode de l'imprimante et ne désactive pas Bambu Handy. Les contrôles pris en charge incluent les ventilateurs, les températures, les opérations d'impression et le séchage AMS. Le fonctionnement physique du X2D n’est pas vérifié. La connexion au compte ne fournit pas d'informations d'identification de signature. L’importation ou la nouvelle tentative n’envoie aucune commande de contrôle.",
+        "menu_options": {
+          "signing_import": "Importer ou renouveler les informations d'identification",
+          "signing_retry": "Réessayer ou modifier le transport d'écriture",
+          "signing_disable": "Désactiver tous les contrôles signés",
+          "signing_provision": "Mise à disposition à partir de votre package d'application",
+          "signing_automatic": "Configurer automatiquement"
+        }
+      },
+      "signing_provision": {
+        "title": "Fournir les informations d'identification de signature",
+        "description": "Fournissez le chemin absolu vers votre propre APK Android Bambu Handy révisé sur l’hôte Home Assistant, dans un répertoire autorisé. Cela vérifie le package exact pris en charge et demande un identifiant de signature à Bambu ; une version différente n'est pas acceptée. Le renouvellement réutilise le matériel d'amorçage privé stocké avec les informations d'identification de signature. Aucune commande de contrôle d'imprimante n'est envoyée. Utilisez une connexion Home Assistant cryptée et fiable.",
+        "data": {
+          "consent": "J'autorise la délivrance d'accréditations et le renouvellement automatique pour ces contrôles expérimentaux",
+          "signed_write_transport": "Transport de commandes authentifié (local ou cloud)",
+          "app_package_path": "Chemin du serveur Home Assistant vers votre Bambu Handy Android APK"
+        }
+      },
+      "signing_automatic": {
+        "title": "Configurer la signature automatique",
+        "description": "Downloads and verifies the reviewed official Bambu Handy package, then requests signing credentials from Bambu. Cela peut prendre plusieurs minutes. No account login or printer command is performed. The downloaded file is removed and private renewal material is retained.",
+        "data": {
+          "consent": "J'autorise la délivrance d'accréditations et le renouvellement automatique pour ces contrôles expérimentaux",
+          "signed_write_transport": "Transport de commandes authentifié (local ou cloud)"
         }
       }
     }
@@ -1326,6 +1419,15 @@
         "state": {
           "none": "Aucun"
         }
+      },
+      "ams_drying_telemetry": {
+        "name": "Télémétrie de séchage"
+      },
+      "account_filament_reels": {
+        "name": "Bobines de filaments"
+      },
+      "account_filament_reel": {
+        "name": "Bobine {reel_id} restante"
       }
     },
     "camera": {
@@ -1381,10 +1483,12 @@
       "description": "{device} a l'affichage en direct désactivé dans les paramètres de l'imprimante. Veuillez l'activer pour utiliser les fonctionnalités de l'appareil photo."
     },
     "mqtt_encryption_enabled": {
-      "title": "Chiffrement MQTT activé"
+      "title": "Chiffrement MQTT activé",
+      "description": "{device} nécessite des commandes MQTT authentifiées, les contrôles d'impression non signés ne sont donc pas disponibles ; la télémétrie et la lumière de la chambre restent disponibles. Pour les imprimantes X1C, X2D et A1 prises en charge, configurez les contrôles signés expérimentaux et sélectionnez explicitement les écritures locales ou cloud. Votre connexion de surveillance et Bambu Handy peuvent rester utilisés. La compatibilité des appareils n'est pas vérifiée. Pour les autres modèles, consultez la [documentation d'intégration]({docs_url})."
     },
     "hybrid_mode_blocking": {
-      "title": "La connexion hybride bloque le contrôle"
+      "title": "La connexion hybride bloque le contrôle",
+      "description": "{device} utilise la surveillance MQTT locale lorsqu'il est connecté au cloud. Dans ce mode, les contrôles non signés tels que les réglages de température et la réimpression de l'historique peuvent être restreints. Pour les imprimantes X1C, X2D et A1 prises en charge, configurez des contrôles signés expérimentaux et sélectionnez explicitement les écritures locales ou cloud tout en conservant la surveillance locale et Bambu Handy. La compatibilité des appareils n'est pas vérifiée. Pour les autres modèles, consultez la [documentation d'intégration]({docs_url})."
     },
     "access_code_rejected": {
       "title": "Code d'accès rejeté",
@@ -1393,6 +1497,100 @@
     "file_cache_not_persistent": {
       "title": "Dossier multimédia non stocké de manière persistante",
       "description": "Le dossier multimédia de Home Assistant `{media_dir}` ne se trouve pas sur un volume monté, donc tout ce qu'il contient est perdu lorsque le conteneur est recréé, par exemple pour mettre à jour Home Assistant. Le fichier d'impression et le cache timelapse de Bambu Lab sont donc conservés dans `{cache_dir}`, où ils ne sont pas affichés dans le navigateur multimédia et sont inclus dans les sauvegardes de configuration.\n\nPour conserver le cache dans le dossier multimédia, mappez `{media_dir}` à un dossier sur l'hôte (pour Docker, ajoutez un volume tel que `-v /path/on/host:{media_dir}`) et redémarrez Home Assistant. Le cache y est déplacé automatiquement et ce message s'efface."
+    },
+    "printer_not_on_account": {
+      "title": "{name} n'est plus sur votre compte Bambu",
+      "description": "L'imprimante {name} ({serial}) ne figurait pas dans la liste des imprimantes de votre compte Bambu. Si vous l'avez supprimé du compte, supprimez son entrée de l'intégration de Bambu Lab. S'il vous appartient toujours, vérifiez qu'il est lié au même compte."
+    },
+    "signing_credentials": {
+      "title": "Les contrôles signés nécessitent une attention particulière",
+      "fix_flow": {
+        "step": {
+          "signed_fans": {
+            "title": "Commandes de ventilateur signées",
+            "description": "Activé : {enabled}. Informations d'identification : {status}. Valable jusqu'au : {expires}.\n\nLa connexion au compte et son code de vérification ne fournissent pas d'informations d'identification de signature. Ces contrôles X1C expérimentaux facultatifs nécessitent une exportation privée distincte. La télémétrie et la caméra n'en ont pas besoin. L’importation ou la nouvelle tentative ne teste ni ne déplace un ventilateur.",
+            "menu_options": {
+              "signing_import": "Importer ou renouveler les informations d'identification",
+              "signing_retry": "Réessayez avec les informations d'identification installées",
+              "signing_disable": "Désactiver les commandes de ventilateur signées",
+              "signing_provision": "Mise à disposition à partir de votre package d'application",
+              "signing_automatic": "Configurer automatiquement"
+            }
+          },
+          "signing_import": {
+            "title": "Importer ou renouveler les identifiants de signature",
+            "description": "Obtenez une nouvelle exportation à partir de votre propre installation réseau Bambu Studio sous licence à l'aide de [BambuSlicerKeySaver]({extractor_url}). Le mot de passe de votre compte ou votre code e-mail ne fournit pas d'informations d'identification de signature. L'actualisation automatique facultative vérifie le certificat public et les données de révocation pour la clé existante ; la disponibilité n'est pas garantie.\n\nTéléchargez un ZIP contenant uniquement slicer_key.pem, slicer_cert.pem et slicer_crl.pem à sa racine (maximum 1 MiB ZIP, 256 Ko par fichier). N'incluez pas de jetons de compte ni de reçus de compatibilité. Utilisez une connexion HA fiable et chiffrée.\n\nLes trois fichiers doivent réussir les contrôles de signature, d'émetteur, de correspondance de clé, d'expiration et de révocation. Les données de révocation du fournisseur expirées sont refusées ; si une nouvelle exportation n’est pas disponible, laissez les contrôles désactivés. Une importation rejetée laisse les informations d’identification existantes inchangées. Voir [configuration et limitations]({docs_url}).",
+            "data": {
+              "credential_bundle": "Exportation de signature privée (.zip)",
+              "consent": "Je possède ces informations d'identification et j'active la portée de signature expérimentale sélectionnée",
+              "signed_write_transport": "Transport de commandes authentifié (local ou cloud)",
+              "automatic_signing_refresh": "Actualiser automatiquement le certificat existant et la liste de révocation"
+            }
+          },
+          "signing_retry": {
+            "title": "Réessayez la configuration de la signature",
+            "description": "Rechargez cette entrée d'imprimante et rétablissez sa session de signature à l'aide des informations d'identification installées. Aucune commande de ventilateur n'est envoyée ou rejouée. L'actualisation automatique peut mettre à jour le certificat public et les données de révocation de la clé existante lorsqu'elles sont disponibles. Utilisez Importer ou renouveler si une nouvelle clé est nécessaire. L'imprimante doit être en ligne ; un rechargement réussi ne constitue pas une preuve de l'acceptation de l'appareil.",
+            "data": {
+              "consent": "Activer la portée de signature expérimentale sélectionnée avec ces informations d'identification",
+              "signed_write_transport": "Transport de commandes authentifié (local ou cloud)",
+              "automatic_signing_refresh": "Actualiser automatiquement le certificat existant et la liste de révocation"
+            }
+          },
+          "signing_disable": {
+            "title": "Désactiver les contrôles signés",
+            "description": "Désactivez immédiatement les deux étendues de signature et rechargez. Les informations d'identification restent stockées de manière privée. Aucune commande d'imprimante n'est envoyée."
+          },
+          "signed_controls": {
+            "title": "Contrôles expérimentaux signés",
+            "description": "Activé : {enabled}. Informations d'identification : {status}. Valable jusqu'au : {expires}.\n\nChoisissez des commandes locales ou cloud authentifiées indépendamment de la connexion de surveillance existante. Les commandes locales nécessitent l'adresse de l'imprimante et le code d'accès ; Les commandes cloud nécessitent le nom d'utilisateur et le jeton du compte existant. Le programme d'installation ne modifie pas le mode de l'imprimante et ne désactive pas Bambu Handy. Les contrôles pris en charge incluent les ventilateurs, les températures, les opérations d'impression et le séchage AMS. Le fonctionnement physique du X2D n’est pas vérifié. La connexion au compte ne fournit pas d'informations d'identification de signature. L’importation ou la nouvelle tentative n’envoie aucune commande de contrôle.",
+            "menu_options": {
+              "signing_import": "Importer ou renouveler les informations d'identification",
+              "signing_retry": "Réessayer ou modifier le transport d'écriture",
+              "signing_disable": "Désactiver tous les contrôles signés",
+              "signing_provision": "Mise à disposition à partir de votre package d'application",
+              "signing_automatic": "Configurer automatiquement"
+            }
+          },
+          "signing_provision": {
+            "title": "Fournir les informations d'identification de signature",
+            "description": "Fournissez le chemin absolu vers votre propre APK Android Bambu Handy révisé sur l’hôte Home Assistant, dans un répertoire autorisé. Cela vérifie le package exact pris en charge et demande un identifiant de signature à Bambu ; une version différente n'est pas acceptée. Le renouvellement réutilise le matériel d'amorçage privé stocké avec les informations d'identification de signature. Aucune commande de contrôle d'imprimante n'est envoyée. Utilisez une connexion Home Assistant cryptée et fiable.",
+            "data": {
+              "consent": "J'autorise la délivrance d'accréditations et le renouvellement automatique pour ces contrôles expérimentaux",
+              "signed_write_transport": "Transport de commandes authentifié (local ou cloud)",
+              "app_package_path": "Chemin du serveur Home Assistant vers votre Bambu Handy Android APK"
+            }
+          },
+          "signing_automatic": {
+            "title": "Configurer la signature automatique",
+            "description": "Télécharge et vérifie le package officiel Bambu Handy examiné, puis demande les informations de signature à Bambu. Cela peut prendre plusieurs minutes. Aucune connexion au compte ou commande d'imprimante n'est effectuée. Le fichier téléchargé est supprimé et le matériel de renouvellement privé est conservé.",
+            "data": {
+              "consent": "J'autorise la délivrance d'accréditations et le renouvellement automatique pour ces contrôles expérimentaux",
+              "signed_write_transport": "Transport de commandes authentifié (local ou cloud)"
+            }
+          }
+        },
+        "error": {
+          "signing_invalid_archive": "Sélectionnez un nouveau ZIP avec exactement les trois fichiers PEM nommés. Les fichiers, dossiers, liens, fichiers ZIP cryptés et fichiers surdimensionnés ne sont pas acceptés.",
+          "signing_credentials_rejected": "Les pouvoirs ont été rejetés. Vérifiez que la clé correspond, que les chaînes de certificat à Bambu et que le certificat et les données de révocation signées sont à jour et non révoqués. Obtenir une nouvelle exportation ; la connexion au compte ne peut pas actualiser ces fichiers. Les informations d'identification existantes n'ont pas été modifiées.",
+          "signing_storage_error": "Le stockage de signature privé n’est pas accessible en écriture ou a une propriété/autorisations non sécurisées. Vérifiez le répertoire de stockage HA, puis téléchargez à nouveau.",
+          "signing_consent_required": "Un consentement explicite est requis. Sélectionnez à nouveau le fichier et confirmez, ou annulez pour conserver vos paramètres actuels.",
+          "signing_transport_required": "Sélectionnez un transport de commande local ou cloud.",
+          "signing_local_credentials_missing": "Les commandes locales nécessitent une adresse d'imprimante et un code d'accès dans les paramètres de connexion. Les paramètres existants n'ont pas été modifiés.",
+          "signing_cloud_credentials_missing": "Les commandes cloud nécessitent un nom d'utilisateur cloud et un jeton existants dans les paramètres de connexion. Les paramètres existants n'ont pas été modifiés.",
+          "signing_provision_failed": "Le package d’application ou la demande d’informations d’identification n’a pas pu être vérifié. Vérifiez le package pris en charge et l’accès au réseau.",
+          "signing_entry_unavailable": "L'entrée de l'imprimante n'est pas disponible. Rechargez-le et réessayez.",
+          "signing_publication_busy": "Une publication signée est toujours en train de s'installer. Réessayez une fois l'opération terminée.",
+          "signing_generation_changed": "Les informations d'identification de signature ont changé lors de cette demande. Vérifiez et réessayez.",
+          "signing_unrecognized_app": "Ce package d'application n'est pas la version prise en charge examinée.",
+          "signing_path_not_allowed": "Le package d’application doit se trouver dans un répertoire autorisé par Home Assistant.",
+          "signing_package_download_failed": "Le package officiel vérifié n'a pas pu être téléchargé. Vérifiez l'accès au réseau et réessayez.",
+          "signing_package_invalid": "Le package téléchargé ne correspondait pas à la version révisée ; aucun titre n'a été délivré."
+        },
+        "abort": {
+          "signing_unsupported": "Cet oscilloscope nécessite X1C, X2D ou A1 pour les commandes, ou X1C pour l'ancien oscilloscope de ventilateur.",
+          "signing_reload_failed": "Les paramètres ont été enregistrés, mais l'intégration de l'imprimante n'a pas pu être rechargée. Vérifiez les journaux de Home Assistant, puis réessayez. La signature désactivée reste bloquée ; aucune commande de ventilateur n'a été envoyée."
+        }
+      }
     }
   }
 }

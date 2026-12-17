@@ -12,7 +12,8 @@
       "event_printer_missing_sdcard": "Brakująca karta SD",
       "event_timelapse_downloaded": "Pobrano timelapse",
       "event_print_layer_changed": "Warstwa wydruku została zmieniona",
-      "event_active_tray_changed": "Zmieniono aktywną tacę"
+      "event_active_tray_changed": "Zmieniono aktywną tacę",
+      "event_print_paused": "Drukowanie wstrzymane"
     }
   },
   "config": {
@@ -100,7 +101,8 @@
               "register_cards": "Dodaj karty Bambu Lab do zasobów pulpitu nawigacyjnego (pozostają, dopóki dowolna drukarka ma tę opcję):"
             }
           }
-        }
+        },
+        "description": "Do monitorowania wybierz lokalną drukarkę MQTT lub chmurę Bambu Lab MQTT. Lokalne monitorowanie może być kontynuowane podczas awarii chmury. Niektóre niepodpisane elementy sterujące są ograniczone, gdy monitorowanie lokalne jest połączone z drukarką podłączoną do chmury. Po konfiguracji kwalifikujące się drukarki mogą oddzielnie używać jawnie skonfigurowanych uwierzytelnionych zapisów lokalnych lub w chmurze w obszarze Konfiguruj → Podpisane elementy sterujące: konfiguracja, odnawianie lub naprawa. Transporty monitorowania i zapisu są wybierane niezależnie.\n\nIntegracja pobiera adres IP drukarki z chmury Bambu Lab i sprawdza lokalne połączenie pod kątem kamery, historii wydruków i obsługi timelapse. Możesz wyłączyć sprawdzanie, czy drukarka jest niedostępna z poziomu Home Assistant, ale te funkcje będą niedostępne."
       },
       "Lan": {
         "title": "Połączenie w trybie Lan",
@@ -123,7 +125,8 @@
               "register_cards": "Dodaj karty Bambu Lab do zasobów pulpitu nawigacyjnego (pozostają, dopóki dowolna drukarka ma tę opcję):"
             }
           }
-        }
+        },
+        "description": "Podaj adres IP lokalnej drukarki, numer seryjny i kod dostępu. Kod dostępu można znaleźć na ekranie drukarki, w ustawieniach sieci (WLAN). Numer seryjny (SN) można znaleźć w ustawieniach urządzenia.\n\nPo dodaniu X1C opcjonalne podpisane sterowanie wentylatorem ma swoją własną konfigurację w obszarze Konfiguracja → Podpisane sterowanie wentylatorem. Samo logowanie do konta ich nie umożliwia."
       },
       "makerworld": {
         "title": "Konto MakerWorld",
@@ -141,7 +144,8 @@
           "filament_inventory_interval": "Interwał odświeżania zapasów żarnika (w minutach):"
         }
       }
-    }
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "abort": {
@@ -150,7 +154,9 @@
       "no_working_credentials": "Dla tego konta nie są dostępne żadne działające dane uwierzytelniające drukarki Bambu Cloud.",
       "no_ams": "W tej drukarce nie zidentyfikowano jeszcze żadnego modułu AMS. Poczekaj, aż drukarka połączy się i zgłosi swoje jednostki AMS, a następnie spróbuj ponownie.",
       "device_not_found": "Ta drukarka nie znajduje się na koncie Bambu Cloud. Spróbuj ponownie i zaloguj się na konto, z którym powiązana jest drukarka.",
-      "device_list_failed": "Nie udało się pobrać listy drukarek z Bambu Cloud. Jeśli Twój zapisany login wygasł, skonfiguruj ponownie i wybierz chmurę Bambu Lab, aby się zalogować. W przeciwnym razie sprawdź dziennik Home Assistant i spróbuj ponownie."
+      "device_list_failed": "Nie udało się pobrać listy drukarek z Bambu Cloud. Jeśli Twój zapisany login wygasł, skonfiguruj ponownie i wybierz chmurę Bambu Lab, aby się zalogować. W przeciwnym razie sprawdź dziennik Home Assistant i spróbuj ponownie.",
+      "signing_unsupported": "Ten zakres wymaga X1C, X2D lub A1 do sterowania lub X1C do starszego zakresu wentylatora.",
+      "signing_reload_failed": "Ustawienia zostały zapisane, ale nie udało się ponownie załadować integracji drukarki. Sprawdź dzienniki Home Assistant i spróbuj ponownie. Wyłączone podpisywanie pozostaje zablokowane; nie wysłano żadnego polecenia dla wentylatora."
     },
     "error": {
       "cannot_connect": "Nie udało się połączyć",
@@ -174,13 +180,30 @@
       "cannot_connect_local_unknown": "Nie udało się połączyć. Sprawdź podane ustawienia.",
       "tfa_csrf_fallback": "Punkt końcowy uwierzytelniania dwuskładnikowego Bambu Lab aktualnie odrzuca żądania. Zamiast tego na Twój adres e-mail lub telefon został wysłany kod weryfikacyjny – wpisz go poniżej.",
       "incorrect_password": "Bambu Lab odrzucił hasło. Musi to być hasło do konta Bambu Lab, które jest odrębne od hasła do Google, Apple lub Facebooka. Jeśli go nie masz, pozostaw hasło puste, aby zalogować się przy użyciu kodu weryfikacyjnego.",
-      "saved_login_failed": "Bambu Cloud nie zaakceptował zapisanego loginu dla tej drukarki. Wybierz chmurę Bambu Lab, aby zalogować się ponownie, lub tryb LAN, aby drukarka pozostawała tylko w połączeniu lokalnym."
+      "saved_login_failed": "Bambu Cloud nie zaakceptował zapisanego loginu dla tej drukarki. Wybierz chmurę Bambu Lab, aby zalogować się ponownie, lub tryb LAN, aby drukarka pozostawała tylko w połączeniu lokalnym.",
+      "signing_invalid_archive": "Wybierz nowy plik ZIP zawierający dokładnie trzy nazwane pliki PEM. Dodatkowe pliki, foldery, linki, zaszyfrowane pliki ZIP i pliki o dużych rozmiarach nie są akceptowane.",
+      "signing_credentials_rejected": "Dane uwierzytelniające zostały odrzucone. Sprawdź, czy klucz jest zgodny, łańcuchy certyfikatów powiązane z Bambu oraz czy certyfikat i podpisane dane unieważnienia są aktualne i nie zostały unieważnione. Zdobądź świeży eksport; logowanie na konto nie może odświeżyć tych plików. Istniejące dane uwierzytelniające nie uległy zmianie.",
+      "signing_storage_error": "Prywatny magazyn podpisów nie umożliwia zapisu lub ma niebezpieczne prawa własności/uprawnienia. Sprawdź katalog pamięci HA, a następnie prześlij ponownie.",
+      "signing_consent_required": "Wymagana jest wyraźna zgoda. Wybierz plik ponownie i potwierdź lub anuluj, aby zachować bieżące ustawienia.",
+      "signing_transport_required": "Wybierz transport poleceń lokalny lub w chmurze.",
+      "signing_local_credentials_missing": "Polecenia lokalne wymagają adresu drukarki i kodu dostępu w ustawieniach połączenia. Istniejące ustawienia nie zostały zmienione.",
+      "signing_cloud_credentials_missing": "Polecenia w chmurze wymagają istniejącej nazwy użytkownika i tokena w chmurze w ustawieniach połączenia. Istniejące ustawienia nie zostały zmienione.",
+      "signing_provision_failed": "Nie można zweryfikować pakietu aplikacji lub żądania danych uwierzytelniających. Sprawdź obsługiwany pakiet i dostęp do sieci.",
+      "signing_entry_unavailable": "Wpis dotyczący drukarki jest niedostępny. Załaduj go ponownie i spróbuj ponownie.",
+      "signing_publication_busy": "Podpisana publikacja wciąż się rozstrzyga. Spróbuj ponownie po zakończeniu.",
+      "signing_generation_changed": "Poświadczenia podpisu zmieniły się podczas tego żądania. Przejrzyj i spróbuj ponownie.",
+      "signing_unrecognized_app": "Ten pakiet aplikacji nie jest sprawdzoną obsługiwaną wersją.",
+      "signing_path_not_allowed": "Pakiet aplikacji musi znajdować się w katalogu dozwolonym przez Home Assistant.",
+      "signing_package_download_failed": "Nie można pobrać zweryfikowanego oficjalnego pakietu. Sprawdź dostęp do sieci i spróbuj ponownie.",
+      "signing_package_invalid": "Pobrany pakiet nie pasował do sprawdzanej wersji; nie wydano żadnych zaświadczeń."
     },
     "step": {
       "init": {
-        "description": "Konfiguracja przez chmurę Bambu Lab jest najprostsza i najszybsza. Konta w mediach społecznościowych bez hasła nie są obsługiwane.\n\rMożesz również użyć danych logowania z innych drukarek. Jeśli zostaną znalezione, będą wyświetlone według adresu e-mail.\n\rMożna też podłączyć się ręcznie, podając dane lokalnego połączenia drukarki. Jest to wymagane w trybie Lan.",
-        "data": {
-          "printer_mode": "Tryb konfiguracji drukarki:"
+        "title": "Ustawienia laboratorium Bambu",
+        "menu_options": {
+          "connection": "Połączenie z kontem i drukarką",
+          "signed_fans": "Podpisane elementy sterujące wentylatorami: konfiguracja, odnowienie lub naprawa",
+          "signed_controls": "Podpisane kontrole: konfiguracja, odnowienie lub naprawa"
         }
       },
       "Bambu": {
@@ -221,7 +244,8 @@
               "register_cards": "Dodaj karty Bambu Lab do zasobów pulpitu nawigacyjnego (pozostają, dopóki dowolna drukarka ma tę opcję):"
             }
           }
-        }
+        },
+        "description": "Do monitorowania wybierz lokalną drukarkę MQTT lub chmurę Bambu Lab MQTT. Lokalne monitorowanie może być kontynuowane podczas awarii chmury. Niektóre niepodpisane elementy sterujące są ograniczone, gdy monitorowanie lokalne jest połączone z drukarką podłączoną do chmury. Po konfiguracji kwalifikujące się drukarki mogą oddzielnie używać jawnie skonfigurowanych uwierzytelnionych zapisów lokalnych lub w chmurze w obszarze Konfiguruj → Podpisane elementy sterujące: konfiguracja, odnawianie lub naprawa. Transporty monitorowania i zapisu są wybierane niezależnie.\n\nIntegracja pobiera adres IP drukarki z chmury Bambu Lab i sprawdza lokalne połączenie pod kątem kamery, historii wydruków i obsługi timelapse. Możesz wyłączyć sprawdzanie, czy drukarka jest niedostępna z poziomu Home Assistant, ale te funkcje będą niedostępne."
       },
       "Lan": {
         "title": "Połączenie w trybie Lan",
@@ -265,6 +289,75 @@
           "username": "Konto Bambu:",
           "credential_source": "Źródło uwierzytelnienia:",
           "filament_inventory_interval": "Interwał odświeżania zapasów żarnika (w minutach):"
+        }
+      },
+      "connection": {
+        "title": "Dostosuj ustawienia połączenia",
+        "description": "Konfiguracja poprzez chmurę Bambu Lab jest najprostsza i najszybsza. Konta logujące się za pomocą Google, Apple lub Facebooka mogą logować się za pomocą kodu weryfikacyjnego zamiast hasła.\n\rMożesz także ponownie wykorzystać działające poświadczenia uwierzytelniania z innych drukarek. Jeśli zostaną znalezione, zostaną one wyświetlone według adresu e-mail.\n\rMożna też nawiązać połączenie, ręcznie podając szczegóły połączenia lokalnego drukarki. Jest to wymagane w przypadku drukarki pracującej w trybie LAN.",
+        "data": {
+          "printer_mode": "Tryb konfiguracji drukarki:"
+        }
+      },
+      "signed_fans": {
+        "title": "Podpisane sterowanie wentylatorami",
+        "description": "Włączone: {enabled}. Poświadczenia: {status}. Ważne do: {expires}.\n\nLogin do konta i jego kod weryfikacyjny nie zapewniają danych uwierzytelniających. Te opcjonalne, eksperymentalne kontrolki X1C wymagają osobnego prywatnego eksportu. Telemetria i kamera tego nie potrzebują. Importowanie lub ponowna próba nie powoduje testowania ani przenoszenia wentylatora.",
+        "menu_options": {
+          "signing_import": "Zaimportuj lub odnów poświadczenia",
+          "signing_retry": "Spróbuj ponownie z zainstalowanymi poświadczeniami",
+          "signing_disable": "Wyłącz podpisane sterowanie wentylatorami",
+          "signing_provision": "Udostępnij z pakietu aplikacji",
+          "signing_automatic": "Skonfiguruj automatycznie"
+        }
+      },
+      "signing_import": {
+        "title": "Zaimportuj lub odnów poświadczenia podpisywania",
+        "description": "Uzyskaj nowy eksport z własnej licencjonowanej instalacji sieciowej Bambu Studio za pomocą [BambuSlicerKeySaver]({extractor_url}). Hasło do Twojego konta lub kod e-mail nie zapewniają danych uwierzytelniających. Opcjonalne automatyczne odświeżanie sprawdza certyfikat publiczny i dane o unieważnieniu istniejącego klucza; dostępność nie jest gwarantowana.\n\nPrześlij plik ZIP zawierający tylko pliki slicer_key.pem, slicer_cert.pem i slicer_crl.pem w swoim katalogu głównym (maksymalnie 1 MiB ZIP, 256 KiB na plik). Nie dołączaj tokenów konta ani potwierdzeń zgodności. Użyj zaufanego, szyfrowanego połączenia HA.\n\nWszystkie trzy pliki muszą przejść kontrolę podpisu, wydawcy, dopasowania klucza, wygaśnięcia i unieważnienia. Dane dotyczące wycofania dostawcy, które utraciły ważność, są odrzucane; jeśli nowy eksport jest niedostępny, pozostaw elementy sterujące wyłączone. Odrzucony import pozostawia istniejące poświadczenia niezmienione. Zobacz [konfiguracja i ograniczenia]({docs_url}).",
+        "data": {
+          "credential_bundle": "Eksport podpisu prywatnego (.zip)",
+          "consent": "Jestem właścicielem tych poświadczeń i włączam wybrany eksperymentalny zakres podpisywania",
+          "signed_write_transport": "Uwierzytelniony transport poleceń (lokalny lub w chmurze)",
+          "automatic_signing_refresh": "Automatycznie odświeżaj istniejącą listę certyfikatów i unieważnień"
+        }
+      },
+      "signing_retry": {
+        "title": "Spróbuj ponownie skonfigurować podpisywanie",
+        "description": "Załaduj ponownie ten wpis drukarki i ponownie ustanowij sesję podpisywania, korzystając z zainstalowanych poświadczeń. Żadne polecenie wentylatora nie jest wysyłane ani odtwarzane. Automatyczne odświeżanie może zaktualizować certyfikat publiczny i dane o unieważnieniu istniejącego klucza, jeśli są dostępne. Użyj opcji Importuj lub odnów, jeśli potrzebny jest nowy klucz. Drukarka musi być w trybie online; pomyślne ponowne załadowanie nie jest dowodem akceptacji urządzenia.",
+        "data": {
+          "consent": "Włącz wybrany eksperymentalny zakres podpisywania przy użyciu tych poświadczeń",
+          "signed_write_transport": "Uwierzytelniony transport poleceń (lokalny lub w chmurze)",
+          "automatic_signing_refresh": "Automatycznie odświeżaj istniejącą listę certyfikatów i unieważnień"
+        }
+      },
+      "signing_disable": {
+        "title": "Wyłącz podpisane kontrole",
+        "description": "Natychmiast wyłącz oba zakresy podpisywania i załaduj ponownie. Dane uwierzytelniające pozostają przechowywane prywatnie. Żadne polecenia drukarki nie są wysyłane."
+      },
+      "signed_controls": {
+        "title": "Eksperymentalne podpisane kontrole",
+        "description": "Włączone: {enabled}. Poświadczenia: {status}. Ważne do: {expires}.\n\nWybierz uwierzytelnione polecenia lokalne lub w chmurze niezależnie od istniejącego połączenia monitorującego. Polecenia lokalne wymagają adresu drukarki i kodu dostępu; polecenia w chmurze wymagają istniejącej nazwy użytkownika i tokenu konta. Instalator nie zmienia trybu drukarki ani nie wyłącza Bambu Handy. Obsługiwane elementy sterujące obejmują wentylatory, temperatury, operacje drukowania i suszenie AMS. Fizyczne działanie X2D jest niezweryfikowane. Logowanie do konta nie zapewnia danych uwierzytelniających. Importowanie lub ponowna próba nie powoduje wysłania żadnych poleceń sterujących.",
+        "menu_options": {
+          "signing_import": "Zaimportuj lub odnów poświadczenia",
+          "signing_retry": "Spróbuj ponownie lub zmień transport zapisu",
+          "signing_disable": "Wyłącz wszystkie podpisane kontrole",
+          "signing_provision": "Udostępnij z pakietu aplikacji",
+          "signing_automatic": "Skonfiguruj automatycznie"
+        }
+      },
+      "signing_provision": {
+        "title": "Udostępnij poświadczenia podpisywania",
+        "description": "Podaj bezwzględną ścieżkę do własnego, sprawdzonego pakietu APK Bambu Handy na Androida na hoście Home Assistant, w dozwolonym katalogu. To weryfikuje dokładnie obsługiwany pakiet i żąda poświadczeń podpisu od Bambu; inna wersja nie jest akceptowana. Odnowienie ponownie wykorzystuje prywatny materiał startowy przechowywany wraz z poświadczeniami podpisu. Nie zostało wysłane żadne polecenie sterujące drukarką. Użyj zaufanego szyfrowanego połączenia Home Assistant.",
+        "data": {
+          "consent": "Wyrażam zgodę na wydawanie uprawnień i automatyczne odnawianie w przypadku kontroli eksperymentalnych",
+          "signed_write_transport": "Uwierzytelniony transport poleceń (lokalny lub w chmurze)",
+          "app_package_path": "Ścieżka serwera Home Assistant do Twojego pakietu APK Bambu Handy na Androida"
+        }
+      },
+      "signing_automatic": {
+        "title": "Skonfiguruj podpisywanie automatyczne",
+        "description": "Pobiera i weryfikuje sprawdzony oficjalny pakiet Bambu Handy, a następnie żąda podpisania danych uwierzytelniających od Bambu. Może to potrwać kilka minut. Nie jest wykonywane żadne logowanie do konta ani polecenie drukarki. Pobrany plik zostanie usunięty, a prywatny materiał dotyczący odnowienia zostanie zachowany.",
+        "data": {
+          "consent": "Wyrażam zgodę na wydawanie uprawnień i automatyczne odnawianie w przypadku kontroli eksperymentalnych",
+          "signed_write_transport": "Uwierzytelniony transport poleceń (lokalny lub w chmurze)"
         }
       }
     }
@@ -1326,6 +1419,15 @@
         "state": {
           "none": "Nic"
         }
+      },
+      "ams_drying_telemetry": {
+        "name": "Telemetria suszenia"
+      },
+      "account_filament_reels": {
+        "name": "Szpule z włóknami"
+      },
+      "account_filament_reel": {
+        "name": "Pozostała szpula: {reel_id}"
       }
     },
     "camera": {
@@ -1381,10 +1483,12 @@
       "description": "{device} ma wyłączony podgląd na żywo w ustawieniach drukarki. Włącz tę opcję, aby móc korzystać z funkcji aparatu."
     },
     "mqtt_encryption_enabled": {
-      "title": "Szyfrowanie MQTT włączone"
+      "title": "Szyfrowanie MQTT włączone",
+      "description": "{device} wymaga uwierzytelnionych poleceń MQTT, więc elementy sterujące drukowaniem bez znaku są niedostępne; telemetria i oświetlenie komory pozostają dostępne. W przypadku obsługiwanych drukarek X1C, X2D i A1 skonfiguruj eksperymentalne kontrolki Signed i jawnie wybierz zapisy lokalne lub w chmurze. Twoje połączenie monitorujące i Bambu Handy mogą pozostać w użyciu. Zgodność urządzenia nie została zweryfikowana. W przypadku innych modeli zobacz [dokumentację integracji]({docs_url})."
     },
     "hybrid_mode_blocking": {
-      "title": "Sterowanie hybrydowymi blokami połączeń"
+      "title": "Sterowanie hybrydowymi blokami połączeń",
+      "description": "{device} korzysta z lokalnego monitorowania MQTT po połączeniu z chmurą. W tym trybie można ograniczyć niepodpisane elementy sterujące, takie jak ustawienia temperatury i ponowne drukowanie historii. W przypadku obsługiwanych drukarek X1C, X2D i A1 skonfiguruj eksperymentalne kontrolki Signed i jawnie wybierz zapisy lokalne lub w chmurze, zachowując lokalne monitorowanie i Bambu Handy. Zgodność urządzenia nie została zweryfikowana. W przypadku innych modeli zobacz [dokumentację integracji]({docs_url})."
     },
     "access_code_rejected": {
       "title": "Kod dostępu odrzucony",
@@ -1393,6 +1497,100 @@
     "file_cache_not_persistent": {
       "title": "Folder multimediów nie znajduje się w pamięci trwałej",
       "description": "Folder multimediów Home Assistant `{media_dir}` nie znajduje się na zamontowanym woluminie, więc wszystko, co się w nim znajduje, zostanie utracone po ponownym utworzeniu kontenera, na przykład w celu aktualizacji Home Assistant. Dlatego plik wydruku Bambu Lab i pamięć podręczna timelapse są przechowywane w `{cache_dir}`, gdzie nie są wyświetlane w przeglądarce multimediów i są uwzględniane w kopiach zapasowych konfiguracji.\n\nAby zachować pamięć podręczną w folderze multimediów, zmapuj `{media_dir}` do folderu na hoście (w przypadku Dockera dodaj wolumin taki jak `-v /path/on/host:{media_dir}`) i uruchom ponownie Home Assistant. Pamięć podręczna zostanie tam przeniesiona automatycznie, a komunikat zostanie usunięty."
+    },
+    "printer_not_on_account": {
+      "title": "{name} nie jest już na Twoim koncie Bambu",
+      "description": "Drukarki {name} ({serial}) nie było na liście drukarek na Twoim koncie Bambu. Jeżeli usunąłeś go z konta, usuń jego wpis z integracji Bambu Lab. Jeśli nadal należy do Ciebie, sprawdź, czy jest powiązany z tym samym kontem."
+    },
+    "signing_credentials": {
+      "title": "Podpisane kontrole wymagają uwagi",
+      "fix_flow": {
+        "step": {
+          "signed_fans": {
+            "title": "Podpisane sterowanie wentylatorami",
+            "description": "Włączone: {enabled}. Poświadczenia: {status}. Ważne do: {expires}.\n\nLogin do konta i jego kod weryfikacyjny nie zapewniają danych uwierzytelniających. Te opcjonalne, eksperymentalne kontrolki X1C wymagają osobnego prywatnego eksportu. Telemetria i kamera tego nie potrzebują. Importowanie lub ponowna próba nie powoduje testowania ani przenoszenia wentylatora.",
+            "menu_options": {
+              "signing_import": "Zaimportuj lub odnów poświadczenia",
+              "signing_retry": "Spróbuj ponownie z zainstalowanymi poświadczeniami",
+              "signing_disable": "Wyłącz podpisane sterowanie wentylatorami",
+              "signing_provision": "Udostępnij z pakietu aplikacji",
+              "signing_automatic": "Skonfiguruj automatycznie"
+            }
+          },
+          "signing_import": {
+            "title": "Zaimportuj lub odnów poświadczenia podpisywania",
+            "description": "Uzyskaj nowy eksport z własnej licencjonowanej instalacji sieciowej Bambu Studio za pomocą [BambuSlicerKeySaver]({extractor_url}). Hasło do Twojego konta lub kod e-mail nie zapewniają danych uwierzytelniających. Opcjonalne automatyczne odświeżanie sprawdza certyfikat publiczny i dane o unieważnieniu istniejącego klucza; dostępność nie jest gwarantowana.\n\nPrześlij plik ZIP zawierający tylko pliki slicer_key.pem, slicer_cert.pem i slicer_crl.pem w swoim katalogu głównym (maksymalnie 1 MiB ZIP, 256 KiB na plik). Nie dołączaj tokenów konta ani potwierdzeń zgodności. Użyj zaufanego, szyfrowanego połączenia HA.\n\nWszystkie trzy pliki muszą przejść kontrolę podpisu, wydawcy, dopasowania klucza, wygaśnięcia i unieważnienia. Dane dotyczące wycofania dostawcy, które utraciły ważność, są odrzucane; jeśli nowy eksport jest niedostępny, pozostaw elementy sterujące wyłączone. Odrzucony import pozostawia istniejące poświadczenia niezmienione. Zobacz [konfiguracja i ograniczenia]({docs_url}).",
+            "data": {
+              "credential_bundle": "Eksport podpisu prywatnego (.zip)",
+              "consent": "Jestem właścicielem tych poświadczeń i włączam wybrany eksperymentalny zakres podpisywania",
+              "signed_write_transport": "Uwierzytelniony transport poleceń (lokalny lub w chmurze)",
+              "automatic_signing_refresh": "Automatycznie odświeżaj istniejącą listę certyfikatów i unieważnień"
+            }
+          },
+          "signing_retry": {
+            "title": "Spróbuj ponownie skonfigurować podpisywanie",
+            "description": "Załaduj ponownie ten wpis drukarki i ponownie ustanowij sesję podpisywania, korzystając z zainstalowanych poświadczeń. Żadne polecenie wentylatora nie jest wysyłane ani odtwarzane. Automatyczne odświeżanie może zaktualizować certyfikat publiczny i dane o unieważnieniu istniejącego klucza, jeśli są dostępne. Użyj opcji Importuj lub odnów, jeśli potrzebny jest nowy klucz. Drukarka musi być w trybie online; pomyślne ponowne załadowanie nie jest dowodem akceptacji urządzenia.",
+            "data": {
+              "consent": "Włącz wybrany eksperymentalny zakres podpisywania przy użyciu tych poświadczeń",
+              "signed_write_transport": "Uwierzytelniony transport poleceń (lokalny lub w chmurze)",
+              "automatic_signing_refresh": "Automatycznie odświeżaj istniejącą listę certyfikatów i unieważnień"
+            }
+          },
+          "signing_disable": {
+            "title": "Wyłącz podpisane kontrole",
+            "description": "Natychmiast wyłącz oba zakresy podpisywania i załaduj ponownie. Dane uwierzytelniające pozostają przechowywane prywatnie. Żadne polecenia drukarki nie są wysyłane."
+          },
+          "signed_controls": {
+            "title": "Eksperymentalne podpisane kontrole",
+            "description": "Włączone: {enabled}. Poświadczenia: {status}. Ważne do: {expires}.\n\nWybierz uwierzytelnione polecenia lokalne lub w chmurze niezależnie od istniejącego połączenia monitorującego. Polecenia lokalne wymagają adresu drukarki i kodu dostępu; polecenia w chmurze wymagają istniejącej nazwy użytkownika i tokenu konta. Instalator nie zmienia trybu drukarki ani nie wyłącza Bambu Handy. Obsługiwane elementy sterujące obejmują wentylatory, temperatury, operacje drukowania i suszenie AMS. Fizyczne działanie X2D jest niezweryfikowane. Logowanie do konta nie zapewnia danych uwierzytelniających. Importowanie lub ponowna próba nie powoduje wysłania żadnych poleceń sterujących.",
+            "menu_options": {
+              "signing_import": "Zaimportuj lub odnów poświadczenia",
+              "signing_retry": "Spróbuj ponownie lub zmień transport zapisu",
+              "signing_disable": "Wyłącz wszystkie podpisane kontrole",
+              "signing_provision": "Udostępnij z pakietu aplikacji",
+              "signing_automatic": "Skonfiguruj automatycznie"
+            }
+          },
+          "signing_provision": {
+            "title": "Udostępnij poświadczenia podpisywania",
+            "description": "Podaj bezwzględną ścieżkę do własnego, sprawdzonego pakietu APK Bambu Handy na Androida na hoście Home Assistant, w dozwolonym katalogu. To weryfikuje dokładnie obsługiwany pakiet i żąda poświadczeń podpisu od Bambu; inna wersja nie jest akceptowana. Odnowienie ponownie wykorzystuje prywatny materiał startowy przechowywany wraz z poświadczeniami podpisu. Nie zostało wysłane żadne polecenie sterujące drukarką. Użyj zaufanego szyfrowanego połączenia Home Assistant.",
+            "data": {
+              "consent": "Wyrażam zgodę na wydawanie uprawnień i automatyczne odnawianie w przypadku kontroli eksperymentalnych",
+              "signed_write_transport": "Uwierzytelniony transport poleceń (lokalny lub w chmurze)",
+              "app_package_path": "Ścieżka serwera Home Assistant do Twojego pakietu APK Bambu Handy na Androida"
+            }
+          },
+          "signing_automatic": {
+            "title": "Skonfiguruj podpisywanie automatyczne",
+            "description": "Pobiera i weryfikuje sprawdzony oficjalny pakiet Bambu Handy, a następnie żąda podpisania danych uwierzytelniających od Bambu. Może to potrwać kilka minut. Nie jest wykonywane żadne logowanie do konta ani polecenie drukarki. Pobrany plik zostanie usunięty, a prywatny materiał dotyczący odnowienia zostanie zachowany.",
+            "data": {
+              "consent": "Wyrażam zgodę na wydawanie uprawnień i automatyczne odnawianie w przypadku kontroli eksperymentalnych",
+              "signed_write_transport": "Uwierzytelniony transport poleceń (lokalny lub w chmurze)"
+            }
+          }
+        },
+        "error": {
+          "signing_invalid_archive": "Wybierz nowy plik ZIP zawierający dokładnie trzy nazwane pliki PEM. Dodatkowe pliki, foldery, linki, zaszyfrowane pliki ZIP i pliki o dużych rozmiarach nie są akceptowane.",
+          "signing_credentials_rejected": "Dane uwierzytelniające zostały odrzucone. Sprawdź, czy klucz jest zgodny, łańcuchy certyfikatów powiązane z Bambu oraz czy certyfikat i podpisane dane unieważnienia są aktualne i nie zostały unieważnione. Zdobądź świeży eksport; logowanie na konto nie może odświeżyć tych plików. Istniejące dane uwierzytelniające nie uległy zmianie.",
+          "signing_storage_error": "Prywatny magazyn podpisów nie umożliwia zapisu lub ma niebezpieczne prawa własności/uprawnienia. Sprawdź katalog pamięci HA, a następnie prześlij ponownie.",
+          "signing_consent_required": "Wymagana jest wyraźna zgoda. Wybierz plik ponownie i potwierdź lub anuluj, aby zachować bieżące ustawienia.",
+          "signing_transport_required": "Wybierz transport poleceń lokalny lub w chmurze.",
+          "signing_local_credentials_missing": "Polecenia lokalne wymagają adresu drukarki i kodu dostępu w ustawieniach połączenia. Istniejące ustawienia nie zostały zmienione.",
+          "signing_cloud_credentials_missing": "Polecenia w chmurze wymagają istniejącej nazwy użytkownika i tokena w chmurze w ustawieniach połączenia. Istniejące ustawienia nie zostały zmienione.",
+          "signing_provision_failed": "Nie można zweryfikować pakietu aplikacji lub żądania danych uwierzytelniających. Sprawdź obsługiwany pakiet i dostęp do sieci.",
+          "signing_entry_unavailable": "Wpis dotyczący drukarki jest niedostępny. Załaduj go ponownie i spróbuj ponownie.",
+          "signing_publication_busy": "Podpisana publikacja wciąż się rozstrzyga. Spróbuj ponownie po zakończeniu.",
+          "signing_generation_changed": "Poświadczenia podpisu zmieniły się podczas tego żądania. Przejrzyj i spróbuj ponownie.",
+          "signing_unrecognized_app": "Ten pakiet aplikacji nie jest sprawdzoną obsługiwaną wersją.",
+          "signing_path_not_allowed": "Pakiet aplikacji musi znajdować się w katalogu dozwolonym przez Home Assistant.",
+          "signing_package_download_failed": "Nie można pobrać zweryfikowanego oficjalnego pakietu. Sprawdź dostęp do sieci i spróbuj ponownie.",
+          "signing_package_invalid": "Pobrany pakiet nie pasował do sprawdzanej wersji; nie wydano żadnych zaświadczeń."
+        },
+        "abort": {
+          "signing_unsupported": "Ten zakres wymaga X1C, X2D lub A1 do sterowania lub X1C do starszego zakresu wentylatora.",
+          "signing_reload_failed": "Ustawienia zostały zapisane, ale nie udało się ponownie załadować integracji drukarki. Sprawdź dzienniki Home Assistant i spróbuj ponownie. Wyłączone podpisywanie pozostaje zablokowane; nie wysłano żadnego polecenia dla wentylatora."
+        }
+      }
     }
   }
 }

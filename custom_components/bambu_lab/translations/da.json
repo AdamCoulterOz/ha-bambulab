@@ -12,7 +12,8 @@
       "event_printer_missing_sdcard": "Mangler SD-kort",
       "event_timelapse_downloaded": "Timelapse downloadet",
       "event_print_layer_changed": "Udskriftslag ændret",
-      "event_active_tray_changed": "Aktiv bakke skiftet"
+      "event_active_tray_changed": "Aktiv bakke skiftet",
+      "event_print_paused": "Udskrivning sat på pause"
     }
   },
   "config": {
@@ -100,7 +101,8 @@
               "register_cards": "Tilføj Bambu Lab-kortene til dashboard-ressourcerne (de bliver, mens enhver printer har dette tændt):"
             }
           }
-        }
+        },
+        "description": "Vælg lokal printer MQTT eller Bambu Lab cloud MQTT til overvågning. Lokal overvågning kan fortsætte under et skyudfald. Nogle usignerede kontroller er begrænset, når lokal overvågning kombineres med en cloud-tilsluttet printer. Efter opsætningen kan kvalificerede printere separat bruge eksplicit konfigurerede autentificerede lokal- eller skyskrivninger under Konfigurer → Signerede kontroller: opsætning, forny eller reparation. Overvågnings- og skrivetransporter vælges uafhængigt.\n\nIntegrationen henter printerens IP-adresse fra Bambu Lab cloud og tjekker den lokale forbindelse for kamera, printhistorik og timelapse-understøttelse. Du kan deaktivere kontrollen, hvis printeren er utilgængelig fra Home Assistant, men disse funktioner vil ikke være tilgængelige."
       },
       "Lan": {
         "title": "Lan Mode-forbindelse",
@@ -123,7 +125,8 @@
               "register_cards": "Tilføj Bambu Lab-kortene til dashboard-ressourcerne (de bliver, mens enhver printer har dette tændt):"
             }
           }
-        }
+        },
+        "description": "Angiv venligst din lokale printers IP-adresse, serienummer og adgangskode. Adgangskoden kan findes på printerskærmen i netværksindstillingerne (WLAN). Serienummeret (SN) kan findes i enhedsindstillingerne.\n\nEfter tilføjelse af en X1C har valgfrie signerede blæserstyringer deres egen opsætning under Konfigurer → Signerede blæserstyringer. Kontologin alene aktiverer dem ikke."
       },
       "makerworld": {
         "title": "MakerWorld-konto",
@@ -141,7 +144,8 @@
           "filament_inventory_interval": "Opdateringsinterval for filamentbeholdning (minutter):"
         }
       }
-    }
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "abort": {
@@ -150,7 +154,9 @@
       "no_working_credentials": "Ingen fungerende Bambu Cloud-printerlegitimationsoplysninger er tilgængelige for denne konto.",
       "no_ams": "Ingen AMS er blevet identificeret på denne printer endnu. Vent på, at printeren har oprettet forbindelse og rapporterer sine AMS-enheder, og prøv derefter igen.",
       "device_not_found": "Denne printer er ikke på Bambu Cloud-kontoen. Prøv igen og log ind med den konto, som printeren er bundet til.",
-      "device_list_failed": "Kunne ikke hente printerlisten fra Bambu Cloud. Hvis dit gemte login er udløbet, skal du omkonfigurere igen og vælge Bambu Lab cloud for at logge på. Ellers skal du tjekke Home Assistant-loggen og prøve igen."
+      "device_list_failed": "Kunne ikke hente printerlisten fra Bambu Cloud. Hvis dit gemte login er udløbet, skal du omkonfigurere igen og vælge Bambu Lab cloud for at logge på. Ellers skal du tjekke Home Assistant-loggen og prøve igen.",
+      "signing_unsupported": "Dette scope kræver X1C, X2D eller A1 til kontroller, eller X1C for det ældre blæseromfang.",
+      "signing_reload_failed": "Indstillingerne blev gemt, men printerintegrationen kunne ikke genindlæses. Tjek Home Assistant-logfiler, og prøv derefter igen. Deaktiveret signering forbliver blokeret; ingen blæserkommando blev sendt."
     },
     "error": {
       "cannot_connect": "Forbindelse mislykkedes",
@@ -174,14 +180,31 @@
       "cannot_connect_local_unknown": "Kunne ikke oprette forbindelse. Tjek de angivne indstillinger.",
       "tfa_csrf_fallback": "Bambu Labs tofaktorautentificeringsslutpunkt afviser i øjeblikket anmodninger. En bekræftelseskode er blevet sendt til din e-mail eller telefon i stedet - indtast den nedenfor.",
       "incorrect_password": "Bambu Lab afviste adgangskoden. Dette skal være adgangskoden til din Bambu Lab-konto, som er adskilt fra din Google-, Apple- eller Facebook-adgangskode. Hvis du ikke har en, skal du lade adgangskoden stå tom for at logge på med en bekræftelseskode.",
-      "saved_login_failed": "Bambu Cloud accepterede ikke det gemte login til denne printer. Vælg Bambu Lab cloud for at logge på igen, eller Lan Mode for kun at holde printeren på en lokal forbindelse."
+      "saved_login_failed": "Bambu Cloud accepterede ikke det gemte login til denne printer. Vælg Bambu Lab cloud for at logge på igen, eller Lan Mode for kun at holde printeren på en lokal forbindelse.",
+      "signing_invalid_archive": "Vælg en ny ZIP med præcis de tre navngivne PEM-filer. Ekstra filer, mapper, links, krypterede ZIP-filer og overdimensionerede filer accepteres ikke.",
+      "signing_credentials_rejected": "Legitimationsoplysninger blev afvist. Tjek, at nøglen matcher, certifikatkæderne til Bambu og certifikatet og underskrevne tilbagekaldelsesdata er aktuelle og ikke tilbagekaldt. Få en frisk eksport; kontologin kan ikke opdatere disse filer. Eksisterende legitimationsoplysninger blev ikke ændret.",
+      "signing_storage_error": "Privat signeringslager er ikke skrivbart eller har usikkert ejerskab/tilladelser. Tjek HA-lagermappen, og upload derefter igen.",
+      "signing_consent_required": "Eksplicit samtykke er påkrævet. Vælg filen igen, og bekræft eller annuller for at beholde dine nuværende indstillinger.",
+      "signing_transport_required": "Vælg en lokal eller cloud-kommandotransport.",
+      "signing_local_credentials_missing": "Lokale kommandoer kræver en printeradresse og adgangskode i forbindelsesindstillingerne. Eksisterende indstillinger er ikke blevet ændret.",
+      "signing_cloud_credentials_missing": "Skykommandoer kræver et eksisterende cloudbrugernavn og token i forbindelsesindstillingerne. Eksisterende indstillinger er ikke blevet ændret.",
+      "signing_provision_failed": "Apppakken eller anmodningen om legitimationsoplysninger kunne ikke bekræftes. Tjek den understøttede pakke og netværksadgang.",
+      "signing_entry_unavailable": "Printerposten er ikke tilgængelig. Genindlæs den, og prøv igen.",
+      "signing_publication_busy": "En underskrevet udgivelse er stadig ved at afvikle. Prøv igen, når det er færdigt.",
+      "signing_generation_changed": "Underskriftsoplysningerne blev ændret under denne anmodning. Gennemgå og prøv igen.",
+      "signing_unrecognized_app": "Denne app-pakke er ikke den gennemgåede understøttede version.",
+      "signing_path_not_allowed": "App-pakken skal være i en hjemmeassistent tilladt mappe.",
+      "signing_package_download_failed": "Den bekræftede officielle pakke kunne ikke downloades. Tjek netværksadgang, og prøv igen.",
+      "signing_package_invalid": "Den downloadede pakke matchede ikke den anmeldte version; der blev ikke udstedt legitimation."
     },
     "step": {
       "init": {
-        "description": "Konfiguration via Bambu Lab cloud er enklest og hurtigst. Konti på sociale medier uden adgangskode understøttes ikke.\n\rDu kan også genbruge fungerende godkendelsesoplysninger fra andre printere. Hvis de findes, vil disse blive angivet af e-mailadressen.\n\rEller du kan oprette forbindelse ved manuelt at angive printerens lokale forbindelsesoplysninger. Dette er påkrævet for en printer i Lan-tilstand.",
-        "data": {
-          "printer_mode": "Printerkonfigurationsmetode:"
-        }
+        "menu_options": {
+          "connection": "Konto og printerforbindelse",
+          "signed_fans": "Signeret ventilatorstyring: opsætning, forny eller reparation",
+          "signed_controls": "Signerede kontroller: opsætning, forny eller reparation"
+        },
+        "title": "Bambu Lab indstillinger"
       },
       "Bambu": {
         "title": "Bambu Lab Cloud Connection",
@@ -221,7 +244,8 @@
               "register_cards": "Tilføj Bambu Lab-kortene til dashboard-ressourcerne (de bliver, mens enhver printer har dette tændt):"
             }
           }
-        }
+        },
+        "description": "Vælg lokal printer MQTT eller Bambu Lab cloud MQTT til overvågning. Lokal overvågning kan fortsætte under et skyudfald. Nogle usignerede kontroller er begrænset, når lokal overvågning kombineres med en cloud-tilsluttet printer. Efter opsætningen kan kvalificerede printere separat bruge eksplicit konfigurerede autentificerede lokal- eller skyskrivninger under Konfigurer → Signerede kontroller: opsætning, forny eller reparation. Overvågnings- og skrivetransporter vælges uafhængigt.\n\nIntegrationen henter printerens IP-adresse fra Bambu Lab cloud og tjekker den lokale forbindelse for kamera, printhistorik og timelapse-understøttelse. Du kan deaktivere kontrollen, hvis printeren er utilgængelig fra Home Assistant, men disse funktioner vil ikke være tilgængelige."
       },
       "Lan": {
         "title": "Lan Mode-forbindelse",
@@ -266,6 +290,75 @@
           "credential_source": "Oplysningskilde:",
           "filament_inventory_interval": "Opdateringsinterval for filamentbeholdning (minutter):"
         }
+      },
+      "connection": {
+        "data": {
+          "printer_mode": "Printerkonfigurationstilstand:"
+        },
+        "title": "Juster forbindelsesindstillinger",
+        "description": "Konfiguration via Bambu Lab cloud er enklest og hurtigst. Konti, der logger ind med Google, Apple eller Facebook, kan logge ind med en bekræftelseskode i stedet for en adgangskode.\n\rDu kan også genbruge fungerende godkendelsesoplysninger fra andre printere. Hvis de findes, vil disse blive angivet af e-mailadressen.\n\rEller du kan oprette forbindelse ved manuelt at angive printerens lokale forbindelsesoplysninger. Dette er påkrævet for en printer i Lan-tilstand."
+      },
+      "signed_fans": {
+        "menu_options": {
+          "signing_import": "Importer eller forny legitimationsoplysninger",
+          "signing_retry": "Prøv igen med installerede legitimationsoplysninger",
+          "signing_disable": "Deaktiver signerede ventilatorkontroller",
+          "signing_provision": "Levering fra din app-pakke",
+          "signing_automatic": "Indstil automatisk"
+        },
+        "title": "Signeret ventilatorstyring",
+        "description": "Aktiveret: {enabled}. Legitimationsoplysninger: {status}. Gyldig indtil: {expires}.\n\nKontologin og dens bekræftelseskode giver ikke signaturoplysninger. Disse valgfrie, eksperimentelle X1C-kontroller har brug for en separat privat eksport. Telemetri og kamera behøver det ikke. Import eller genforsøg tester eller flytter ikke en ventilator."
+      },
+      "signing_import": {
+        "data": {
+          "credential_bundle": "Privat signatureksport (.zip)",
+          "consent": "Jeg ejer disse legitimationsoplysninger og aktiverer det valgte eksperimentelle signaturomfang",
+          "signed_write_transport": "Autentificeret kommandotransport (lokal eller sky)",
+          "automatic_signing_refresh": "Opdater automatisk det eksisterende certifikat og tilbagekaldelsesliste"
+        },
+        "title": "Importer eller forny signeringsoplysninger",
+        "description": "Få en ny eksport fra din egen licenserede Bambu Studio netværksinstallation ved hjælp af [BambuSlicerKeySaver]({extractor_url}). Din kontoadgangskode eller e-mail-kode giver ikke signaturoplysninger. Valgfri automatisk opdatering kontrollerer offentlige certifikat- og tilbagekaldelsesdata for den eksisterende nøgle; tilgængelighed er ikke garanteret.\n\nUpload en ZIP, der kun indeholder slicer_key.pem, slicer_cert.pem og slicer_crl.pem ved roden (maksimalt 1 MiB ZIP, 256 KiB pr. fil). Medtag ikke kontotokens eller kompatibilitetskvitteringer. Brug en pålidelig, krypteret HA-forbindelse.\n\nAlle tre filer skal bestå signatur-, udsteder-, nøglematch-, udløbs- og tilbagekaldelsestjek. Udløbne leverandørtilbagekaldelsesdata afvises; Hvis en ny eksport ikke er tilgængelig, skal du holde kontrollerne deaktiveret. En afvist import efterlader eksisterende legitimationsoplysninger uændrede. Se [opsætning og begrænsninger]({docs_url})."
+      },
+      "signing_retry": {
+        "data": {
+          "consent": "Aktiver det valgte eksperimentelle signaturomfang med disse loginoplysninger",
+          "signed_write_transport": "Autentificeret kommandotransport (lokal eller sky)",
+          "automatic_signing_refresh": "Opdater automatisk det eksisterende certifikat og tilbagekaldelsesliste"
+        },
+        "title": "Prøv at signere opsætningen igen",
+        "description": "Genindlæs denne printerpost, og genetabler dens signeringssession ved hjælp af de installerede legitimationsoplysninger. Ingen fankommando sendes eller afspilles igen. Automatisk opdatering kan opdatere offentlige certifikat- og tilbagekaldelsesdata for den eksisterende nøgle, når den er tilgængelig. Brug Importer eller forny, hvis en ny nøgle er nødvendig. Printeren skal være online; vellykket genindlæsning er ikke bevis på enhedens accept."
+      },
+      "signing_disable": {
+        "title": "Deaktiver signerede kontroller",
+        "description": "Deaktiver begge signeringsomfang med det samme, og genindlæs. Legitimationsoplysninger forbliver privat gemt. Der sendes ingen printerkommandoer."
+      },
+      "signed_controls": {
+        "menu_options": {
+          "signing_import": "Importer eller forny legitimationsoplysninger",
+          "signing_retry": "Prøv igen eller skift skrivetransport",
+          "signing_disable": "Deaktiver alle signerede kontroller",
+          "signing_provision": "Levering fra din app-pakke",
+          "signing_automatic": "Indstil automatisk"
+        },
+        "title": "Eksperimentelle signerede kontroller",
+        "description": "Aktiveret: {enabled}. Legitimationsoplysninger: {status}. Gyldig indtil: {expires}.\n\nVælg godkendte lokale eller skykommandoer uafhængigt af den eksisterende overvågningsforbindelse. Lokale kommandoer kræver printeradressen og adgangskoden; skykommandoer kræver det eksisterende kontobrugernavn og token. Opsætningen ændrer ikke printertilstand eller deaktiverer Bambu Handy. Understøttede kontroller omfatter blæsere, temperaturer, printoperationer og AMS-tørring. X2D fysisk drift er ubekræftet. Kontologin giver ikke signaturoplysninger. Import eller genforsøg sender ingen kontrolkommandoer."
+      },
+      "signing_provision": {
+        "data": {
+          "consent": "Jeg godkender udstedelse af legitimationsoplysninger og automatisk fornyelse for disse eksperimentelle kontroller",
+          "signed_write_transport": "Autentificeret kommandotransport (lokal eller sky)",
+          "app_package_path": "Home Assistant-serversti til din Bambu Handy Android APK"
+        },
+        "title": "Give underskriftslegitimationsoplysninger",
+        "description": "Angiv den absolutte sti til din egen anmeldte Bambu Handy Android APK på Home Assistant-værten i en tilladt mappe. Dette verificerer den nøjagtige understøttede pakke og anmoder om en underskriftsoplysninger fra Bambu; en anden version accepteres ikke. Fornyelse genbruger privat bootstrap-materiale, der er gemt med underskriftsoplysningerne. Der sendes ingen printerkontrolkommando. Brug en betroet, krypteret Home Assistant-forbindelse."
+      },
+      "signing_automatic": {
+        "data": {
+          "consent": "Jeg godkender udstedelse af legitimationsoplysninger og automatisk fornyelse for disse eksperimentelle kontroller",
+          "signed_write_transport": "Autentificeret kommandotransport (lokal eller sky)"
+        },
+        "title": "Konfigurer signering automatisk",
+        "description": "Downloader og verificerer den anmeldte officielle Bambu Handy-pakke, og anmoder derefter om signering af legitimationsoplysninger fra Bambu. Dette kan tage flere minutter. Ingen kontologin eller printerkommando udføres. Den downloadede fil fjernes, og privat fornyelsesmateriale bevares."
       }
     }
   },
@@ -1326,6 +1419,15 @@
         "state": {
           "none": "Ingen"
         }
+      },
+      "ams_drying_telemetry": {
+        "name": "Tørrende telemetri"
+      },
+      "account_filament_reels": {
+        "name": "Filamentruller"
+      },
+      "account_filament_reel": {
+        "name": "Hjul {reel_id} tilbage"
       }
     },
     "camera": {
@@ -1381,10 +1483,12 @@
       "description": "{device} har live view deaktiveret i printerindstillingerne. Aktiver dette for at bruge kameraets funktioner."
     },
     "mqtt_encryption_enabled": {
-      "title": "MQTT-kryptering aktiveret"
+      "title": "MQTT-kryptering aktiveret",
+      "description": "{device} kræver godkendte MQTT-kommandoer, så usignerede printkontroller er ikke tilgængelige; telemetri og kammerlyset forbliver tilgængelige. For understøttede X1C-, X2D- og A1-printere skal du konfigurere eksperimentelle signerede kontroller og eksplicit vælge lokale eller skyskrivninger. Din overvågningsforbindelse og Bambu Handy kan forblive i brug. Enhedens kompatibilitet er ikke bekræftet. For andre modeller, se [integrationsdokumentationen]({docs_url})."
     },
     "hybrid_mode_blocking": {
-      "title": "Hybridforbindelse blokerer kontrol"
+      "title": "Hybridforbindelse blokerer kontrol",
+      "description": "{device} bruger lokal MQTT-overvågning, mens den er forbundet til skyen. I denne tilstand kan usignerede kontroller såsom temperaturindstillinger og genudskrivning fra historik begrænses. For understøttede X1C-, X2D- og A1-printere skal du konfigurere eksperimentelle signerede kontroller og eksplicit vælge lokale eller skyskrivninger, mens du bevarer lokal overvågning og Bambu Handy. Enhedens kompatibilitet er ikke bekræftet. For andre modeller, se [integrationsdokumentationen]({docs_url})."
     },
     "access_code_rejected": {
       "title": "Adgangskode afvist",
@@ -1393,6 +1497,100 @@
     "file_cache_not_persistent": {
       "title": "Mediemappen er ikke på vedvarende lagring",
       "description": "Home Assistants mediemappe `{media_dir}` er ikke på en monteret diskenhed, så alt i den går tabt, når containeren genskabes, for eksempel for at opdatere Home Assistant. Bambu Lab-printfilen og timelapse-cachen opbevares derfor i `{cache_dir}` i stedet, hvor den ikke vises i mediebrowseren og er inkluderet i konfigurationssikkerhedskopier.\n\nFor at beholde cachen i mediemappen skal du tilknytte `{media_dir}` til en mappe på værten (til Docker, tilføje en diskenhed såsom `-v /path/on/host:{media_dir}`) og genstarte Home Assistant. Cachen flyttes automatisk dertil, og denne meddelelse slettes."
+    },
+    "printer_not_on_account": {
+      "title": "{name} er ikke længere på din Bambu-konto",
+      "description": "Printeren {name} ({serial}) var ikke på din Bambu-kontos printerliste. Hvis du har fjernet den fra kontoen, skal du slette dens post fra Bambu Lab-integrationen. Hvis den stadig er din, skal du kontrollere, at den er bundet til den samme konto."
+    },
+    "signing_credentials": {
+      "fix_flow": {
+        "step": {
+          "signed_fans": {
+            "menu_options": {
+              "signing_import": "Importer eller forny legitimationsoplysninger",
+              "signing_retry": "Prøv igen med installerede legitimationsoplysninger",
+              "signing_disable": "Deaktiver signerede ventilatorkontroller",
+              "signing_provision": "Levering fra din app-pakke",
+              "signing_automatic": "Indstil automatisk"
+            },
+            "title": "Signeret ventilatorstyring",
+            "description": "Aktiveret: {enabled}. Legitimationsoplysninger: {status}. Gyldig indtil: {expires}.\n\nKontologin og dens bekræftelseskode giver ikke signaturoplysninger. Disse valgfrie, eksperimentelle X1C-kontroller har brug for en separat privat eksport. Telemetri og kamera behøver det ikke. Import eller genforsøg tester eller flytter ikke en ventilator."
+          },
+          "signing_import": {
+            "data": {
+              "credential_bundle": "Privat signatureksport (.zip)",
+              "consent": "Jeg ejer disse legitimationsoplysninger og aktiverer det valgte eksperimentelle signaturomfang",
+              "signed_write_transport": "Autentificeret kommandotransport (lokal eller sky)",
+              "automatic_signing_refresh": "Opdater automatisk det eksisterende certifikat og tilbagekaldelsesliste"
+            },
+            "title": "Importer eller forny signeringsoplysninger",
+            "description": "Få en ny eksport fra din egen licenserede Bambu Studio netværksinstallation ved hjælp af [BambuSlicerKeySaver]({extractor_url}). Din kontoadgangskode eller e-mail-kode giver ikke signaturoplysninger. Valgfri automatisk opdatering kontrollerer offentlige certifikat- og tilbagekaldelsesdata for den eksisterende nøgle; tilgængelighed er ikke garanteret.\n\nUpload en ZIP, der kun indeholder slicer_key.pem, slicer_cert.pem og slicer_crl.pem ved roden (maksimalt 1 MiB ZIP, 256 KiB pr. fil). Medtag ikke kontotokens eller kompatibilitetskvitteringer. Brug en pålidelig, krypteret HA-forbindelse.\n\nAlle tre filer skal bestå signatur-, udsteder-, nøglematch-, udløbs- og tilbagekaldelsestjek. Udløbne leverandørtilbagekaldelsesdata afvises; Hvis en ny eksport ikke er tilgængelig, skal du holde kontrollerne deaktiveret. En afvist import efterlader eksisterende legitimationsoplysninger uændrede. Se [opsætning og begrænsninger]({docs_url})."
+          },
+          "signing_retry": {
+            "data": {
+              "consent": "Aktiver det valgte eksperimentelle signaturomfang med disse loginoplysninger",
+              "signed_write_transport": "Autentificeret kommandotransport (lokal eller sky)",
+              "automatic_signing_refresh": "Opdater automatisk det eksisterende certifikat og tilbagekaldelsesliste"
+            },
+            "title": "Prøv at signere opsætningen igen",
+            "description": "Genindlæs denne printerpost, og genetabler dens signeringssession ved hjælp af de installerede legitimationsoplysninger. Ingen fankommando sendes eller afspilles igen. Automatisk opdatering kan opdatere offentlige certifikat- og tilbagekaldelsesdata for den eksisterende nøgle, når den er tilgængelig. Brug Importer eller forny, hvis en ny nøgle er nødvendig. Printeren skal være online; vellykket genindlæsning er ikke bevis på enhedens accept."
+          },
+          "signing_disable": {
+            "title": "Deaktiver signerede kontroller",
+            "description": "Deaktiver begge signeringsomfang med det samme, og genindlæs. Legitimationsoplysninger forbliver privat gemt. Der sendes ingen printerkommandoer."
+          },
+          "signed_controls": {
+            "menu_options": {
+              "signing_import": "Importer eller forny legitimationsoplysninger",
+              "signing_retry": "Prøv igen eller skift skrivetransport",
+              "signing_disable": "Deaktiver alle signerede kontroller",
+              "signing_provision": "Levering fra din app-pakke",
+              "signing_automatic": "Indstil automatisk"
+            },
+            "title": "Eksperimentelle signerede kontroller",
+            "description": "Aktiveret: {enabled}. Legitimationsoplysninger: {status}. Gyldig indtil: {expires}.\n\nVælg godkendte lokale eller skykommandoer uafhængigt af den eksisterende overvågningsforbindelse. Lokale kommandoer kræver printeradressen og adgangskoden; skykommandoer kræver det eksisterende kontobrugernavn og token. Opsætningen ændrer ikke printertilstand eller deaktiverer Bambu Handy. Understøttede kontroller omfatter blæsere, temperaturer, printoperationer og AMS-tørring. X2D fysisk drift er ubekræftet. Kontologin giver ikke signaturoplysninger. Import eller genforsøg sender ingen kontrolkommandoer."
+          },
+          "signing_provision": {
+            "data": {
+              "consent": "Jeg godkender udstedelse af legitimationsoplysninger og automatisk fornyelse for disse eksperimentelle kontroller",
+              "signed_write_transport": "Autentificeret kommandotransport (lokal eller sky)",
+              "app_package_path": "Home Assistant-serversti til din Bambu Handy Android APK"
+            },
+            "title": "Give underskriftslegitimationsoplysninger",
+            "description": "Angiv den absolutte sti til din egen anmeldte Bambu Handy Android APK på Home Assistant-værten i en tilladt mappe. Dette verificerer den nøjagtige understøttede pakke og anmoder om en underskriftsoplysninger fra Bambu; en anden version accepteres ikke. Fornyelse genbruger privat bootstrap-materiale, der er gemt med underskriftsoplysningerne. Der sendes ingen printerkontrolkommando. Brug en betroet, krypteret Home Assistant-forbindelse."
+          },
+          "signing_automatic": {
+            "data": {
+              "consent": "Jeg godkender udstedelse af legitimationsoplysninger og automatisk fornyelse for disse eksperimentelle kontroller",
+              "signed_write_transport": "Autentificeret kommandotransport (lokal eller sky)"
+            },
+            "title": "Konfigurer signering automatisk",
+            "description": "Downloader og verificerer den anmeldte officielle Bambu Handy-pakke, og anmoder derefter om signering af legitimationsoplysninger fra Bambu. Dette kan tage flere minutter. Ingen kontologin eller printerkommando udføres. Den downloadede fil fjernes, og privat fornyelsesmateriale bevares."
+          }
+        },
+        "error": {
+          "signing_invalid_archive": "Vælg en ny ZIP med præcis de tre navngivne PEM-filer. Ekstra filer, mapper, links, krypterede ZIP-filer og overdimensionerede filer accepteres ikke.",
+          "signing_credentials_rejected": "Legitimationsoplysninger blev afvist. Tjek, at nøglen matcher, certifikatkæderne til Bambu og certifikatet og underskrevne tilbagekaldelsesdata er aktuelle og ikke tilbagekaldt. Få en frisk eksport; kontologin kan ikke opdatere disse filer. Eksisterende legitimationsoplysninger blev ikke ændret.",
+          "signing_storage_error": "Privat signeringslager er ikke skrivbart eller har usikkert ejerskab/tilladelser. Tjek HA-lagermappen, og upload derefter igen.",
+          "signing_consent_required": "Eksplicit samtykke er påkrævet. Vælg filen igen, og bekræft eller annuller for at beholde dine nuværende indstillinger.",
+          "signing_transport_required": "Vælg en lokal eller cloud-kommandotransport.",
+          "signing_local_credentials_missing": "Lokale kommandoer kræver en printeradresse og adgangskode i forbindelsesindstillingerne. Eksisterende indstillinger er ikke blevet ændret.",
+          "signing_cloud_credentials_missing": "Skykommandoer kræver et eksisterende cloudbrugernavn og token i forbindelsesindstillingerne. Eksisterende indstillinger er ikke blevet ændret.",
+          "signing_provision_failed": "Apppakken eller anmodningen om legitimationsoplysninger kunne ikke bekræftes. Tjek den understøttede pakke og netværksadgang.",
+          "signing_entry_unavailable": "Printerposten er ikke tilgængelig. Genindlæs den, og prøv igen.",
+          "signing_publication_busy": "En underskrevet udgivelse er stadig ved at afvikle. Prøv igen, når det er færdigt.",
+          "signing_generation_changed": "Underskriftsoplysningerne blev ændret under denne anmodning. Gennemgå og prøv igen.",
+          "signing_unrecognized_app": "Denne app-pakke er ikke den gennemgåede understøttede version.",
+          "signing_path_not_allowed": "App-pakken skal være i en hjemmeassistent tilladt mappe.",
+          "signing_package_download_failed": "Den bekræftede officielle pakke kunne ikke downloades. Tjek netværksadgang, og prøv igen.",
+          "signing_package_invalid": "Den downloadede pakke matchede ikke den anmeldte version; der blev ikke udstedt legitimation."
+        },
+        "abort": {
+          "signing_unsupported": "Dette scope kræver X1C, X2D eller A1 til kontroller, eller X1C for det ældre blæseromfang.",
+          "signing_reload_failed": "Indstillingerne blev gemt, men printerintegrationen kunne ikke genindlæses. Tjek Home Assistant-logfiler, og prøv derefter igen. Deaktiveret signering forbliver blokeret; ingen blæserkommando blev sendt."
+        }
+      },
+      "title": "Signerede kontroller kræver opmærksomhed"
     }
   }
 }
