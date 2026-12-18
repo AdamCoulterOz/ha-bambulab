@@ -1,0 +1,1 @@
+Done: the AMS 3H now dries at up to 85 °C, like the AMS HT. Only the AMS 2 Pro keeps the 65 °C limit. I've updated the docs and the action description to match, and the description above. No rush on the review, thanks!
