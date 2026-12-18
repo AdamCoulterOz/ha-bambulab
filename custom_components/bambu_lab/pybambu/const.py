@@ -346,6 +346,15 @@ def load_dict(filename: str) -> dict:
 
 FILAMENT_NAMES = load_dict(Path(__file__).with_name("filaments.json"))
 
+# Bambu's recommended AMS drying settings per filament id, from Bambu Studio's filament
+# profiles (scripts/fetch_filament_drying.py writes the file).
+FILAMENT_DRYING_PRESETS = load_dict(Path(__file__).with_name("filament_drying.json"))
+# Where each AMS type's values sit in a profile's drying temperature and time lists
+# (idle, printing), as Bambu Studio reads them (DevUtilBackend.cpp).
+AMS_TYPE_DRYING_PRESET_INDEX = {3: (0, 2), 4: (1, 3), 6: (4, 5), 7: (6, 7)}
+# The AMS type of each named model, for a unit that hasn't reported its type yet.
+AMS_MODEL_TYPES = {"AMS 2 Pro": 3, "AMS HT": 4, "AMS 3H": 6, "AMS 3P": 7}
+
 
 def _load_integration_version() -> str:
     # The publish workflow stamps the release tag into manifest.json, so this

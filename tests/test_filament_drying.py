@@ -25,6 +25,8 @@ def _call_filament_drying(
     ams_index: int | None = 32,
     remote_drying: bool = True,
     client: MagicMock | None = None,
+    recommended: tuple[int, int] | None = None,
+    gcode_state: str = "IDLE",
 ) -> tuple[bool, list]:
     """Invoke _service_call_filament_drying for a mocked AMS device and return (result, published)."""
     ams_serial = "AMS3H_SERIAL"
@@ -51,11 +53,19 @@ def _call_filament_drying(
                 serial=ams_serial,
                 can_dry=model in ("AMS 2 Pro", "AMS HT", "AMS 3H"),
                 max_drying_temperature=65 if model == "AMS 2 Pro" else 85,
+                recommended_drying=lambda printing: (
+                    None
+                    if recommended is None
+                    else (recommended[0] - 10, recommended[1])
+                    if printing
+                    else recommended
+                ),
             )
         }
     )
     coordinator.get_model = lambda: SimpleNamespace(
         ams=SimpleNamespace(data=ams_data),
+        print_job=SimpleNamespace(gcode_state=gcode_state),
         supports_feature=lambda feature: (
             feature == Features.AMS_REMOTE_DRYING and remote_drying
         ),
@@ -179,3 +189,32 @@ def test_filament_drying_rejected_when_ams_is_not_reported():
     )
 
     assert "not currently reported" in message
+
+
+def test_start_filament_drying_uses_the_recommended_settings_when_left_out():
+    result, published = _call_filament_drying(
+        "AMS HT", {"service": "start_filament_drying"}, recommended=(80, 8)
+    )
+
+    assert result is True
+    assert published[0]["print"]["temp"] == 80
+    assert published[0]["print"]["duration"] == 8
+
+
+def test_start_filament_drying_uses_the_printing_recommendation_while_printing():
+    result, published = _call_filament_drying(
+        "AMS HT",
+        {"service": "start_filament_drying", "duration": 4},
+        recommended=(80, 8),
+        gcode_state="RUNNING",
+    )
+
+    assert result is True
+    assert published[0]["print"]["temp"] == 70
+    assert published[0]["print"]["duration"] == 4
+
+
+def test_start_filament_drying_needs_settings_without_a_recommendation():
+    message = _rejected("AMS HT", {"service": "start_filament_drying"})
+
+    assert "Give a temperature and a duration" in message

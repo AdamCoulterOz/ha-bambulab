@@ -51,11 +51,14 @@ from .const import (
     AMS_DRYING_TYPES,
     AMS_FILAMENT_CHANGE_STEPS,
     AMS_MAX_DRYING_TEMPERATURE,
+    AMS_MODEL_TYPES,
     AMS_PLACEHOLDER_SERIALS,
     AMS_STATUS_MAIN,
     AMS_STATUS_MAIN_ASSIST,
     AMS_STATUS_MAIN_FILAMENT_CHANGE,
     AMS_STATUS_MAIN_IDLE,
+    AMS_TYPE_DRYING_PRESET_INDEX,
+    FILAMENT_DRYING_PRESETS,
     GCODE_STATE_OPTIONS,
     HMS_STATUS_CODES,
     LIVEVIEW_CAMERAS,
@@ -5556,6 +5559,34 @@ class AMSInstance:
         ):
             return AMS_2_PRO_MAX_DRYING_TEMPERATURE
         return AMS_MAX_DRYING_TEMPERATURE
+
+    def recommended_drying(self, printing: bool = False) -> tuple[int, int] | None:
+        """Bambu's recommended drying temperature (°C) and time (hours) for the loaded spools.
+
+        From Bambu's filament profiles, for this AMS type, idle or while printing. With
+        different filaments loaded, the lowest temperature and the longest time are used,
+        so no spool is dried hotter than its own setting. None if no loaded spool has one.
+        """
+        ams_type = (
+            self.ams_type
+            if self.ams_type is not None
+            else AMS_MODEL_TYPES.get(self.model)
+        )
+        indexes = AMS_TYPE_DRYING_PRESET_INDEX.get(ams_type)
+        if indexes is None:
+            return None
+        index = indexes[1 if printing else 0]
+        presets = [
+            FILAMENT_DRYING_PRESETS.get(tray.idx)
+            for tray in self.tray
+            if tray is not None and not tray.empty and tray.idx
+        ]
+        presets = [preset for preset in presets if preset]
+        if not presets:
+            return None
+        temperature = min(preset["temperature"][index] for preset in presets)
+        hours = max(preset["time"][index] for preset in presets)
+        return min(temperature, self.max_drying_temperature), hours
 
     @property
     def drying_blocked_reasons(self) -> list[str] | None:

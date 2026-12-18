@@ -213,6 +213,17 @@ class BambuLabAMSBinarySensorEntityDescription(
     extra_attributes: Callable[..., dict] = lambda _: {}
 
 
+def _recommended_drying_attributes(model, index: int) -> dict:
+    """Bambu's recommended drying settings for the loaded filament, idle and while printing."""
+    ams = model.ams.data[index]
+    attributes = {}
+    for prefix, printing in (("recommended", False), ("recommended_printing", True)):
+        recommended = ams.recommended_drying(printing=printing)
+        attributes[f"{prefix}_temperature"] = recommended[0] if recommended else None
+        attributes[f"{prefix}_duration"] = recommended[1] if recommended else None
+    return attributes
+
+
 AMS_BINARY_SENSORS: tuple[BambuLabAMSBinarySensorEntityDescription, ...] = (
     BambuLabAMSBinarySensorEntityDescription(
         key="active_ams",
@@ -228,6 +239,9 @@ AMS_BINARY_SENSORS: tuple[BambuLabAMSBinarySensorEntityDescription, ...] = (
         device_class=BinarySensorDeviceClass.RUNNING,
         is_on_fn=lambda self: (
             self.coordinator.get_model().ams.data[self.index].is_drying
+        ),
+        extra_attributes=lambda self: _recommended_drying_attributes(
+            self.coordinator.get_model(), self.index
         ),
         exists_fn=lambda coordinator, index: (
             coordinator.get_model().supports_feature(Features.AMS_DRYING)

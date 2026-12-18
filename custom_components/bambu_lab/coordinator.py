@@ -756,8 +756,24 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
 
         start_command = data["service"] == "start_filament_drying"
         if start_command:
+            # Without a temperature or duration, use Bambu's recommended settings for the
+            # loaded filament on this AMS type.
+            recommended = ams.recommended_drying(
+                printing=self.get_model().print_job.gcode_state
+                in ("PREPARE", "RUNNING", "PAUSE")
+            )
             temp = data.get("temp")
-            if temp is None or temp < 45 or temp > 85:
+            duration = data.get("duration")
+            if (temp is None or duration is None) and recommended is None:
+                raise ServiceValidationError(
+                    "There is no recommended drying setting for the filament in this AMS. "
+                    "Give a temperature and a duration."
+                )
+            if temp is None:
+                temp = recommended[0]
+            if duration is None:
+                duration = recommended[1]
+            if temp < 45 or temp > 85:
                 LOGGER.error(f"Temperature value of '{temp}' not set or out of range.")
                 return False
             if temp > ams.max_drying_temperature:
@@ -768,8 +784,7 @@ class BambuDataUpdateCoordinator(DataUpdateCoordinator):
                 45  # Must be at least 45 or the command is ignored
             )
 
-            duration = data.get("duration")
-            if duration is None or duration < 1 or duration > 24:
+            if duration < 1 or duration > 24:
                 LOGGER.error(f"Duration value of '{duration}' not set or out of range.")
                 return False
             command["print"]["duration"] = duration

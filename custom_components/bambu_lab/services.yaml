@@ -332,10 +332,10 @@ start_filament_drying:
     temp:
       name: Heating temperature
       description: >-
-        AMS 2 Pro max is 65C. AMS HT and AMS 3H max is 85C.
-      required: true
+        AMS 2 Pro max is 65C. AMS HT and AMS 3H max is 85C. Leave it out to use
+        Bambu's recommended temperature for the loaded filament.
+      required: false
       example: 45
-      default: 45
       selector:
         number:
           min: 45
@@ -349,8 +349,10 @@ start_filament_drying:
         boolean:
     duration:
       name: Duration (in Hours)
-      required: true
-      default: 2
+      description: >-
+        Leave it out to use Bambu's recommended drying time for the loaded filament.
+      required: false
+      example: 2
       selector:
         number:
           min: 1

@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-from pybambu.const import Features
+from pybambu.const import FILAMENT_DRYING_PRESETS, Features
 from pybambu.models import AMSInstance, AMSList, ExternalSpool, Extruder
 
 TESTS = Path(__file__).resolve().parent
@@ -90,3 +90,41 @@ def test_unknown_blocked_reason_codes_are_kept_as_unknown():
     assert unit.drying_blocked_reasons is None
     unit.dry_sf_reason = [6, 99]
     assert unit.drying_blocked_reasons == ["drying_in_progress", "unknown"]
+
+
+def test_recommended_drying_comes_from_the_filament_profiles():
+    ams = ams_list(fixture(TESTS / "X2D.json", "push_ams_ht_left"))
+    for unit in ams.data.values():
+        for tray in unit.tray:
+            if tray is not None:
+                tray.empty = True
+    pro, ht = ams.data[0], ams.data[128]
+    assert pro.recommended_drying() is None
+
+    # Bambu PLA Basic (GFA00) and Bambu PETG HF (GFG02) in the AMS 2 Pro: the lower
+    # temperature and the longer time win, capped at the AMS 2 Pro's 65 °C.
+    pla, petg = FILAMENT_DRYING_PRESETS["GFA00"], FILAMENT_DRYING_PRESETS["GFG02"]
+    for tray, filament in zip(pro.tray, ("GFA00", "GFG02"), strict=False):
+        tray.empty, tray.idx = False, filament
+    assert pro.recommended_drying() == (
+        min(pla["temperature"][0], petg["temperature"][0], 65),
+        max(pla["time"][0], petg["time"][0]),
+    )
+    assert pro.recommended_drying(printing=True) == (
+        min(pla["temperature"][2], petg["temperature"][2], 65),
+        max(pla["time"][2], petg["time"][2]),
+    )
+
+    # The AMS HT uses its own column of the profile.
+    ht.tray[0].empty, ht.tray[0].idx = False, "GFB00"
+    abs_ = FILAMENT_DRYING_PRESETS["GFB00"]
+    assert ht.recommended_drying() == (abs_["temperature"][1], abs_["time"][1])
+
+    # A filament without a profile is ignored.
+    ht.tray[0].idx = "NOT-A-FILAMENT"
+    assert ht.recommended_drying() is None
+
+
+def test_every_bundled_preset_has_a_value_for_each_ams_type():
+    for preset in FILAMENT_DRYING_PRESETS.values():
+        assert len(preset["temperature"]) == 8 and len(preset["time"]) == 8
