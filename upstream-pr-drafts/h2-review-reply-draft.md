@@ -1,0 +1,9 @@
+Thanks for looking at this, and fair points. I've changed it:
+
+- **Nothing is added silently any more.** A new printer on the account now shows up under *Discovered* (the normal Home Assistant discovery card). It is only added when you press Add, and the connection test only runs then. Ignoring the card keeps it ignored.
+- **Adding printers automatically is now a setting, off unless you turn it on.** In a printer's Configure menu there's a new page, "Printers on your Bambu account", with one switch: "Add new printers automatically". Turning it on for one printer turns it on for every printer on that Bambu account. With it off, new printers wait for you on a Discovered card. The switch sits on each printer only because the integration has no entry for the account itself. In a future update we'd like to make the Bambu account its own entry, with account-wide settings like this one in one place.
+- **Once a day, one check per account.** The account's printer list is read once when Home Assistant starts and then every 24 hours. It was already one check per account (not per printer entry; when that entry unloads, another entry on the same account takes it over), but my description said "each entry", which was wrong. So with one account it is one `get_device_list` call a day.
+
+To your UX question: before this change, yes, the other printers were added straight away in cloud mode with the same defaults as the manual cloud flow (same account sign-in, cache defaults, firmware updates off, cards registered). Now each one waits for you to confirm it on its Discovered card, with those same defaults, unless you've turned on the opt-in.
+
+If you'd rather have it as one "N new printers found on your account" repair issue, or as an "add all printers on the account" choice in the config flow, I'm happy to switch to that instead.
