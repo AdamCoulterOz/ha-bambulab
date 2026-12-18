@@ -187,3 +187,63 @@ def test_inventory_service_lifecycle_without_printer():
             )
 
     asyncio.run(run())
+
+
+def test_one_remaining_sensor_per_spool_added_as_spools_appear():
+    from custom_components.bambu_lab import sensor as sensor_module
+    from custom_components.bambu_lab.sensor import BambuLabSpoolRemainingSensor
+
+    coordinator = MagicMock()
+    coordinator.unique_id_prefix = "filament_inventory_account"
+    coordinator.last_update_success = True
+    coordinator.inventory = FilamentInventory()
+    spool = {
+        "id": 7,
+        "netWeight": 640,
+        "totalNetWeight": 1000,
+        "filamentVendor": "Bambu Lab",
+        "filamentName": "PLA Basic",
+        "filamentType": "PLA",
+        "filamentId": "GFA00",
+        "color": "00AE42FF",
+    }
+    coordinator.inventory.update({"hits": [spool]})
+    hass = MagicMock()
+    hass.data = {FILAMENT_INVENTORY_DATA: {"entry": coordinator}}
+    entry = SimpleNamespace(
+        entry_id="entry",
+        data={ENTRY_TYPE: ENTRY_TYPE_FILAMENT_INVENTORY},
+        async_on_unload=MagicMock(),
+    )
+    added = []
+    asyncio.run(
+        sensor_module.async_setup_entry(
+            hass, entry, lambda entities: added.extend(entities)
+        )
+    )
+    spools = [e for e in added if isinstance(e, BambuLabSpoolRemainingSensor)]
+    assert len(spools) == 1
+    remaining = spools[0]
+    assert remaining.unique_id == "filament_inventory_account_spool_7"
+    assert remaining.translation_placeholders == {"spool": "Bambu Lab PLA Basic"}
+    assert remaining.native_value == 640
+    assert remaining.native_unit_of_measurement == UnitOfMass.GRAMS
+    assert remaining.state_class == SensorStateClass.MEASUREMENT
+    assert remaining.available
+    assert remaining.extra_state_attributes["remaining_pct"] == 64
+
+    # A new spool gets its own sensor on the next refresh; a known one doesn't again.
+    listener = coordinator.async_add_listener.call_args.args[0]
+    coordinator.inventory.update({"hits": [spool, {**spool, "id": 8}]})
+    listener()
+    listener()
+    spools = [e for e in added if isinstance(e, BambuLabSpoolRemainingSensor)]
+    assert [e.unique_id for e in spools] == [
+        "filament_inventory_account_spool_7",
+        "filament_inventory_account_spool_8",
+    ]
+
+    # A spool removed from the Filament Manager keeps its sensor, unavailable.
+    coordinator.inventory.update({"hits": [{**spool, "id": 8}]})
+    assert not remaining.available
+    assert remaining.native_value is None

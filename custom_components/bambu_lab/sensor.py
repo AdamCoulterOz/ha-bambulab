@@ -4,9 +4,14 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.const import UnitOfMass
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
@@ -102,6 +107,25 @@ async def async_setup_entry(
         coordinator = hass.data[FILAMENT_INVENTORY_DATA][entry.entry_id]
         for sensor in FILAMENT_INVENTORY_SENSORS:
             async_add_entities([BambuLabFilamentInventorySensor(coordinator, sensor)])
+
+        # One "remaining" sensor per spool, added as spools appear in the inventory.
+        known_spools: set[str] = set()
+
+        @callback
+        def add_new_spools() -> None:
+            new = [
+                spool_id
+                for spool_id in _spool_ids(coordinator.inventory)
+                if spool_id not in known_spools
+            ]
+            known_spools.update(new)
+            if new:
+                async_add_entities(
+                    [BambuLabSpoolRemainingSensor(coordinator, sid) for sid in new]
+                )
+
+        add_new_spools()
+        entry.async_on_unload(coordinator.async_add_listener(add_new_spools))
         return
 
     coordinator: BambuDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -498,3 +522,65 @@ class BambuLabFilamentInventorySensor(FilamentInventoryEntity, SensorEntity):
     @property
     def native_value(self) -> datetime | StateType:
         return self.entity_description.value_fn(self)
+
+
+def _spool_ids(inventory) -> list[str]:
+    return [str(spool["id"]) for spool in inventory.spools if spool.get("id")]
+
+
+class BambuLabSpoolRemainingSensor(FilamentInventoryEntity, SensorEntity):
+    """Grams left on one spool in the account's Filament Manager.
+
+    A spool removed from the Filament Manager shows as unavailable, so its history stays.
+    """
+
+    _attr_translation_key = "spool_remaining"
+    _attr_icon = "mdi:scale"
+    _attr_device_class = SensorDeviceClass.WEIGHT
+    _attr_native_unit_of_measurement = UnitOfMass.GRAMS
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator: BambuFilamentCoordinator, spool_id: str) -> None:
+        super().__init__(coordinator=coordinator)
+        self._spool_id = spool_id
+        self._attr_unique_id = f"{coordinator.unique_id_prefix}_spool_{spool_id}"
+        spool = self._spool or {}
+        label = " ".join(
+            part for part in (spool.get("vendor"), spool.get("name")) if part
+        )
+        self._attr_translation_placeholders = {"spool": label or f"Spool {spool_id}"}
+
+    @property
+    def _spool(self) -> dict | None:
+        for spool in self.coordinator.inventory.spools:
+            if str(spool.get("id")) == self._spool_id:
+                return spool
+        return None
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._spool is not None
+
+    @property
+    def native_value(self) -> int | None:
+        spool = self._spool
+        return spool["remaining_g"] if spool else None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        spool = self._spool
+        if spool is None:
+            return {}
+        return {
+            key: spool.get(key)
+            for key in (
+                "id",
+                "type",
+                "filament_id",
+                "color",
+                "rfid",
+                "total_g",
+                "remaining_pct",
+                "note",
+            )
+        }

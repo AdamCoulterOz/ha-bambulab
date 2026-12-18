@@ -680,6 +680,9 @@
       "filament_inventory_total_remaining": {
         "name": "Filament inventory remaining"
       },
+      "spool_remaining": {
+        "name": "{spool} remaining"
+      },
       "airduct_mode": {
         "name": "Airduct mode",
         "state": {
